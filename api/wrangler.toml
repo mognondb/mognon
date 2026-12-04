@@ -5,7 +5,7 @@ compatibility_date = "2026-01-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "cm-financas"
-database_id = "SUBSTITUA-PELO-ID-DO-D1"   # saída de: npx wrangler d1 create cm-financas
+database_id = "66b9d912-156a-4e80-9da5-687b3d75c8c6"
 migrations_dir = "migrations"
 
 [vars]
