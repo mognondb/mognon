@@ -346,3 +346,4 @@ body{font-variant-numeric:tabular-nums lining-nums}
 /* quebra de lançamento: datas empilhadas para caber no celular */
 .qrow .two:last-of-type{grid-template-columns:1fr}
 .qrow input[type=month],.qrow input[type=date]{width:100%}
+.qseg{display:flex}.qseg button{flex:1;font-size:.82rem;padding:9px 4px}
