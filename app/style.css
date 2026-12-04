@@ -349,3 +349,15 @@ body{font-variant-numeric:tabular-nums lining-nums}
 .qseg{display:flex}.qseg button{flex:1;font-size:.82rem;padding:9px 4px}
 .rcbox{margin:2px 0 14px;padding:10px 12px;border:1px solid var(--line,#e6e1d6);border-radius:12px;background:var(--card)}
 .rcbox .chk{margin:0 0 6px}.rcbox .field{margin:6px 0}
+
+/* ---- Para onde foi o dinheiro (lista ranqueada) e detalhamento */
+.gr-tot{display:flex;justify-content:space-between;align-items:baseline;margin:-2px 0 10px;color:var(--muted);font-size:.85rem}.gr-tot b{font-size:1.25rem;color:var(--heading);font-weight:600}
+.gr,.gd-r,.gd-h{display:flex;align-items:center;gap:10px;padding:7px 0;cursor:pointer}.gd-h{cursor:default;padding-top:0}
+.gr-m{flex:1;min-width:0}.gr-t{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.gr-t b{font-weight:500;font-size:.93rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gr-t b small{font-weight:400;color:var(--muted)}
+.gr-t span{white-space:nowrap;font-size:.9rem}.gr-t em{font-style:normal;color:var(--muted);font-size:.78rem;margin-left:4px}
+.gr-b{height:5px;border-radius:3px;background:var(--bg-alt);margin-top:5px;overflow:hidden}.gr-b i{display:block;height:100%;border-radius:3px}
+.gd-s{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:3px}.gd-d{font-size:.72rem;color:var(--muted)}.gd-d.up{color:var(--terra,#a65a45)}.gd-d.dn{color:var(--olive,#5b7a4a)}
+.gd-r{border-top:1px solid var(--line,#eee8dc)}.gd-r.on{background:rgba(74,90,67,.05);border-radius:10px;padding-left:6px;padding-right:6px}
+.gd-tx{margin:0 0 6px 8px;padding-left:10px;border-left:2px solid var(--line,#e6e1d6)}
+.gd-nav{display:flex;align-items:center;justify-content:space-between;margin:6px 0 12px}.gd-nav b{font-weight:600}
+.gd.card{padding-bottom:6px}
