@@ -17,7 +17,7 @@
 //   POST   /v1/billing/webhook  (assinado com HMAC)       atualiza o plano
 //
 // Variáveis: DB (D1), ALLOWED_ORIGIN (origens do app, separadas por vírgula),
-//            SIGNUP_EMAILS (e-mails que podem criar conta; ALLOW_SIGNUP="1" abre para todos),
+//            CM_EMAILS (equipe da CM: pode abrir contas acompanhadas), SIGNUP_EMAILS (e-mails que podem criar conta; ALLOW_SIGNUP="1" abre para todos),
 //            PRO_EMAILS (e-mails que têm o plano Pro sem cobrança), AUTH_PEPPER (segredo),
 //            PBKDF2_ITER (padrão 100000, o máximo do Workers), RESEND_API_KEY e MAIL_FROM (login por código),
 //            BILLING_WEBHOOK_SECRET, DEV ("1" devolve o código no JSON, só em desenvolvimento)
@@ -38,7 +38,7 @@ const bad = (c, d) => new HttpError(400, c, d), forbid = (c, d) => new HttpError
 
 function cors(env, req) {
   const o = req.headers.get('Origin'), allow = env.ALLOWED_ORIGIN || '';
-  const h = { 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Authorization,Content-Type', 'Access-Control-Max-Age': '86400' };
+  const h = { 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Authorization,Content-Type,X-Acting-As', 'Access-Control-Max-Age': '86400' };
   if (o && allow.split(',').map(s => s.trim()).includes(o)) h['Access-Control-Allow-Origin'] = o;
   return h;
 }
@@ -70,23 +70,27 @@ const passwordOk = p => typeof p === 'string' && p.length >= 8 && p.length <= 20
 const emailOk = e => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 const audit = (env, userId, action, detail) => env.DB.prepare('INSERT INTO audit_log (user_id, at, action, detail) VALUES (?,?,?,?)').bind(userId, Date.now(), action, detail ? String(detail).slice(0, 500) : null).run();
 
+const isCm = (env, u) => list(env.CM_EMAILS).includes(String(u.email).toLowerCase());
+const meOf = (env, u) => ({ id: u.id, email: u.email, plan: planOf(env, u), kind: u.kind || 'independente', cm_access: u.cm_access ? 1 : 0, cm: isCm(env, u) });
+
 async function openSession(env, user, device) {
   const now = Date.now(), token = b64u(rand(32));
   await env.DB.prepare('INSERT INTO sessions (id, user_id, token_hash, device, created_at, last_seen, expires_at) VALUES (?,?,?,?,?,?,?)').bind(uuid(), user.id, await sha256(token), String(device || '').slice(0, 120), now, now, now + SESSION_MS).run();
   await audit(env, user.id, 'login');
-  return json({ token, user: { id: user.id, email: user.email, plan: planOf(env, user) } });
+  return json({ token, user: meOf(env, user) });
 }
 
 async function authRegister(env, req) {
-  const { email, password, device } = await body(req); if (!emailOk(email)) throw bad('invalid_email'); if (!passwordOk(password)) throw bad('weak_password');
+  const { email, password, device, kind } = await body(req); if (!emailOk(email)) throw bad('invalid_email'); if (!passwordOk(password)) throw bad('weak_password');
+  const tipo = kind === 'acompanhada' ? 'acompanhada' : 'independente', acesso = tipo === 'acompanhada' ? 1 : 0;
   const em = email.trim().toLowerCase();
   if (!(list(env.SIGNUP_EMAILS).includes(em) || env.ALLOW_SIGNUP === '1')) throw forbid('signup_closed');
   const now = Date.now(); let user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(em).first();
   if (user && user.deleted_at) throw forbid('signup_closed');
   if (user && user.password_hash) throw new HttpError(409, 'email_taken');
   const ph = await hashPassword(env, password);
-  if (user) await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(ph, user.id).run();
-  else { user = { id: uuid(), email: em, plan: 'free', seq: 0 }; await env.DB.prepare('INSERT INTO users (id, email, plan, password_hash, seq, created_at) VALUES (?,?,?,?,?,?)').bind(user.id, em, 'free', ph, 0, now).run(); }
+  if (user) await env.DB.prepare('UPDATE users SET password_hash = ?, kind = ?, cm_access = ? WHERE id = ?').bind(ph, tipo, acesso, user.id).run();
+  else { user = { id: uuid(), email: em, plan: 'free', seq: 0, kind: tipo, cm_access: acesso }; await env.DB.prepare('INSERT INTO users (id, email, plan, password_hash, seq, created_at, kind, cm_access) VALUES (?,?,?,?,?,?,?,?)').bind(user.id, em, 'free', ph, 0, now, tipo, acesso).run(); }
   return openSession(env, user, device);
 }
 
@@ -145,10 +149,33 @@ async function authVerify(env, req) {
 async function authenticate(env, req) {
   const h = req.headers.get('Authorization') || '', m = /^Bearer (\S+)$/.exec(h); if (!m) throw new HttpError(401, 'unauthorized');
   const now = Date.now(), th = await sha256(m[1]);
-  const s = await env.DB.prepare('SELECT s.id sid, s.last_seen, u.id, u.email, u.plan, u.seq, u.deleted_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?').bind(th, now).first();
+  const s = await env.DB.prepare('SELECT s.id sid, s.last_seen, u.id, u.email, u.plan, u.seq, u.deleted_at, u.kind, u.cm_access FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?').bind(th, now).first();
   if (!s || s.deleted_at) throw new HttpError(401, 'unauthorized');
   if (now - s.last_seen > 36e5) await env.DB.prepare('UPDATE sessions SET last_seen = ? WHERE id = ?').bind(now, s.sid).run();
-  return { id: s.id, email: s.email, plan: planOf(env, s), sid: s.sid };
+  return { id: s.id, email: s.email, plan: planOf(env, s), sid: s.sid, kind: s.kind, cm_access: s.cm_access };
+}
+
+/** Cabeçalho X-Acting-As: a equipe da CM abre os dados de um cliente que compartilhou a conta. Só leitura/escrita de dados. */
+async function dataOwner(env, req, user) {
+  const as = req.headers.get('X-Acting-As'); if (!as || as === user.id) return user;
+  if (!isCm(env, user)) throw forbid('not_cm');
+  const o = await env.DB.prepare('SELECT id, email, plan, kind, cm_access, deleted_at FROM users WHERE id = ?').bind(as).first();
+  if (!o || o.deleted_at || !o.cm_access) throw forbid('no_access');
+  return { id: o.id, email: o.email, plan: planOf(env, o), kind: o.kind, cm_access: 1, acting: user.email };
+}
+async function cmClients(env, user) {
+  if (!isCm(env, user)) throw forbid('not_cm');
+  const r = await env.DB.prepare('SELECT id, email, name, plan, created_at FROM users WHERE cm_access = 1 AND deleted_at IS NULL AND id <> ? ORDER BY email').bind(user.id).all();
+  return json({ clients: r.results });
+}
+async function cmOpen(env, user, b) {
+  const o = await dataOwner(env, { headers: new Headers({ 'X-Acting-As': String(b.client || '') }) }, user);
+  await audit(env, o.id, 'cm_open', user.email); return json({ ok: true, client: { id: o.id, email: o.email } });
+}
+async function setShare(env, user, b) {
+  const on = b.enabled ? 1 : 0;
+  await env.DB.prepare('UPDATE users SET cm_access = ?, kind = ? WHERE id = ?').bind(on, on ? 'acompanhada' : 'independente', user.id).run();
+  await audit(env, user.id, on ? 'share_on' : 'share_off'); return json({ ok: true, kind: on ? 'acompanhada' : 'independente', cm_access: on });
 }
 
 // ------------------------------------------------------------------ sincronização
@@ -241,14 +268,17 @@ export default {
       else if (path === '/v1/health') res = json({ ok: true });
       else if (path.startsWith('/v1/')) {
         const user = await authenticate(env, req);
-        if (path === '/v1/me' && m === 'GET') res = json({ id: user.id, email: user.email, plan: user.plan });
+        if (path === '/v1/me' && m === 'GET') res = json(meOf(env, user));
+        else if (path === '/v1/cm/clients' && m === 'GET') res = await cmClients(env, user);
+        else if (path === '/v1/cm/open' && m === 'POST') res = await cmOpen(env, user, await body(req));
+        else if (path === '/v1/account/share' && m === 'POST') res = await setShare(env, user, await body(req));
         else if (path === '/v1/auth/password' && m === 'POST') res = await authPassword(env, req, user);
         else if (path === '/v1/data/wipe' && m === 'POST') { if ((await body(req)).confirm !== 'EXCLUIR') throw bad('confirmation_required'); res = json({ ok: true, seq: await wipeData(env, user) }); }
         else if (path === '/v1/auth/logout' && m === 'POST') { await env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE id = ?').bind(Date.now(), user.sid).run(); res = json({ ok: true }); }
-        else if (path === '/v1/sync' && m === 'GET') res = json(await pull(env, user, Math.max(0, parseInt(url.searchParams.get('since') || '0', 10) || 0)));
-        else if (path === '/v1/sync' && m === 'POST') res = json(await applyChanges(env, user, (await body(req)).changes));
+        else if (path === '/v1/sync' && m === 'GET') res = json(await pull(env, await dataOwner(env, req, user), Math.max(0, parseInt(url.searchParams.get('since') || '0', 10) || 0)));
+        else if (path === '/v1/sync' && m === 'POST') res = json(await applyChanges(env, await dataOwner(env, req, user), (await body(req)).changes));
         else if (path === '/v1/import-backup' && m === 'POST') { const { db } = await body(req); if (!db || !Array.isArray(db.tx)) throw bad('invalid_backup'); const rows = toRows(db); if (user.plan !== 'pro') MEI_TABLES.forEach(t => { rows[t] = []; }); res = json(await applyChanges(env, user, rows)); }
-        else if (path === '/v1/export' && m === 'GET') res = json(await exportAll(env, user));
+        else if (path === '/v1/export' && m === 'GET') res = json(await exportAll(env, await dataOwner(env, req, user)));
         else if (path === '/v1/account' && m === 'DELETE') { if ((await body(req)).confirm !== 'EXCLUIR') throw bad('confirmation_required'); await wipeAccount(env, user); res = json({ ok: true }); }
         else throw new HttpError(404, 'not_found');
       } else throw new HttpError(404, 'not_found');

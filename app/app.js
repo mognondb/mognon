@@ -1,6 +1,9 @@
-/* CM Finanças — protótipo navegável. Dados fictícios em localStorage. */
+/* CM Finanças — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
 const KEY = 'cm-financas-proto-v4';
+const AS = new URLSearchParams(location.search).get('as');            // a CM abrindo a conta de um cliente
+const LS = AS ? sessionStorage : window.localStorage;                    // dados do cliente ficam só nesta aba, nunca no aparelho
+if (AS) { try { ['cm-token', 'cm-user'].forEach(k => { const v = localStorage.getItem(k); if (v) sessionStorage.setItem(k, v); }); } catch (e) {} }
 const $ = s => document.querySelector(s);
 let HIDE = false;
 const ACT = {};
@@ -40,8 +43,8 @@ const ICON = {
 const MEI0 = () => ({ ativo: false, nome: '', cnpj: '', atividade: '', tipo: 'servicos', abertura: '', das: null, clientes: [], cobr: [], dasPago: {}, dasn: {} });
 const normMei = d => { d.mei = Object.assign(MEI0(), d.mei || {}); };
 const PKEY = 'cm-financas-plano';
-const isPro = () => { try { return localStorage.getItem(PKEY) === 'pro'; } catch (e) { return false; } };
-const setPro = b => { try { b ? localStorage.setItem(PKEY, 'pro') : localStorage.removeItem(PKEY); } catch (e) {} };
+const isPro = () => { try { return LS.getItem(PKEY) === 'pro'; } catch (e) { return false; } };
+const setPro = b => { try { b ? LS.setItem(PKEY, 'pro') : LS.removeItem(PKEY); } catch (e) {} };
 const meiOn = () => isPro() && !!(db && db.mei && db.mei.ativo);
 const ALL_CATS = [
   { id: 'salario', nome: 'Salário', cor: '#4f7a4a', tipo: 'in' },
@@ -194,7 +197,7 @@ const themeOf = t => ({ preset: t.id || t.preset, p: t.p, a: t.a, bg: t.bg });
 function normPrefs(p) {
   p = p || {}; const ids = WIDGETS.map(w => w.id);
   const order = (p.order || []).filter(i => ids.includes(i)); ids.forEach(i => { if (!order.includes(i)) order.push(i); });
-  return { order, hidden: (p.hidden || DEF_HIDDEN).filter(i => ids.includes(i)), theme: { ...themeOf(PRESETS[0]), modo: 'claro', ...(p.theme || {}) }, catColors: p.catColors || {}, orcAberto: p.orcAberto || {}, oculto: !!p.oculto, familia: !!p.familia, pin: p.pin || null };
+  return { order, hidden: (p.hidden || DEF_HIDDEN).filter(i => ids.includes(i)), theme: { ...themeOf(PRESETS[0]), modo: 'claro', ...(p.theme || {}) }, catColors: p.catColors || {}, orcAberto: p.orcAberto || {}, oculto: !!p.oculto, familia: !!p.familia, pin: p.pin || null, ultBackup: p.ultBackup || null };
 }
 function applyTheme() {
   const t = db.prefs.theme, root = document.documentElement, r = root.style;
@@ -320,14 +323,15 @@ function seed(days = 400) {
   return { accounts, cards, compras: C, tx: T, faturas, recorr, dividas, invest, goals, pessoas: [{ id: 'p1', nome: 'Você' }, { id: 'p2', nome: 'Cônjuge' }], consent: [], agenda: [], mei: MEI0(), onboarded: true,
     budgets: Object.fromEntries(ALL_CATS.filter(c => c.limite).map(c => [c.id, c.limite])), cats: defaultCats(), prefs: normPrefs() };
 }
+const carteira = () => ({ id: 'a-carteira', nome: 'Carteira', banco: 'Carteira', tipo: 'carteira', cor: '#7d5a3c', inicial: 0, dono: 'p1' });
 function emptyDb(prefs) { return { accounts: [carteira()], cards: [], compras: [], tx: [], faturas: {}, recorr: [], dividas: [], invest: [], goals: [], pessoas: [{ id: 'p1', nome: 'Você' }, { id: 'p2', nome: 'Cônjuge' }], consent: [], agenda: [], mei: MEI0(), onboarded: false,
   budgets: {}, cats: defaultCats(), prefs: normPrefs(prefs) }; }
-let db; try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
-if (!db || !db.tx || !db.cards) db = seed();
+let db; try { db = JSON.parse(LS.getItem(KEY)); } catch (e) {}
+if (!db || !db.tx || !db.cards) db = (window.CM_CONFIG && window.CM_CONFIG.api) ? emptyDb() : seed();
 db.prefs = normPrefs(db.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda'].forEach(k => { db[k] = db[k] || []; }); db.pessoas = db.pessoas || [{ id: 'p1', nome: 'Você' }]; normMei(db); db.regras = db.regras || {}; db.importacoes = db.importacoes || []; db.impMap = db.impMap || {}; ensureCats(db);
 HIDE = !!db.prefs.oculto;
 let SYNC = null, ver = 0;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} ver++; if (SYNC && SYNC.loggedIn()) SYNC.schedule(); };
+const save = () => { try { LS.setItem(KEY, JSON.stringify(db)); } catch (e) {} ver++; if (SYNC && SYNC.loggedIn()) SYNC.schedule(); };
 applyTheme();
 
 /* ---------- Derivados ---------- */
@@ -732,6 +736,7 @@ function alertas() {
     if (dd < 0) push('danger', `${t.desc} venceu há ${-dd} dia${-dd > 1 ? 's' : ''} (${brl(-t.valor)})`, 'agenda'); else if (dd <= 3) push('warn', `${t.desc} vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} (${brl(-t.valor)})`, 'agenda'); });
   if (db.accounts.length) { const pj = projecao(); if (pj.projetado < 0) push('danger', `Saldo projetado negativo no fim do mês: ${brl(pj.projetado)}`, 'agenda'); }
   meiAlertas(push);
+  if (!AS && db.tx.length >= 30 && (!db.prefs.ultBackup || diffDays(db.prefs.ultBackup, TODAY) > 30)) push('info', 'Faz mais de 30 dias do seu último backup. Baixe uma cópia dos seus dados.', 'bkp');
   const o = { danger: 0, warn: 1, info: 2 }; return out.sort((a, b) => o[a.sev] - o[b.sev]);
 }
 const alertRow = (a, i) => `<div class="alert ${a.sev}" data-act="alertgo" data-i="${i}"><i></i><span>${a.txt}</span></div>`;
@@ -814,7 +819,7 @@ function alertasSheet() {
 }
 ACT.bell = () => alertasSheet();
 ACT.alertgo = (b, d) => { const a = alertas()[+d.i]; closeSheet(); if (!a) return; const g = a.go;
-  if (g.startsWith('card:')) { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: g.slice(5) }; fk = null; } else if (g === 'orc') { tab = 'plan'; planSeg = 'orc'; } else if (g === 'mei') { tab = 'more'; sub = 'mei'; meiSeg = 'res'; } else { tab = 'plan'; planSeg = 'agenda'; ym = { y: today.getFullYear(), m: today.getMonth() }; } goTop = true; };
+  if (g.startsWith('card:')) { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: g.slice(5) }; fk = null; } else if (g === 'orc') { tab = 'plan'; planSeg = 'orc'; } else if (g === 'bkp') { tab = 'more'; sub = 'seg'; } else if (g === 'mei') { tab = 'more'; sub = 'mei'; meiSeg = 'res'; } else { tab = 'plan'; planSeg = 'agenda'; ym = { y: today.getFullYear(), m: today.getMonth() }; } goTop = true; };
 ACT.calday = (b, d) => { calDay = calDay === d.d ? null : d.d; };
 ACT.newrec = () => recSheet(); ACT.editrec = (b, d) => recSheet(d.id);
 ACT.confirmrec = (b, d) => confirmRecSheet(d.id);
@@ -823,7 +828,7 @@ ACT.confirmrec = (b, d) => confirmRecSheet(d.id);
 const SUBS = {}, MORE = [];
 function vMore() {
   if (sub && SUBS[sub]) return `<button class="back" data-act="back">${ICON.left} Voltar</button>${SUBS[sub]()}`;
-  return MORE.slice().sort((a, b) => a[0] - b[0]).map(([, act, extra, icon, t, s]) => `<button class="menu-item" data-act="${act}" ${extra}><div class="ic">${ICON[icon] || ICON.more}</div><div><b>${t}</b><span>${typeof s === 'function' ? s() : s}</span></div></button>`).join('');
+  return MORE.filter(m => !m[6] || m[6]()).sort((a, b) => a[0] - b[0]).map(([, act, extra, icon, t, s]) => `<button class="menu-item" data-act="${act}" ${extra}><div class="ic">${ICON[icon] || ICON.more}</div><div><b>${t}</b><span>${typeof s === 'function' ? s() : s}</span></div></button>`).join('');
 }
 MORE.push([60, 'goto', 'data-to="import"', 'upload', 'Importar extrato', 'OFX, CSV ou PDF, por conta'], [95, 'histsim', '', 'wallet', 'Tamanho do histórico (demo)', 'Veja como o painel se adapta'], [99, 'reset', '', 'reset', 'Restaurar dados de exemplo', 'Apaga suas alterações neste protótipo']);
 
@@ -1393,7 +1398,7 @@ function diagSheet(step = 0, sel = []) {
       <div class="actions"><button class="btn" id="dg-go">Gerar relatório</button></div>`);
     $('#dg-go').onclick = () => { const it = [...document.querySelectorAll('.dg:checked')].map(x => x.value); if (!it.length) return toast('Marque ao menos um item'); if (!$('#dg-ok').checked) return toast('É preciso autorizar o compartilhamento'); diagSheet(1, it); }; return; }
   const txt = relatorioCM(sel);
-  sheet(`<h3>Relatório para a CM<button data-act="close">×</button></h3><div class="report">${esc(txt)}</div><div class="actions"><button class="btn ghost" id="dg-cp">Copiar</button><button class="btn gold" id="dg-send">Enviar à CM</button></div><p class="small muted" style="margin-top:8px">Nesta versão de demonstração o envio é simulado: ele registra o consentimento, mas nada sai do seu aparelho.</p>`);
+  sheet(`<h3>Relatório para a CM<button data-act="close">×</button></h3><div class="report">${esc(txt)}</div><div class="actions"><button class="btn ghost" id="dg-cp">Copiar</button><button class="btn gold" id="dg-send">Enviar à CM</button></div><p class="small muted" style="margin-top:8px">O envio registra o seu consentimento e o relatório fica disponível para a sua equipe na CM.</p>`);
   $('#dg-cp').onclick = async () => { try { await navigator.clipboard.writeText(txt); toast('Relatório copiado'); } catch (e) { toast('Selecione o texto e copie'); } };
   $('#dg-send').onclick = () => { db.consent.push({ id: 'cs' + Date.now(), data: TODAY, itens: sel, status: 'ativo' }); save(); closeSheet(); render(); toast('Enviado (simulação). Consentimento registrado.'); };
 }
@@ -1452,18 +1457,18 @@ function pinSheet() {
 SUBS.seg = () => `<h3 style="margin-bottom:10px">Segurança e privacidade</h3>
   <div class="card"><h3>Bloqueio do app</h3><div class="item" style="cursor:default"><div class="mid"><b>PIN de 4 dígitos</b><span>${db.prefs.pin ? 'Ativado. O app pede o PIN ao abrir e após 1 minuto em segundo plano.' : 'Desativado'}</span></div></div>
     <div class="actions" style="margin-top:8px"><button class="btn ghost" data-act="pinset">${db.prefs.pin ? 'Alterar PIN' : 'Ativar PIN'}</button>${db.prefs.pin ? '<button class="btn ghost" data-act="lockn">Bloquear agora</button><button class="btn danger" data-act="pinoff">Desativar</button>' : ''}</div>
-    <div class="item" style="cursor:default;margin-top:6px"><div class="mid"><b>Biometria (digital ou rosto)</b><span>Disponível no app instalado no celular, quando houver o backend. Nesta demonstração só o PIN funciona.</span></div></div>
+    <div class="item" style="cursor:default;margin-top:6px"><div class="mid"><b>Biometria (digital ou rosto)</b><span>Disponível em breve no app instalado no celular. Por enquanto, use o PIN.</span></div></div>
     <label class="chk" style="margin-top:8px"><input type="checkbox" ${db.prefs.oculto ? 'checked' : ''} data-act="eyetoggle"> Ocultar valores ao abrir o app</label></div>
-  <div class="card"><h3>Meus dados (LGPD)</h3><p class="small muted">Os dados desta demonstração ficam apenas neste navegador. No produto final, ficam criptografados no servidor e você pode baixar ou excluir tudo quando quiser.</p>
+  <div class="card"><h3>Meus dados (LGPD)</h3><p class="small muted">${REMOTE && SYNC && SYNC.user() ? 'Seus dados ficam na sua conta (servidor) e uma cópia neste aparelho.' : 'Seus dados ficam apenas neste aparelho. Baixe um backup de vez em quando.'} Você pode baixar ou excluir tudo quando quiser.</p>
     <div class="actions" style="margin-bottom:8px"><button class="btn ghost" data-act="backup">Baixar meus dados (JSON)</button></div><div class="field"><label>Restaurar backup</label><input type="file" id="bk-file" accept=".json,application/json"></div>
     <div class="actions"><button class="btn ghost" data-act="obstart">Começar do zero</button><button class="btn danger" data-act="wipe">Excluir todos os dados</button></div></div>
   <div class="card"><h3>Compartilhamento com a CM</h3>${db.consent.filter(c => c.status === 'ativo').map(c => `<div class="item" style="cursor:default"><div class="mid"><b>${fmtD(c.data)}</b><span>${c.itens.length} bloco(s) compartilhado(s)</span></div><button class="btn sm danger" data-act="revogar" data-id="${c.id}">Revogar</button></div>`).join('') || '<div class="small muted">Nada compartilhado no momento.</div>'}</div>
   <p class="small muted">Aviso: o PIN desta demonstração protege apenas a tela do app e não substitui a segurança do servidor do produto final.</p>`;
 ACT.pinset = () => pinSheet(); ACT.lockn = () => showLock(); ACT.pinoff = () => { db.prefs.pin = null; save(); toast('PIN desativado'); };
 ACT.eyetoggle = (b) => { db.prefs.oculto = b.checked; HIDE = b.checked; save(); };
-ACT.backup = () => exportSheet('Baixar meus dados', JSON.stringify(db, null, 1), `cm-financas-backup-${TODAY}.json`, 'application/json');
+ACT.backup = () => { db.prefs.ultBackup = TODAY; save(); exportSheet('Baixar meus dados', JSON.stringify(db, null, 1), `cm-financas-backup-${TODAY}.json`, 'application/json'); };
 ACT.wipe = () => { sheet(`<h3>Excluir todos os dados<button data-act="close">×</button></h3><p class="muted">Isso apaga contas, cartões, lançamentos, dívidas, investimentos, metas e consentimentos deste aparelho. Não dá para desfazer.</p><div class="field"><label>Digite EXCLUIR para confirmar</label><input id="wp"></div><div class="actions"><button class="btn danger" id="wp-ok">Excluir tudo</button></div>`);
-  $('#wp-ok').onclick = () => { if ($('#wp').value.trim().toUpperCase() !== 'EXCLUIR') return toast('Digite EXCLUIR para confirmar'); try { localStorage.removeItem(KEY); } catch (e) {} db = emptyDb({ theme: db.prefs.theme }); HIDE = false; save(); closeSheet(); sub = null; tab = 'home'; acc = 'all'; render(); obStart(); }; };
+  $('#wp-ok').onclick = () => { if ($('#wp').value.trim().toUpperCase() !== 'EXCLUIR') return toast('Digite EXCLUIR para confirmar'); try { LS.removeItem(KEY); } catch (e) {} db = emptyDb({ theme: db.prefs.theme }); HIDE = false; save(); closeSheet(); sub = null; tab = 'home'; acc = 'all'; render(); obStart(); }; };
 document.addEventListener('change', e => { if (e.target.id === 'bk-file') { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j = JSON.parse(r.result); if (!j.accounts || !j.tx || !j.cards) throw 0; db = j; db.prefs = normPrefs(db.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda'].forEach(k => { db[k] = db[k] || []; }); db.pessoas = db.pessoas || [{ id: 'p1', nome: 'Você' }]; normMei(db); db.regras = db.regras || {}; db.importacoes = db.importacoes || []; db.impMap = db.impMap || {}; ensureCats(db); HIDE = !!db.prefs.oculto; applyTheme(); save(); render(); toast('Backup restaurado'); } catch (x) { toast('Arquivo de backup inválido'); } }; r.readAsText(f); } });
 let hiddenAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else if (db.prefs.pin && hiddenAt && Date.now() - hiddenAt > 60000 && !$('#lock')) showLock(); });
 MORE.push([70, 'goto', 'data-to="seg"', 'reset', 'Segurança e privacidade', 'PIN, backup, LGPD e consentimentos']);
@@ -1966,7 +1971,6 @@ function wireBank(prefix, onPick) {
 const bancoVal = prefix => { const i = $('#' + prefix + '-banco'); return i ? i.value.trim() : ''; };
 
 // Carteira em dinheiro: todo perfil novo começa com ela.
-const carteira = () => ({ id: 'a-carteira', nome: 'Carteira', banco: 'Carteira', tipo: 'carteira', cor: '#7d5a3c', inicial: 0, dono: 'p1' });
 const soCarteira = () => !db.cards.length && db.accounts.every(a => a.tipo === 'carteira');
 
 function removeAccount(id) {
@@ -2160,7 +2164,7 @@ const CFG = window.CM_CONFIG || {}, REMOTE = !!(CFG.api && window.CMSync && wind
 const OWNER = 'cm-owner';
 if (REMOTE) {
   document.body.classList.add('remote');
-  SYNC = CMSync.create({ api: CFG.api, model: CMModel, storage: localStorage, getDb: () => db, setDb: adopt, version: () => ver, device: (navigator.userAgent || '').slice(0, 100) });
+  SYNC = CMSync.create({ api: CFG.api, model: CMModel, storage: LS, actingAs: AS, getDb: () => db, setDb: adopt, version: () => ver, device: (navigator.userAgent || '').slice(0, 100) });
   for (let i = MORE.length - 1; i >= 0; i--) if (['histsim', 'reset'].includes(MORE[i][1])) MORE.splice(i, 1);
   MORE.push([5, 'goto', 'data-to="conta"', 'user', 'Conta e sincronização', () => (SYNC.user() ? SYNC.user().email + ' · ' : '') + syncTexto(true)]);
   ACT.proon = () => toast('O plano Pro é liberado pela CM na sua conta.');
@@ -2168,32 +2172,36 @@ if (REMOTE) {
 }
 const normDb = d => { d.prefs = normPrefs(d.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda', 'accounts', 'cards', 'compras', 'tx', 'goals'].forEach(k => { d[k] = d[k] || []; }); d.faturas = d.faturas || {}; d.budgets = d.budgets || {};
   d.pessoas = d.pessoas && d.pessoas.length ? d.pessoas : [{ id: 'p1', nome: 'Você' }]; normMei(d); d.regras = d.regras || {}; d.importacoes = d.importacoes || []; d.impMap = d.impMap || {}; return ensureCats(d); };
-function adopt(d) { db = normDb(d); HIDE = !!db.prefs.oculto; try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} applyTheme(); if (!$('#auth')) render(); }
+function adopt(d) { db = normDb(d); HIDE = !!db.prefs.oculto; try { LS.setItem(KEY, JSON.stringify(db)); } catch (e) {} applyTheme(); if (!$('#auth')) render(); }
 
 function syncTexto(curto) {
   const s = SYNC.status(), p = SYNC.pending();
   return s === 'syncing' ? 'Sincronizando…' : s === 'offline' ? 'Sem conexão' + (curto ? '' : ' — as alterações ficam neste aparelho e são enviadas quando a internet voltar') : s === 'auth' ? 'Sessão expirada' : s === 'plan' ? 'Plano Pro necessário para o MEI' : s === 'error' ? 'Erro ao sincronizar' : (p ? 'Enviando ' + p + ' alteração(ões)…' : 'Tudo salvo no servidor');
 }
 const AUTH_ERR = { invalid_credentials: 'E-mail ou senha incorretos.', signup_closed: 'Este e-mail não está autorizado a criar conta.', weak_password: 'A senha precisa ter pelo menos 8 caracteres.', email_taken: 'Este e-mail já tem conta. Use “Entrar”.', too_many_attempts: 'Muitas tentativas erradas. Aguarde 15 minutos.', offline: 'Sem conexão com o servidor. Verifique a internet.', invalid_email: 'E-mail inválido.', invalid_input: 'Preencha e-mail e senha.' };
+let authTipo = 'independente';
 function authScreen(modo) {
   modo = modo || 'login'; let ov = $('#auth'); if (!ov) { ov = document.createElement('div'); ov.id = 'auth'; ov.className = 'lock auth'; document.querySelector('.phone').appendChild(ov); }
   const reg = modo === 'register';
-  ov.innerHTML = `<div class="obi"><img src="../assets/img/logo-cm.png" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>${reg ? 'Criar sua conta' : 'Entrar no CM Finanças'}</h2><p class="muted small" style="text-align:center">${reg ? 'Use o e-mail autorizado pela CM e escolha uma senha com 8 ou mais caracteres.' : 'Seus dados ficam guardados com segurança no servidor e aparecem em qualquer aparelho.'}</p>
-    <form id="au-f" novalidate><div class="field"><label>E-mail</label><input id="au-e" type="email" autocomplete="username" inputmode="email" autocapitalize="none" required></div>
+  ov.innerHTML = `<div class="obi"><img src="../assets/img/logo-cm.png" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>${reg ? 'Criar sua conta' : 'Entrar no CM Finanças'}</h2><p class="muted small" style="text-align:center">${reg ? 'Escolha o tipo de conta, use o e-mail autorizado pela CM e crie uma senha com 8 ou mais caracteres.' : 'Seus dados ficam guardados com segurança no servidor e aparecem em qualquer aparelho.'}</p>
+    <form id="au-f" novalidate>${reg ? `<div class="field"><label>Tipo de conta</label><div class="tipoc">
+      <label class="tc ${authTipo === 'independente' ? 'on' : ''}"><input type="radio" name="au-t" value="independente" ${authTipo === 'independente' ? 'checked' : ''}><b>Conta independente</b><span>Só você acessa seus dados. Você usa o app por conta própria.</span></label>
+      <label class="tc ${authTipo === 'acompanhada' ? 'on' : ''}"><input type="radio" name="au-t" value="acompanhada" ${authTipo === 'acompanhada' ? 'checked' : ''}><b>Conta acompanhada pela CM</b><span>Acesso compartilhado entre você e a equipe da CM, que cuida das suas finanças ou do seu MEI junto com você. Você pode encerrar o compartilhamento quando quiser.</span></label></div></div>` : ''}<div class="field"><label>E-mail</label><input id="au-e" type="email" autocomplete="username" inputmode="email" autocapitalize="none" required></div>
     <div class="field"><label>Senha</label><input id="au-p" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" required></div>
     <p class="neg small" id="au-err" role="alert" hidden></p><div class="actions"><button class="btn" id="au-ok" type="submit">${reg ? 'Criar conta e entrar' : 'Entrar'}</button></div></form>
     <p class="small" style="text-align:center;margin-top:12px"><a href="#" id="au-sw">${reg ? 'Já tenho conta' : 'Criar conta'}</a></p></div>`;
   const err = m => { const e = $('#au-err'); e.textContent = m; e.hidden = !m; };
+  ov.querySelectorAll('[name=au-t]').forEach(r => r.onchange = () => { authTipo = r.value; ov.querySelectorAll('.tc').forEach(l => l.classList.toggle('on', l.contains(r) && r.checked)); });
   $('#au-sw').onclick = e => { e.preventDefault(); authScreen(reg ? 'login' : 'register'); };
   $('#au-f').onsubmit = async e => { e.preventDefault(); const em = $('#au-e').value.trim(), pw = $('#au-p').value; if (!em || !pw) return err(AUTH_ERR.invalid_input);
     const b = $('#au-ok'); b.disabled = true; b.textContent = 'Entrando…'; err('');
-    try { const u = await (reg ? SYNC.register(em, pw) : SYNC.login(em, pw)); await depoisDoLogin(u); }
+    try { const u = await (reg ? SYNC.register(em, pw, authTipo) : SYNC.login(em, pw)); await depoisDoLogin(u); }
     catch (x) { err(AUTH_ERR[x.code] || 'Não foi possível entrar (' + (x.code || 'erro') + ').'); b.disabled = false; b.textContent = reg ? 'Criar conta e entrar' : 'Entrar'; } };
 }
 async function depoisDoLogin(u) {
-  setPro(u.plan === 'pro'); const dono = localStorage.getItem(OWNER), ov = $('#auth'); let r;
+  setPro(u.plan === 'pro'); const dono = LS.getItem(OWNER), ov = $('#auth'); let r;
   try { r = await SYNC.firstLoad(); } catch (x) { ov.querySelector('#au-err').textContent = AUTH_ERR[x.code] || 'Falha ao carregar seus dados.'; ov.querySelector('#au-err').hidden = false; return; }
-  localStorage.setItem(OWNER, u.id);
+  LS.setItem(OWNER, u.id);
   const fim = () => { const a = $('#auth'); if (a) a.remove(); render(); startSync(); };
   if (r.remote) { adopt(r.remote); fim(); toast('Dados carregados do servidor'); if (!db.onboarded) obStart(); return; }
   adopt(emptyDb(db.prefs)); db.onboarded = true; save(); fim();
@@ -2215,16 +2223,31 @@ function syncNote() { if (!REMOTE) return; const sh = document.querySelector('#s
 
 SUBS.conta = () => { const u = SYNC.user() || {};
   return `<h3 style="margin-bottom:10px">Conta e sincronização</h3>
-  <div class="card"><div class="item" style="cursor:default"><div class="mid"><b>${esc(u.email || '')}</b><span>Plano ${u.plan === 'pro' ? 'Pro' : 'Gratuito'}</span></div></div>
+  <div class="card"><div class="item" style="cursor:default"><div class="mid"><b>${esc(u.email || '')}</b><span>${u.kind === 'acompanhada' ? 'Conta acompanhada pela CM' : 'Conta independente'} · Plano ${u.plan === 'pro' ? 'Pro' : 'Gratuito'}</span></div></div>
     <p class="small sync-line" style="margin:8px 0">${syncTexto()}</p>
     <div class="actions"><button class="btn" data-act="syncnow">Sincronizar agora</button></div></div>
+  <div class="card"><h3>Acesso da CM à sua conta</h3><p class="small muted">${u.cm_access ? 'A equipe da CM pode abrir os seus dados para acompanhar e ajudar. Cada acesso fica registrado. Você pode encerrar quando quiser.' : 'Hoje só você acessa os seus dados. Se quiser que a CM acompanhe a sua conta, ative o compartilhamento.'}</p>
+    <div class="actions"><button class="btn ${u.cm_access ? 'danger' : ''}" data-act="shareset" data-id="${u.cm_access ? 0 : 1}">${u.cm_access ? 'Encerrar compartilhamento com a CM' : 'Compartilhar minha conta com a CM'}</button></div></div>
   <div class="card"><h3>Segurança da conta</h3><div class="actions"><button class="btn ghost" data-act="pwsheet">Trocar senha</button><button class="btn danger" data-act="logout">Sair deste aparelho</button></div>
     <p class="small muted" style="margin-top:8px">Ao sair, os dados são removidos deste aparelho (continuam no servidor).</p></div>`; };
+ACT.shareset = async (b, d) => { const on = d.id === '1'; if (!on && !confirm('Encerrar o compartilhamento? A CM deixa de ver os seus dados.')) return; try { const r = await SYNC.req('POST', '/v1/account/share', { enabled: on }); SYNC.setUser({ ...SYNC.user(), kind: r.kind, cm_access: r.cm_access }); toast(on ? 'Compartilhamento ativado' : 'Compartilhamento encerrado'); } catch (x) { toast('Não foi possível alterar agora'); } };
+/* ---- Equipe da CM: lista de clientes com conta acompanhada ---- */
+let cmCli = null;
+MORE.push([1, 'goto', 'data-to="clientes"', 'user', 'Clientes da CM', 'Abrir contas acompanhadas', () => REMOTE && !AS && SYNC.user() && SYNC.user().cm]);
+SUBS.clientes = () => { if (!cmCli) SYNC.req('GET', '/v1/cm/clients').then(r => { cmCli = r.clients; render(); }).catch(() => { cmCli = []; render(); });
+  return `<h3 style="margin-bottom:10px">Clientes da CM</h3><div class="card">${cmCli ? (cmCli.map(c => `<div class="item" data-act="abrircli" data-id="${esc(c.id)}"><div class="mid"><b>${esc(c.name || c.email)}</b><span>${esc(c.email)} · ${c.plan === 'pro' ? 'Pro' : 'Gratuito'}</span></div></div>`).join('') || '<div class="empty">Nenhum cliente compartilhou a conta ainda.</div>') : '<div class="small muted">Carregando…</div>'}</div><p class="small muted">Ao abrir uma conta, o acesso fica registrado e visível para o cliente. Os dados do cliente ficam só nesta aba e somem ao sair.</p>`; };
+ACT.abrircli = async (b, d) => { try { await SYNC.req('POST', '/v1/cm/open', { client: d.id }); location.href = location.pathname + '?as=' + encodeURIComponent(d.id); } catch (x) { toast('Sem acesso a esta conta'); } };
+ACT.sairdocli = () => { try { sessionStorage.clear(); } catch (e) {} location.href = location.pathname; };
+if (AS) { document.body.classList.add('acting'); const bar = document.createElement('div'); bar.className = 'actbar'; bar.innerHTML = '<span>Você está na conta de um cliente (acesso da CM)</span><button data-act="sairdocli">Sair</button>'; document.body.prepend(bar); }
 ACT.syncnow = async () => { toast('Sincronizando…'); const r = await SYNC.sync(); toast(r.ok ? 'Tudo sincronizado' : r.reason === 'offline' ? 'Sem conexão' : 'Não foi possível sincronizar'); render(); };
-ACT.logout = async () => { await SYNC.logout(); try { localStorage.removeItem(KEY); localStorage.removeItem(OWNER); localStorage.removeItem(PKEY); } catch (e) {} location.reload(); };
+ACT.logout = async () => { await SYNC.logout(); try { LS.removeItem(KEY); LS.removeItem(OWNER); LS.removeItem(PKEY); } catch (e) {} location.reload(); };
 ACT.pwsheet = () => { sheet(`<h3>Trocar senha<button data-act="close">×</button></h3><div class="field"><label>Senha atual</label><input id="pw-a" type="password" autocomplete="current-password"></div><div class="field"><label>Nova senha (8 ou mais caracteres)</label><input id="pw-n" type="password" autocomplete="new-password"></div><div class="actions"><button class="btn" id="pw-ok">Trocar senha</button></div>`);
   $('#pw-ok').onclick = async () => { try { await SYNC.req('POST', '/v1/auth/password', { current: $('#pw-a').value, next: $('#pw-n').value }); closeSheet(); toast('Senha alterada'); } catch (x) { toast(AUTH_ERR[x.code] || 'Não foi possível trocar a senha'); } }; };
 
-if (REMOTE && !SYNC.loggedIn()) authScreen();
-else { render(); if (!db.onboarded) obStart(); else if (db.prefs.pin) showLock(); if (REMOTE) startSync(); }
+if (AS && REMOTE && SYNC.loggedIn()) {
+  document.querySelector('.phone').insertAdjacentHTML('beforeend', '<div id="asload" class="lock"><p class="muted">Abrindo a conta do cliente…</p></div>');
+  SYNC.firstLoad().then(r => { if (!r.remote) throw 0; adopt(r.remote); db.onboarded = true; $('#asload').remove(); render(); startSync(); })
+    .catch(() => { $('#asload').innerHTML = '<div class="obi"><p class="muted">Não foi possível abrir esta conta. Ela pode ter encerrado o compartilhamento.</p><button class="btn" data-act="sairdocli">Voltar</button></div>'; });
+} else if (REMOTE && !SYNC.loggedIn()) authScreen();
+else { render(); if (!db.onboarded) obStart(); else if (db.prefs.pin && !AS) showLock(); if (REMOTE) startSync(); }
 })();

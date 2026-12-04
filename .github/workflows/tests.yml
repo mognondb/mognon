@@ -1,0 +1,18 @@
+name: Testes
+on:
+  pull_request:
+  push:
+    branches: [master]
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Testes do app (extratos e aprendizado)
+        run: cd app && node --test test/*.test.js
+      - name: Testes da API (banco, sincronização, contas)
+        run: cd api && npm test
+      - name: model.js do app está em dia com o do servidor
+        run: cd api && node build-client.mjs && git diff --exit-code ../app/model.js

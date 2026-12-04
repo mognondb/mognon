@@ -5,7 +5,7 @@ import worker from '../src/index.js';
 import { createD1 } from '../src/d1shim.js';
 import { toRows, fromRows } from '../src/model.js';
 
-const sql = readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8');
+const sql = ['0001_init', '0002_account_kind'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
 const app = JSON.parse(readFileSync(new URL('../fixtures/app-db.json', import.meta.url), 'utf8'));
 const mk = () => ({ DB: createD1([sql]), DEV: '1', AUTH_PEPPER: 'p', ALLOWED_ORIGIN: 'https://app.exemplo.com', BILLING_WEBHOOK_SECRET: 'segredo' });
 const call = async (env, method, path, { token, body, headers } = {}) => {
@@ -173,4 +173,27 @@ test('wipe de dados mantém a conta e propaga exclusão', async () => {
   assert.equal((await call(env, 'POST', '/v1/data/wipe', { token: t, body: {} })).status, 400);
   assert.equal((await call(env, 'POST', '/v1/data/wipe', { token: t, body: { confirm: 'EXCLUIR' } })).status, 200);
   const p = await call(env, 'GET', '/v1/sync?since=0', { token: t }); assert.ok(p.body.tables.accounts[0].deleted_at);
+});
+
+// ---------------------------------------------------------------- conta acompanhada pela CM
+test('conta acompanhada: a CM abre os dados do cliente, com trilha de auditoria; o cliente revoga', async () => {
+  const env = mkp({ SIGNUP_EMAILS: 'cm@x.com,cli@x.com,ind@x.com', CM_EMAILS: 'cm@x.com' });
+  const reg = (email, kind) => call(env, 'POST', '/v1/auth/register', { body: { email, password: 'senhaforte1', kind } });
+  const cm = (await reg('cm@x.com')).body, cli = (await reg('cli@x.com', 'acompanhada')).body, ind = (await reg('ind@x.com', 'independente')).body;
+  assert.equal(cli.user.kind, 'acompanhada'); assert.equal(cli.user.cm_access, 1); assert.equal(ind.user.cm_access, 0); assert.equal(cm.user.cm, true);
+  await call(env, 'POST', '/v1/sync', { token: cli.token, body: { changes: { accounts: [acc('a1')] } } });
+  // lista de clientes: só a equipe da CM, só contas acompanhadas
+  assert.equal((await call(env, 'GET', '/v1/cm/clients', { token: cli.token })).status, 403);
+  const lista = await call(env, 'GET', '/v1/cm/clients', { token: cm.token }); assert.deepEqual(lista.body.clients.map(c => c.email), ['cli@x.com']);
+  // a CM lê os dados do cliente; um cliente não lê os de outro; conta independente não abre
+  const h = id => ({ 'X-Acting-As': id });
+  const p = await call(env, 'GET', '/v1/sync?since=0', { token: cm.token, headers: h(cli.user.id) }); assert.equal(p.status, 200); assert.equal(p.body.tables.accounts.length, 1);
+  assert.equal((await call(env, 'GET', '/v1/sync?since=0', { token: ind.token, headers: h(cli.user.id) })).status, 403);
+  assert.equal((await call(env, 'GET', '/v1/sync?since=0', { token: cm.token, headers: h(ind.user.id) })).status, 403);
+  assert.equal((await call(env, 'POST', '/v1/cm/open', { token: cm.token, body: { client: cli.user.id } })).status, 200);
+  const au = await env.DB.prepare("SELECT detail FROM audit_log WHERE user_id = ? AND action = 'cm_open'").bind(cli.user.id).all(); assert.equal(au.results[0].detail, 'cm@x.com');
+  // o cliente encerra o compartilhamento
+  assert.equal((await call(env, 'POST', '/v1/account/share', { token: cli.token, body: { enabled: false } })).body.kind, 'independente');
+  assert.equal((await call(env, 'GET', '/v1/sync?since=0', { token: cm.token, headers: h(cli.user.id) })).status, 403);
+  assert.equal((await call(env, 'GET', '/v1/cm/clients', { token: cm.token })).body.clients.length, 0);
 });
