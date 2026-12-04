@@ -386,10 +386,18 @@ function alertas() { return []; }
 function previstosMes() { return []; }
 const inScope = t => { if (acc.startsWith('a:') && t.conta !== acc.slice(2)) return false; if (acc.startsWith('c:')) return false; if (db.prefs.familia && pessoa !== 'all' && quemOf(t) !== pessoa) return false; return true; };
 const fluxMonth = () => allTx().filter(monthOf).filter(isFlux);
+function boasVindas() {
+  const sem = !db.accounts.length && !db.cards.length, vazio = !db.tx.length && !db.compras.length;
+  if (!sem && !vazio) return '';
+  return `<div class="card welcome"><h3>${sem ? 'Bem-vindo ao CM Finanças' : 'Sua conta está pronta'}</h3>
+    <p class="small muted" style="margin:4px 0 12px">${sem ? 'Comece pelo que for mais fácil para você. Você pode fazer tudo depois, em qualquer ordem.' : 'Agora é só lançar seus gastos ou trazer o extrato do banco.'}</p>
+    <div class="actions" style="flex-direction:column;gap:8px">${sem ? '<button class="btn" data-act="newacc">Adicionar conta bancária</button><button class="btn ghost" data-act="newcard">Adicionar cartão de crédito</button>' : '<button class="btn" data-act="quick">Lançar receita ou despesa</button>'}
+    <button class="btn ghost" data-act="goto" data-to="import">Importar extrato (OFX ou CSV)</button></div>${sem ? '<p class="small muted" style="margin-top:10px">Ao importar um extrato, a conta é criada para você se ainda não existir.</p>' : ''}</div>`;
+}
 function vHome() {
   const raw = scope().filter(monthOf), l = raw.filter(isFlux), P = db.prefs;
   const body = P.order.filter(id => !P.hidden.includes(id)).map(id => (WR[id] || (() => ''))(l, raw)).join('') || `<div class="empty">Nenhum card ativo no painel.<br><br><button class="btn" data-act="custom">Personalizar painel</button></div>`;
-  return chipsFiltro() + body;
+  return db.accounts.length || db.cards.length ? boasVindas() + chipsFiltro() + body : boasVindas();
 }
 
 /* ---------- Lançamentos ---------- */
@@ -586,7 +594,7 @@ function histSheet() {
 
 /* ---------- Importação ---------- */
 
-ACT.quick = () => { let forma; if (tab === 'acc' && det) forma = det.tipo === 'card' ? 'c:' + det.id : 'a:' + det.id; else if (acc !== 'all' && (tab === 'home' || tab === 'tx')) forma = acc; txSheet({ forma, quick: true }); };
+ACT.quick = () => { if (!db.accounts.length && !db.cards.length) { toast('Adicione uma conta para começar'); return accountSheet(); } let forma; if (tab === 'acc' && det) forma = det.tipo === 'card' ? 'c:' + det.id : 'a:' + det.id; else if (acc !== 'all' && (tab === 'home' || tab === 'tx')) forma = acc; txSheet({ forma, quick: true }); };
 ACT.eye = () => { db.prefs.oculto = !db.prefs.oculto; HIDE = db.prefs.oculto; save(); };
 ACT.search = () => { showSearch = !showSearch; if (!showSearch) busca = ''; setTimeout(() => { const q = $('#q'); if (q) q.focus(); }, 30); };
 ACT.pessoa = (b, d) => { pessoa = d.v; };
@@ -1172,7 +1180,7 @@ ACT.modo = (b, d) => { db.prefs.theme.modo = d.v; applyTheme(); save(); customSh
 
 /* ---------- Primeiros passos ---------- */
 let ob = null;
-function obStart() { ob = { step: 0 }; obDraw(); }
+function obStart() { if (REMOTE) { db.onboarded = true; save(); return; } ob = { step: 0 }; obDraw(); }
 function obDraw() {
   let ov = $('#ob'); if (!ov) { ov = document.createElement('div'); ov.id = 'ob'; ov.className = 'ob'; document.querySelector('.phone').appendChild(ov); }
   const N = 6, dias = Array.from({ length: 31 }, (_, i) => [i + 1, 'Dia ' + (i + 1)]), st = ob.step;
@@ -1413,10 +1421,15 @@ function impDefaultTarget(info) {
 }
 const impTargetOk = t => t && (t[0] === 'a' ? !!accOf(t.slice(2)) : !!cardOf(t.slice(2)));
 function impLoad(texto, nome, o = {}) {
-  if (!db.accounts.length && !db.cards.length) return toast('Cadastre uma conta antes de importar');
   const r = Extrato.parseExtrato(texto);
   if (!r.linhas.length && !(r.csv && r.csv.rows.length)) return toast('Não encontrei lançamentos neste arquivo');
-  imp = { nome, r, texto, target: o.target || impDefaultTarget(r.info), invert: false, invTouched: false, linhas: [] };
+  let nova = null;
+  if (!db.accounts.length && !db.cards.length) { // primeira importação: cria a conta a partir do arquivo
+    const card = r.info && r.info.card, base = String((r.info && r.info.org) || nome || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim() || 'Minha conta';
+    if (card) { nova = 'c' + Date.now(); db.cards.push({ id: nova, nome: base, banco: base, bandeira: 'Visa', final: '0000', limite: 0, fecha: 20, vence: 27, cor: COLORS[2], dono: 'p1' }); o = { ...o, target: 'c:' + nova }; }
+    else { nova = 'a' + Date.now(); db.accounts.push({ id: nova, nome: base, banco: base, tipo: 'corrente', cor: COLORS[0], inicial: 0, dono: 'p1' }); o = { ...o, target: 'a:' + nova }; }
+  }
+  imp = { novo: nova, nome, r, texto, target: o.target || impDefaultTarget(r.info), invert: false, invTouched: false, linhas: [] };
   impBuild(); sub = 'import'; tab = 'more'; goTop = true; render();
 }
 function impBuild() { imp.linhas = imp.r.linhas.map((l, i) => ({ i, data: l.data, desc: l.desc, base: l.valor, id: l.id, cat: null, edited: false, sel: true })); impAnalisa(); }
@@ -1479,7 +1492,7 @@ document.addEventListener('change', e => { const t = e.target; if (!imp || !t) r
 ACT.impall = () => { imp.linhas.forEach(l => { l.sel = !l.ign; }); };
 ACT.impnone = () => { imp.linhas.forEach(l => { l.sel = false; }); };
 ACT.impnew = () => { imp.linhas.forEach(l => { l.sel = !l.ign && !l.dup; }); };
-ACT.impcancel = () => { imp = null; };
+ACT.impcancel = () => { if (imp && imp.novo) { db.accounts = db.accounts.filter(a => a.id !== imp.novo); db.cards = db.cards.filter(c => c.id !== imp.novo); } imp = null; };
 ACT.imppaste = () => { const t = ($('#imp-paste') || {}).value || ''; if (t.trim()) impLoad(t, 'texto colado'); else toast('Cole o conteúdo do extrato'); };
 ACT.impremap = () => { const g = id => { const v = ($('#' + id) || {}).value; return v === '' || v === undefined ? undefined : +v; }, map = {}; ['data', 'desc', 'valor', 'id', 'credito', 'debito'].forEach(p => { const v = g('cm-' + p); if (v !== undefined) map[p] = v; });
   if (map.data === undefined || (map.valor === undefined && map.credito === undefined && map.debito === undefined)) return toast('Escolha a coluna de data e a de valor (ou crédito/débito)');
@@ -1604,10 +1617,7 @@ async function depoisDoLogin(u) {
   localStorage.setItem(OWNER, u.id);
   const fim = () => { const a = $('#auth'); if (a) a.remove(); render(); startSync(); };
   if (r.remote) { adopt(r.remote); fim(); toast('Dados carregados do servidor'); if (!db.onboarded) obStart(); return; }
-  const temLocal = (!dono || dono === u.id) && db.tx && db.tx.length;
-  ov.innerHTML = `<div class="obi"><h2>Sua conta está vazia</h2><p class="muted small">Ainda não há dados no servidor. Como você quer começar?</p><div class="actions" style="flex-direction:column;gap:10px"><button class="btn" id="st-zero">Começar do zero</button>${temLocal ? '<button class="btn ghost" id="st-local">Enviar os dados que estão neste aparelho</button>' : ''}</div>${temLocal ? '<p class="small muted" style="margin-top:10px">Os dados deste aparelho podem ser apenas os de exemplo do protótipo.</p>' : ''}</div>`;
-  $('#st-zero').onclick = () => { adopt(emptyDb(db.prefs)); db.onboarded = false; save(); fim(); obStart(); };
-  if ($('#st-local')) $('#st-local').onclick = async () => { const b = $('#st-local'); b.disabled = true; b.textContent = 'Enviando…'; try { await SYNC.uploadAll(db); fim(); toast('Dados enviados ao servidor'); } catch (x) { b.disabled = false; b.textContent = 'Tentar de novo'; toast('Falha ao enviar. Tente de novo.'); } };
+  adopt(emptyDb(db.prefs)); db.onboarded = true; save(); fim();
 }
 let syncOn = false;
 function startSync() {
