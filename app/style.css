@@ -303,3 +303,8 @@ body.remote #ob-demo{display:none}
 .bkopt.on{border-color:var(--olive-dark);box-shadow:0 0 0 2px color-mix(in srgb,var(--olive-dark) 22%,transparent)}
 .bkopt .dot{border-radius:11px}
 svg.bklogo,svg.bklogo *{stroke:none}svg.bklogo path{stroke:#fff;stroke-width:2;fill:none}
+
+/* ---------- Categorias ---------- */
+.catrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed var(--border)}.catrow:last-child{border-bottom:0}
+.catdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 8px 0 2px;flex:none;vertical-align:middle}
+.mini[data-act]{border-radius:8px}

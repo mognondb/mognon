@@ -43,7 +43,7 @@ const PKEY = 'cm-financas-plano';
 const isPro = () => { try { return localStorage.getItem(PKEY) === 'pro'; } catch (e) { return false; } };
 const setPro = b => { try { b ? localStorage.setItem(PKEY, 'pro') : localStorage.removeItem(PKEY); } catch (e) {} };
 const meiOn = () => isPro() && !!(db && db.mei && db.mei.ativo);
-const CATS = [
+const ALL_CATS = [
   { id: 'salario', nome: 'Salário', cor: '#4f7a4a', tipo: 'in' },
   { id: 'rendim', nome: 'Rendimentos', cor: '#7d9a6b', tipo: 'in' },
   { id: 'extra', nome: 'Renda extra', cor: '#a3b18a', tipo: 'in' },
@@ -79,8 +79,70 @@ const REGRAS = [
   ['cinema|show|ingresso|viagem|hotel', 'lazer'], ['curso|escola|faculdade|livro', 'educ'], ['salario|salário|folha', 'salario'],
   ['rendimento|cdb|tesouro|dividendo', 'rendim'], ['amazon|shopee|mercado livre|magalu|zara|renner|notebook|geladeira', 'compras'],
 ];
+/* ---------- Categorias personalizáveis ---------- */
+const SYS_CATS = ALL_CATS.filter(c => c.tipo === 'sys' || c.mei);
+const ESSENCIAIS = ['salario', 'extra', 'outros'];
+const DEFAULT_ON = ALL_CATS.filter(c => c.tipo !== 'sys' && !c.mei).map(c => c.id);
+// Biblioteca de categorias para o usuário escolher (as já usadas por padrão + sugestões extras)
+const LIB = ALL_CATS.filter(c => c.tipo !== 'sys' && !c.mei).concat([
+  { id: 'luz', nome: 'Energia, água e gás', cor: '#c9a66b', tipo: 'out', g: 'Casa' },
+  { id: 'internet', nome: 'Internet e telefone', cor: '#6b7d8a', tipo: 'out', g: 'Casa' },
+  { id: 'condom', nome: 'Condomínio', cor: '#4a5a43', tipo: 'out', g: 'Casa' },
+  { id: 'reforma', nome: 'Reforma e manutenção da casa', cor: '#8a7a5b', tipo: 'out', g: 'Casa' },
+  { id: 'combust', nome: 'Combustível', cor: '#7a8a96', tipo: 'out', g: 'Transporte' },
+  { id: 'carro', nome: 'Manutenção do carro', cor: '#5d6d7a', tipo: 'out', g: 'Transporte' },
+  { id: 'seguro', nome: 'Seguros', cor: '#6f8f8a', tipo: 'out', g: 'Transporte' },
+  { id: 'estacion', nome: 'Estacionamento e pedágio', cor: '#8a96a0', tipo: 'out', g: 'Transporte' },
+  { id: 'farmacia', nome: 'Farmácia', cor: '#c995a0', tipo: 'out', g: 'Saúde' },
+  { id: 'planosaude', nome: 'Plano de saúde', cor: '#a8707b', tipo: 'out', g: 'Saúde' },
+  { id: 'academia', nome: 'Academia e esportes', cor: '#7d9a6b', tipo: 'out', g: 'Saúde' },
+  { id: 'beleza', nome: 'Beleza e cuidados pessoais', cor: '#c98aa0', tipo: 'out', g: 'Pessoal' },
+  { id: 'roupas', nome: 'Roupas e calçados', cor: '#9c7f8f', tipo: 'out', g: 'Pessoal' },
+  { id: 'presentes', nome: 'Presentes', cor: '#b5838d', tipo: 'out', g: 'Pessoal' },
+  { id: 'doacoes', nome: 'Doações e dízimo', cor: '#8a9a7b', tipo: 'out', g: 'Pessoal' },
+  { id: 'delivery', nome: 'Delivery', cor: '#d1b07a', tipo: 'out', g: 'Alimentação' },
+  { id: 'bares', nome: 'Bares e saídas', cor: '#b08a52', tipo: 'out', g: 'Alimentação' },
+  { id: 'viagem', nome: 'Viagens', cor: '#4b8a9a', tipo: 'out', g: 'Lazer' },
+  { id: 'streaming', nome: 'Streaming e jogos', cor: '#7d6a9a', tipo: 'out', g: 'Lazer' },
+  { id: 'hobbies', nome: 'Hobbies', cor: '#9a7d5b', tipo: 'out', g: 'Lazer' },
+  { id: 'filhos', nome: 'Filhos', cor: '#6aa08a', tipo: 'out', g: 'Família' },
+  { id: 'escola', nome: 'Escola e mensalidades', cor: '#5f8a85', tipo: 'out', g: 'Família' },
+  { id: 'pets', nome: 'Pets', cor: '#a38a5b', tipo: 'out', g: 'Família' },
+  { id: 'impostos', nome: 'Impostos e taxas', cor: '#a4553f', tipo: 'out', g: 'Finanças' },
+  { id: 'tarifas', nome: 'Tarifas bancárias e juros', cor: '#b36a55', tipo: 'out', g: 'Finanças' },
+  { id: 'eletron', nome: 'Eletrônicos', cor: '#6b7d8a', tipo: 'out', g: 'Compras' },
+  { id: 'decor', nome: 'Casa e decoração', cor: '#9c8f7a', tipo: 'out', g: 'Compras' },
+  { id: 'trabalho', nome: 'Trabalho e ferramentas', cor: '#7a7a6b', tipo: 'out', g: 'Trabalho' },
+  { id: 'dec13', nome: '13º salário e bônus', cor: '#3f7a4a', tipo: 'in' },
+  { id: 'freela', nome: 'Freelance e serviços', cor: '#5b9a6b', tipo: 'in' },
+  { id: 'aluguelrec', nome: 'Aluguel recebido', cor: '#8aa36b', tipo: 'in' },
+  { id: 'benef', nome: 'Aposentadoria e benefícios', cor: '#6a9a8a', tipo: 'in' },
+  { id: 'pensao', nome: 'Pensão recebida', cor: '#7d9a8a', tipo: 'in' },
+  { id: 'vendas', nome: 'Vendas', cor: '#9ab06b', tipo: 'in' },
+]);
+const CATS = [];
+function rebuildCats(list) {
+  const base = (list && list.length ? list : defaultCats()).filter(c => c && c.id && c.nome && (c.tipo === 'in' || c.tipo === 'out'));
+  CATS.length = 0; base.forEach(c => CATS.push({ id: c.id, nome: c.nome, cor: c.cor || '#9c8f7a', tipo: c.tipo })); SYS_CATS.forEach(c => CATS.push(c));
+  ESSENCIAIS.forEach(id => { if (!CATS.some(c => c.id === id)) { const b = ALL_CATS.find(c => c.id === id); CATS.unshift({ id: b.id, nome: b.nome, cor: b.cor, tipo: b.tipo }); } });
+}
+const defaultCats = () => DEFAULT_ON.map(id => { const c = ALL_CATS.find(x => x.id === id); return { id: c.id, nome: c.nome, cor: c.cor, tipo: c.tipo }; });
+rebuildCats(null);
+/** Garante db.cats: perfis antigos recebem as categorias padrão mais qualquer outra já usada. */
+function ensureCats(d) {
+  if (!Array.isArray(d.cats) || !d.cats.length) {
+    d.cats = defaultCats();
+    const usadas = new Set([...(d.tx || []).map(t => t.cat), ...(d.compras || []).map(c => c.cat), ...(d.recorr || []).map(r => r.cat), ...Object.keys(d.budgets || {})]);
+    LIB.forEach(c => { if (usadas.has(c.id) && !d.cats.some(x => x.id === c.id)) d.cats.push({ id: c.id, nome: c.nome, cor: c.cor, tipo: c.tipo }); });
+  }
+  ESSENCIAIS.forEach(id => { if (!d.cats.some(c => c.id === id)) { const b = ALL_CATS.find(c => c.id === id); d.cats.push({ id: b.id, nome: b.nome, cor: b.cor, tipo: b.tipo }); } });
+  const ov = d.prefs && d.prefs.catColors; if (ov) d.cats.forEach(c => { if (ov[c.id]) { c.cor = ov[c.id]; delete ov[c.id]; } }); // cores antigas passam a viver na categoria
+  rebuildCats(d.cats); return d;
+}
+const catUsos = id => db.tx.filter(t => t.cat === id || (t.parts || []).some(p => p.cat === id)).length + db.compras.filter(c => c.cat === id).length + db.recorr.filter(r => r.cat === id).length;
+
 const catOf = id => { const c = CATS.find(x => x.id === id) || CATS.find(x => x.id === 'outros'); const o = db && db.prefs && db.prefs.catColors && db.prefs.catColors[c.id]; return o ? { ...c, cor: o } : c; };
-const sugere = desc => { const d = desc.toLowerCase(); for (const [re, id] of REGRAS) if (new RegExp(re).test(d)) return id; return null; };
+const sugere = desc => { const d = desc.toLowerCase(); for (const [re, id] of REGRAS) if (new RegExp(re).test(d) && CATS.some(c => c.id === id)) return id; return null; };
 
 /* ---------- Personalização ---------- */
 const WIDGETS = [
@@ -238,13 +300,13 @@ function seed(days = 400) {
     { id: 'g3', nome: 'Entrada do carro', alvo: 25000, atual: 4800, prazo: 'dez/2028' },
   ];
   return { accounts, cards, compras: C, tx: T, faturas, recorr, dividas, invest, goals, pessoas: [{ id: 'p1', nome: 'Você' }, { id: 'p2', nome: 'Cônjuge' }], consent: [], agenda: [], mei: MEI0(), onboarded: true,
-    budgets: Object.fromEntries(CATS.filter(c => c.limite).map(c => [c.id, c.limite])), prefs: normPrefs() };
+    budgets: Object.fromEntries(ALL_CATS.filter(c => c.limite).map(c => [c.id, c.limite])), cats: defaultCats(), prefs: normPrefs() };
 }
 function emptyDb(prefs) { return { accounts: [carteira()], cards: [], compras: [], tx: [], faturas: {}, recorr: [], dividas: [], invest: [], goals: [], pessoas: [{ id: 'p1', nome: 'Você' }, { id: 'p2', nome: 'Cônjuge' }], consent: [], agenda: [], mei: MEI0(), onboarded: false,
-  budgets: Object.fromEntries(CATS.filter(c => c.limite).map(c => [c.id, c.limite])), prefs: normPrefs(prefs) }; }
+  budgets: {}, cats: defaultCats(), prefs: normPrefs(prefs) }; }
 let db; try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!db || !db.tx || !db.cards) db = seed();
-db.prefs = normPrefs(db.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda'].forEach(k => { db[k] = db[k] || []; }); db.pessoas = db.pessoas || [{ id: 'p1', nome: 'Você' }]; normMei(db); db.regras = db.regras || {}; db.importacoes = db.importacoes || []; db.impMap = db.impMap || {};
+db.prefs = normPrefs(db.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda'].forEach(k => { db[k] = db[k] || []; }); db.pessoas = db.pessoas || [{ id: 'p1', nome: 'Você' }]; normMei(db); db.regras = db.regras || {}; db.importacoes = db.importacoes || []; db.impMap = db.impMap || {}; ensureCats(db);
 HIDE = !!db.prefs.oculto;
 let SYNC = null, ver = 0;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} ver++; if (SYNC && SYNC.loggedIn()) SYNC.schedule(); };
@@ -374,9 +436,11 @@ const WR = {
   evolucao: () => { const c = bars(); return card(c.titulo, '', c.html); },
   gastos: l => { const des = -sum(l.filter(t => t.valor < 0)), g = Object.entries(gastosPorCat(l)).sort((a, b) => b[1] - a[1]), top = g.slice(0, 5), resto = g.slice(5).reduce((s, x) => s + x[1], 0); if (resto) top.push(['outros', resto]);
     return card('Para onde foi o dinheiro', MESES[ym.m], des ? `<div class="donut-wrap">${donut(top, g.reduce((s, x) => s + x[1], 0))}<div class="legend">${top.map(([id, v]) => `<div><i style="background:${catOf(id).cor}"></i>${esc(catOf(id).nome)}<em>${Math.round(v / des * 100)}%</em></div>`).join('')}</div></div>` : '<div class="empty">Sem despesas neste mês.</div>'); },
-  orcamento: () => { const l = fluxMonth(), gp = gastosPorCat(l), cats = CATS.filter(c => c.tipo === 'out' && db.budgets[c.id] != null), lim = cats.reduce((s, c) => s + db.budgets[c.id], 0), gas = cats.reduce((s, c) => s + (gp[c.id] || 0), 0), p = Math.min(100, gas / lim * 100);
-    const top = cats.map(c => ({ c, pc: (gp[c.id] || 0) / db.budgets[c.id] * 100 })).sort((a, b) => b.pc - a.pc).slice(0, 3);
-    return card('Orçamento', link('plan', 'data-v="orc"', 'detalhes'), `<div class="small muted">${brl(gas)} de ${brl(lim)}</div><div class="bar" style="margin:6px 0 10px"><i class="${gas > lim ? 'over' : p > 85 ? 'warn' : ''}" style="width:${p}%"></i></div>${top.map(({ c, pc }) => `<div class="mini"><span>${esc(c.nome)}</span><div class="bar"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div><em>${Math.round(pc)}%</em></div>`).join('')}`); },
+  orcamento: () => { const l = fluxMonth(), gp = gastosPorCat(l), cats = catsAtivas('out').filter(c => db.budgets[c.id] > 0);
+    if (!cats.length) return card('Orçamento', '', `<div class="small muted">Você ainda não definiu limites de gastos.</div><div class="actions" style="margin-top:8px"><button class="btn" data-act="plan" data-v="orc">Definir meu orçamento</button></div>`);
+    const lim = cats.reduce((s, c) => s + db.budgets[c.id], 0), gas = cats.reduce((s, c) => s + (gp[c.id] || 0), 0), p = Math.min(100, gas / lim * 100);
+    const top = cats.map(c => ({ c, pc: (gp[c.id] || 0) / db.budgets[c.id] * 100 })).sort((a, b) => b.pc - a.pc).slice(0, 4);
+    return card('Orçamento', link('plan', 'data-v="orc"', 'editar'), `<div class="small muted">${brl(gas)} de ${brl(lim)}</div><div class="bar" style="margin:6px 0 10px"><i class="${gas > lim ? 'over' : p > 85 ? 'warn' : ''}" style="width:${p}%"></i></div>${top.map(({ c, pc }) => `<div class="mini" data-act="limit" data-id="${c.id}" style="cursor:pointer"><span>${esc(c.nome)}</span><div class="bar"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div><em>${Math.round(pc)}%</em></div>`).join('')}`); },
   ultimos: (l, raw) => card('Últimos lançamentos', link('tab', 'data-tab="tx"', 'ver todos'), raw.filter(t => !(t.transf && t.valor > 0) && t.data <= TODAY).sort((a, b) => b.data.localeCompare(a.data) || b.id.localeCompare(a.id)).slice(0, 5).map(txItem).join('') || '<div class="empty">Nenhum lançamento.</div>'),
 
   metas: () => card('Metas', link('plan', 'data-v="metas"', 'ver todas'), db.goals.map(g => { const p = Math.min(100, g.atual / g.alvo * 100); return `<div class="mini wide"><span>${esc(g.nome)}</span><div class="bar"><i style="width:${p}%"></i></div><em>${Math.round(p)}%</em></div>`; }).join('')),
@@ -477,15 +541,6 @@ function vCardDet() {
 }
 
 /* ---------- Planejar (orçamento e metas) ---------- */
-function vBud() {
-  const gp = gastosPorCat(fluxMonth()), cats = CATS.filter(c => c.tipo === 'out' && db.budgets[c.id] != null);
-  const lim = cats.reduce((s, c) => s + db.budgets[c.id], 0), gas = cats.reduce((s, c) => s + (gp[c.id] || 0), 0), p = Math.min(100, gas / lim * 100);
-  return `<div class="card"><div class="small muted">Gasto no mês (contas e cartões)</div><div style="font-family:Fraunces,serif;font-size:1.8rem;color:var(--olive-dark)">${brl(gas)} <span class="small muted" style="font-family:Inter">de ${brl(lim)}</span></div>
-      <div class="bar" style="margin:10px 0 6px"><i class="${gas > lim ? 'over' : p > 85 ? 'warn' : ''}" style="width:${p}%"></i></div>
-      <div class="small ${lim - gas < 0 ? 'neg' : 'muted'}">${lim - gas >= 0 ? `Ainda disponível: ${brl(lim - gas)}` : `Estourou ${brl(gas - lim)}`}</div></div>
-    <div class="card" style="padding:4px 16px"><div class="small muted" style="padding:10px 0 0">Toque em uma categoria para ajustar limite e cor. Compras parceladas pesam em cada mês pela parcela.</div>${cats.map(c => { const v = gp[c.id] || 0, L = db.budgets[c.id], pc = v / L * 100, cc = catOf(c.id);
-      return `<div class="bud" data-act="limit" data-id="${c.id}"><div class="top"><b style="font-weight:500">${esc(c.nome)}</b><span>${brl(v)} / ${brl(L)}</span></div><div class="bar"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%;${pc <= 85 ? 'background:' + cc.cor : ''}"></i></div></div>`; }).join('')}</div>`;
-}
 function vGoals() {
   return db.goals.map(g => { const p = Math.min(100, g.atual / g.alvo * 100);
     return `<div class="card goal"><div class="head"><div><b>${esc(g.nome)}</b><div class="small muted">Meta para ${esc(g.prazo)}</div></div><div class="pct">${Math.round(p)}%</div></div>
@@ -510,6 +565,7 @@ function header() {
   $('#tabs').innerHTML = T('home', 'Painel', 'home') + T('tx', 'Lançamentos', 'list') + T('acc', 'Contas', 'wallet') + T('plan', 'Planejar', 'pie') + T('more', 'Mais', 'more');
 }
 function render() {
+  if (db.cats) rebuildCats(db.cats);
   header();
   const v = { home: vHome, tx: vTx, acc: vAcc, plan: vPlan, more: vMore }[tab]();
   const el = $('#view'), st = el.scrollTop; el.innerHTML = v; el.scrollTop = goTop ? 0 : st; goTop = false;
@@ -1174,7 +1230,7 @@ ACT.eyetoggle = (b) => { db.prefs.oculto = b.checked; HIDE = b.checked; save(); 
 ACT.backup = () => exportSheet('Baixar meus dados', JSON.stringify(db, null, 1), `cm-financas-backup-${TODAY}.json`, 'application/json');
 ACT.wipe = () => { sheet(`<h3>Excluir todos os dados<button data-act="close">×</button></h3><p class="muted">Isso apaga contas, cartões, lançamentos, dívidas, investimentos, metas e consentimentos deste aparelho. Não dá para desfazer.</p><div class="field"><label>Digite EXCLUIR para confirmar</label><input id="wp"></div><div class="actions"><button class="btn danger" id="wp-ok">Excluir tudo</button></div>`);
   $('#wp-ok').onclick = () => { if ($('#wp').value.trim().toUpperCase() !== 'EXCLUIR') return toast('Digite EXCLUIR para confirmar'); try { localStorage.removeItem(KEY); } catch (e) {} db = emptyDb({ theme: db.prefs.theme }); HIDE = false; save(); closeSheet(); sub = null; tab = 'home'; acc = 'all'; render(); obStart(); }; };
-document.addEventListener('change', e => { if (e.target.id === 'bk-file') { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j = JSON.parse(r.result); if (!j.accounts || !j.tx || !j.cards) throw 0; db = j; db.prefs = normPrefs(db.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda'].forEach(k => { db[k] = db[k] || []; }); db.pessoas = db.pessoas || [{ id: 'p1', nome: 'Você' }]; normMei(db); db.regras = db.regras || {}; db.importacoes = db.importacoes || []; db.impMap = db.impMap || {}; HIDE = !!db.prefs.oculto; applyTheme(); save(); render(); toast('Backup restaurado'); } catch (x) { toast('Arquivo de backup inválido'); } }; r.readAsText(f); } });
+document.addEventListener('change', e => { if (e.target.id === 'bk-file') { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j = JSON.parse(r.result); if (!j.accounts || !j.tx || !j.cards) throw 0; db = j; db.prefs = normPrefs(db.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda'].forEach(k => { db[k] = db[k] || []; }); db.pessoas = db.pessoas || [{ id: 'p1', nome: 'Você' }]; normMei(db); db.regras = db.regras || {}; db.importacoes = db.importacoes || []; db.impMap = db.impMap || {}; ensureCats(db); HIDE = !!db.prefs.oculto; applyTheme(); save(); render(); toast('Backup restaurado'); } catch (x) { toast('Arquivo de backup inválido'); } }; r.readAsText(f); } });
 let hiddenAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else if (db.prefs.pin && hiddenAt && Date.now() - hiddenAt > 60000 && !$('#lock')) showLock(); });
 MORE.push([70, 'goto', 'data-to="seg"', 'reset', 'Segurança e privacidade', 'PIN, backup, LGPD e consentimentos']);
 
@@ -1561,8 +1617,7 @@ document.addEventListener('click', e => {
   else if (a === 'payfat') return payFatSheet(id, d.k);
   else if (a === 'unpay') { unpay(id, d.k); toast('Pagamento desfeito'); }
   else if (a === 'close') return closeSheet();
-  else if (a === 'limit') { const c = catOf(id); return valueSheet(c.nome, 'Limite mensal', String(db.budgets[id]).replace('.', ','), v => { db.budgets[id] = v; db.prefs.catColors[id] = $('#v-cor').value; },
-    `<div class="field"><label>Cor da categoria</label><input type="color" id="v-cor" value="${c.cor}"></div>`); }
+  else if (a === 'limit') return catSheet(id);
   else if (a === 'aporte') { const g = db.goals.find(x => x.id === id); return valueSheet('Aportar em ' + g.nome, 'Valor do aporte', '', v => { g.atual += v; toast('Aporte registrado'); }); }
   else if (a === 'newgoal') return newGoal();
   else if (a === 'custom') return customSheet();
@@ -1642,6 +1697,66 @@ function delAccountSheet(id) {
 }
 ACT.delacc = (b, d) => delAccountSheet(d.id);
 
+/* ---------- Categorias e orçamento: telas ---------- */
+const catsAtivas = tipo => db.cats.filter(c => c.tipo === tipo);
+function catSheet(id, tipo) {
+  const c = id ? db.cats.find(x => x.id === id) : null; tipo = c ? c.tipo : (tipo || 'out'); let cor = c ? c.cor : COLORS[db.cats.length % COLORS.length];
+  const lib = c && LIB.some(x => x.id === c.id), ess = !!c && ESSENCIAIS.includes(c.id), usos = c ? catUsos(c.id) : 0, L = c ? db.budgets[c.id] : null;
+  sheet(`<h3>${c ? 'Editar categoria' : tipo === 'in' ? 'Nova categoria de receita' : 'Nova categoria de despesa'}<button data-act="close">×</button></h3>
+    <div class="field"><label>Nome</label><input id="c-nome" maxlength="40" placeholder="Ex.: Pets, Natação, Reforma" value="${c ? esc(c.nome) : ''}"></div>
+    ${tipo === 'out' ? `<div class="field"><label>Limite mensal (teto de gastos)</label><input class="amount" id="c-lim" inputmode="decimal" placeholder="Sem limite" value="${L != null ? String(L).replace('.', ',') : ''}"><div class="small muted">Deixe em branco para não ter limite nesta categoria.</div></div>` : ''}
+    <div class="field"><label>Cor</label>${swatches(cor)}</div>
+    <div class="actions">${c && !ess ? '<button class="btn danger" id="c-del">Remover</button>' : ''}<button class="btn" id="c-ok">Salvar</button></div>
+    ${c && usos ? `<p class="small muted" style="margin-top:8px">Usada em ${usos} lançamento${usos > 1 ? 's' : ''}. Para removê-la, mude antes esses lançamentos para outra categoria.</p>` : ''}`);
+  wireSw(x => cor = x);
+  if (c && !ess) $('#c-del').onclick = () => { if (usos) return toast('Categoria em uso: mude os lançamentos antes de remover'); removeCat(c.id); closeSheet(); render(); toast('Categoria removida'); };
+  $('#c-ok').onclick = () => { const nome = $('#c-nome').value.trim(); if (!nome) return toast('Dê um nome à categoria');
+    if (db.cats.some(x => x.tipo === tipo && x.id !== (c && c.id) && x.nome.toLowerCase() === nome.toLowerCase())) return toast('Já existe uma categoria com esse nome');
+    const limEl = $('#c-lim'), lim = limEl ? num(limEl.value) : NaN;
+    if (limEl && limEl.value.trim() && !(lim >= 0)) return toast('Limite inválido');
+    let id2 = c && c.id; if (c) { c.nome = nome; c.cor = cor; } else { id2 = 'x' + Date.now().toString(36); db.cats.push({ id: id2, nome, cor, tipo }); }
+    if (limEl) { if (limEl.value.trim() && lim > 0) db.budgets[id2] = lim; else delete db.budgets[id2]; }
+    if (db.prefs.catColors) delete db.prefs.catColors[id2]; rebuildCats(db.cats); save(); closeSheet(); render(); toast(c ? 'Categoria atualizada' : 'Categoria criada'); };
+}
+function removeCat(id) {
+  db.cats = db.cats.filter(c => c.id !== id); delete db.budgets[id]; if (db.prefs.catColors) delete db.prefs.catColors[id];
+  Object.keys(db.regras || {}).forEach(k => { if (db.regras[k] === id) delete db.regras[k]; }); rebuildCats(db.cats); save();
+}
+function addLibCat(id) { const b = LIB.find(x => x.id === id); if (!b || db.cats.some(c => c.id === id)) return; db.cats.push({ id: b.id, nome: b.nome, cor: b.cor, tipo: b.tipo }); rebuildCats(db.cats); save(); }
+ACT.cattoggle = (b, d) => { const on = db.cats.some(c => c.id === d.id);
+  if (on) { if (ESSENCIAIS.includes(d.id)) return toast('Esta categoria é necessária'); const n = catUsos(d.id); if (n) return toast(`Em uso por ${n} lançamento${n > 1 ? 's' : ''}: mude-os para outra categoria antes`); removeCat(d.id); } else addLibCat(d.id); render(); };
+ACT.catnew = (b, d) => catSheet(null, d.t); ACT.catedit = (b, d) => catSheet(d.id);
+ACT.catseg = (b, d) => { catSeg = d.v; render(); };
+let catSeg = 'out';
+SUBS.cats = () => {
+  const lista = LIB.filter(c => c.tipo === catSeg), custom = db.cats.filter(c => c.tipo === catSeg && !LIB.some(x => x.id === c.id)), grupos = [...new Set(lista.map(c => c.g || (catSeg === 'in' ? 'Receitas' : 'Principais')))];
+  const linha = c => { const on = db.cats.some(x => x.id === c.id), cur = db.cats.find(x => x.id === c.id) || c, n = on ? catUsos(c.id) : 0;
+    return `<div class="catrow"><label class="chk" style="flex:1;margin:0"><input type="checkbox" ${on ? 'checked' : ''} ${ESSENCIAIS.includes(c.id) ? 'disabled' : ''} data-act="cattoggle" data-id="${c.id}"><i class="catdot" style="background:${cur.cor}"></i>${esc(cur.nome)}${n ? ` <span class="small muted">· ${n}</span>` : ''}</label>${on ? `<button class="btn sm ghost" data-act="catedit" data-id="${c.id}">Editar</button>` : ''}</div>`; };
+  return `<h3 style="margin-bottom:6px">Categorias</h3><p class="small muted">Marque as categorias que fazem sentido para você. Não achou a sua? Crie uma.</p>
+    ${segv(catSeg, [['out', 'Despesas'], ['in', 'Receitas']], 'catseg')}
+    <div class="card"><div class="actions" style="margin:0 0 6px"><button class="btn" data-act="catnew" data-t="${catSeg}">+ Criar minha categoria</button></div>
+      ${custom.length ? `<div class="small muted" style="margin:10px 0 2px">Criadas por você</div>${custom.map(c => `<div class="catrow"><span style="flex:1;display:flex;align-items:center;gap:8px"><i class="catdot" style="background:${c.cor}"></i>${esc(c.nome)}${catUsos(c.id) ? ` <span class="small muted">· ${catUsos(c.id)}</span>` : ''}</span><button class="btn sm ghost" data-act="catedit" data-id="${c.id}">Editar</button></div>`).join('')}` : ''}</div>
+    ${grupos.map(g => `<div class="card"><h3 style="font-size:1rem;margin-bottom:4px">${g}</h3>${lista.filter(c => (c.g || (catSeg === 'in' ? 'Receitas' : 'Principais')) === g).map(linha).join('')}</div>`).join('')}`;
+};
+MORE.push([55, 'goto', 'data-to="cats"', 'sliders', 'Categorias', 'Escolha e edite suas categorias']);
+
+/* Orçamento */
+function vBud() {
+  const gp = gastosPorCat(fluxMonth()), outs = catsAtivas('out'), com = outs.filter(c => db.budgets[c.id] > 0), sem = outs.filter(c => !(db.budgets[c.id] > 0));
+  const lim = com.reduce((s, c) => s + db.budgets[c.id], 0), gas = com.reduce((s, c) => s + (gp[c.id] || 0), 0), p = lim ? Math.min(100, gas / lim * 100) : 0;
+  const gasSem = sem.reduce((s, c) => s + (gp[c.id] || 0), 0);
+  const topo = com.length ? `<div class="card"><div class="small muted">Gasto no mês nas categorias com limite</div><div style="font-family:Fraunces,serif;font-size:1.8rem;color:var(--olive-dark)">${brl(gas)} <span class="small muted" style="font-family:Inter">de ${brl(lim)}</span></div>
+      <div class="bar" style="margin:10px 0 6px"><i class="${gas > lim ? 'over' : p > 85 ? 'warn' : ''}" style="width:${p}%"></i></div>
+      <div class="small ${lim - gas < 0 ? 'neg' : 'muted'}">${lim - gas >= 0 ? `Ainda disponível: ${brl(lim - gas)}` : `Estourou ${brl(gas - lim)}`}</div></div>`
+    : `<div class="card"><h3>Monte seu orçamento</h3><p class="small muted" style="margin:4px 0 0">Defina um teto mensal para as categorias em que você quer controlar os gastos. Toque em uma categoria abaixo para colocar o limite.</p></div>`;
+  return `${topo}
+    ${com.length ? `<div class="card" style="padding:4px 16px"><div class="small muted" style="padding:10px 0 0">Toque em uma categoria para mudar o limite, o nome ou a cor.</div>${com.map(c => { const v = gp[c.id] || 0, L = db.budgets[c.id], pc = v / L * 100, cc = catOf(c.id);
+      return `<div class="bud" data-act="limit" data-id="${c.id}"><div class="top"><b style="font-weight:500">${esc(c.nome)}</b><span>${brl(v)} / ${brl(L)}</span></div><div class="bar"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%;${pc <= 85 ? 'background:' + cc.cor : ''}"></i></div></div>`; }).join('')}</div>` : ''}
+    ${sem.length ? `<div class="card" style="padding:4px 16px"><div class="small muted" style="padding:10px 0 2px">Sem limite definido${gasSem ? ` · ${brl(gasSem)} gastos no mês` : ''}</div>${sem.map(c => `<div class="bud" data-act="limit" data-id="${c.id}"><div class="top"><b style="font-weight:500"><i class="catdot" style="background:${catOf(c.id).cor}"></i> ${esc(c.nome)}</b><span>${(gp[c.id] || 0) ? brl(gp[c.id]) + ' · ' : ''}<u>definir limite</u></span></div></div>`).join('')}</div>` : ''}
+    <div class="actions"><button class="btn ghost" data-act="goto" data-to="cats">Escolher categorias</button><button class="btn" data-act="catnew" data-t="out">+ Nova categoria</button></div>`;
+}
+ACT.limitx = (b, d) => catSheet(d.id);
+
 /* ---------- Conta, login e sincronização com o servidor ---------- */
 const CFG = window.CM_CONFIG || {}, REMOTE = !!(CFG.api && window.CMSync && window.CMModel);
 const OWNER = 'cm-owner';
@@ -1654,7 +1769,7 @@ if (REMOTE) {
   ACT.prooff = () => toast('O plano é definido pela sua conta.');
 }
 const normDb = d => { d.prefs = normPrefs(d.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda', 'accounts', 'cards', 'compras', 'tx', 'goals'].forEach(k => { d[k] = d[k] || []; }); d.faturas = d.faturas || {}; d.budgets = d.budgets || {};
-  d.pessoas = d.pessoas && d.pessoas.length ? d.pessoas : [{ id: 'p1', nome: 'Você' }]; normMei(d); d.regras = d.regras || {}; d.importacoes = d.importacoes || []; d.impMap = d.impMap || {}; return d; };
+  d.pessoas = d.pessoas && d.pessoas.length ? d.pessoas : [{ id: 'p1', nome: 'Você' }]; normMei(d); d.regras = d.regras || {}; d.importacoes = d.importacoes || []; d.impMap = d.impMap || {}; return ensureCats(d); };
 function adopt(d) { db = normDb(d); HIDE = !!db.prefs.oculto; try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} applyTheme(); if (!$('#auth')) render(); }
 
 function syncTexto(curto) {
