@@ -342,3 +342,7 @@ body{font-variant-numeric:tabular-nums lining-nums}
 .item .val,.acc-top .val{font-weight:500;letter-spacing:-.005em}
 #view,#view{padding-bottom:168px}
 .fab{width:50px;height:50px;box-shadow:0 4px 12px rgba(177,138,82,.35);right:14px}.fab svg{width:22px;height:22px}
+
+/* quebra de lançamento: datas empilhadas para caber no celular */
+.qrow .two:last-of-type{grid-template-columns:1fr}
+.qrow input[type=month],.qrow input[type=date]{width:100%}
