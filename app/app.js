@@ -509,8 +509,8 @@ function render() {
 }
 
 /* ---------- Folhas (modais) ---------- */
-function sheet(html) { const s = $('#sheet'); s.hidden = false; s.innerHTML = `<div class="sheet">${html}</div>`; s.onclick = e => { if (e.target === s) closeSheet(); }; }
-function closeSheet() { $('#sheet').hidden = true; $('#sheet').innerHTML = ''; }
+function sheet(html) { const s = $('#sheet'), old = !s.hidden && s.firstElementChild, st = old ? old.scrollTop : 0; s.hidden = false; s.innerHTML = `<div class="sheet">${html}</div>`; document.querySelector('.phone').classList.add('sheet-open'); if (old) { const n = s.firstElementChild; n.style.animation = 'none'; n.scrollTop = st; } s.onclick = e => { if (e.target === s) closeSheet(); }; }
+function closeSheet() { document.querySelector('.phone').classList.remove('sheet-open'); $('#sheet').hidden = true; $('#sheet').innerHTML = ''; }
 function toast(m) { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2400); }
 const num = s => { const v = parseFloat(String(s).replace(/\./g, '').replace(',', '.')); return isNaN(v) ? NaN : v; };
 const swatches = sel => `<div class="swc">${COLORS.map(c => `<button type="button" class="swc-b ${c === sel ? 'on' : ''}" data-c="${c}" style="background:${c}" aria-label="Cor ${c}"></button>`).join('')}</div>`;

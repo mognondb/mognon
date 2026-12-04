@@ -260,3 +260,6 @@ html[data-theme=dark] .note p,html[data-theme=dark] .note li{color:#c9c9c0}
 .pro{background:var(--gold);color:#fff;border-radius:4px;padding:1px 6px;font-size:.62rem;font-weight:700;letter-spacing:.06em;vertical-align:middle}
 
 #view{padding-bottom:96px}
+
+.sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.sheet-wrap{overscroll-behavior:contain;touch-action:none}.sheet{touch-action:pan-y}
+.sheet-open #view{overflow:hidden!important}
