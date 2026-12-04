@@ -987,6 +987,38 @@ function cardSheet(id) {
 }
 const porPortador = (c, fi) => { if (!c.adicionais || !c.adicionais.length) return ''; const m = {}; fi.parcelas.forEach(p => { const k = p.portador || ''; m[k] = (m[k] || 0) - p.valor; });
   return `<div class="byp"><span>Por portador:</span>${Object.entries(m).map(([k, v]) => `<b>${k ? esc((c.adicionais.find(a => a.id === k) || { nome: '?' }).nome) : 'Titular'}</b> ${brl(v)}`).join(' · ')}</div>`; };
+/* ---------- Contas em aberto (previstas) ---------- */
+/** Recorrências e parcelas de dívida ainda não pagas: atrasadas (até 3 meses), do mês e dos próximos 2 meses. */
+function abertos() {
+  const out = [], c0 = curKey(), vistas = {};
+  for (let k = -3; k <= 2; k++) { const key = keyAdd(c0, k);
+    occsValidas(key).forEach(o => { if (o.real) return;
+      if (o.r) out.push({ id: o.id, key, data: o.data, nome: o.r.nome, valor: o.r.valor, tipo: o.r.tipo, cat: o.r.cat, conta: o.r.conta, variavel: !!o.r.variavel, link: { rec: o.r.id, recMes: key } });
+      else { const n = divPagas(o.d) + 1 + (vistas[o.d.id] = (vistas[o.d.id] || 0)); vistas[o.d.id]++; out.push({ id: o.id, key, data: o.data, nome: `${o.d.nome} (${n}/${o.d.parcelas})`, valor: o.d.valorParcela, tipo: 'out', cat: o.d.cat || 'divida', conta: o.d.conta, variavel: false, link: { divida: o.d.id, recMes: key } }); } }); }
+  return out.sort((a, b) => a.data.localeCompare(b.data));
+}
+/** Combinação (até 4 itens) de contas em aberto cuja soma é exatamente o total (em centavos). */
+function combinaAbertos(itens, totalC) {
+  const l = itens.filter(i => Math.round(i.valor * 100) <= totalC).slice(0, 24), cs = l.map(i => Math.round(i.valor * 100)); let achou = null, passos = 0;
+  const dfs = (ini, falta, pick, max) => { if (achou || ++passos > 60000) return; if (falta === 0 && pick.length) { achou = pick.slice(); return; } if (pick.length >= max) return;
+    for (let i = ini; i < l.length; i++) { if (cs[i] > falta) continue; pick.push(l[i]); dfs(i + 1, falta - cs[i], pick, max); pick.pop(); if (achou) return; } };
+  for (let m = 1; m <= 4 && !achou; m++) dfs(0, totalC, [], m); return achou;
+}
+/** Compara as linhas da importação com as contas em aberto e marca as que batem. */
+function impCasaAbertos(isCard) {
+  imp.linhas.forEach(l => { if (!l.baixaTouched) { l.abre = null; l.baixa = false; } }); imp.abertoSobra = [];
+  if (isCard) return;
+  const its = abertos(), pares = [];
+  imp.linhas.forEach(l => { if (l.ign || l.dup || l.baixaTouched) return; const s = l.valor < 0 ? 'out' : 'in', v = Math.abs(l.valor);
+    its.forEach(it => { if (it.tipo !== s) return; const dif = Math.abs(it.valor - v), dias = Math.abs(diffDays(l.data, it.data)), exato = dif < 0.01;
+      if (!(exato || (it.variavel && dif <= Math.max(it.valor * .25, 5)))) return; if (dias > 31) return; pares.push({ l, it, exato, sc: dif * 1000 + dias }); }); });
+  const usadoL = new Set(), usadoI = new Set(); imp.linhas.forEach(l => { if (l.baixaTouched && l.abre) usadoI.add(l.abre.id); });
+  pares.sort((x, y) => x.sc - y.sc).forEach(p => { if (usadoL.has(p.l) || usadoI.has(p.it.id)) return; usadoL.add(p.l); usadoI.add(p.it.id);
+    p.l.abre = { id: p.it.id, nome: p.it.nome, valor: p.it.valor, data: p.it.data, exato: p.exato, link: p.it.link, cat: p.it.cat }; p.l.baixa = p.exato; });
+  imp.linhas.forEach(l => { if (l.abre && l.baixa && !l.edited && CATS.some(c => c.id === l.abre.cat)) { l.cat = l.abre.cat; l.why = 'Conta em aberto: ' + l.abre.nome; } });
+  const dts = imp.linhas.map(l => l.data).sort(), de = dts[0], ate = dts[dts.length - 1];
+  imp.abertoSobra = its.filter(it => !usadoI.has(it.id) && de && it.data >= de && it.data <= ate && it.tipo === 'out');
+}
 /* ---------- Parcelado / recorrente (usado no lançamento normal e na quebra) ---------- */
 const RC0 = () => ({ parc: false, pn: '', pm: '', rep: false, fixo: true, dia: '' });
 const rcDeTx = t => { const c = RC0(); if (t.parc) { c.parc = true; c.pn = t.parc.n; c.pm = t.parc.m; } if (t.recq) { c.rep = true; c.fixo = t.recq === 'fixo'; }
@@ -1032,8 +1064,12 @@ function quebraSheet(id) {
   const t0 = db.tx.find(x => x.id === id); if (!t0) return;
   const grupo = t0.conc ? db.tx.filter(x => x.conc === t0.conc) : [t0], sinal = t0.valor < 0 ? -1 : 1, want = sinal < 0 ? 'out' : 'in';
   const total = Math.round(grupo.reduce((s, x) => s + Math.abs(x.valor), 0) * 100) / 100, desc0 = t0.conc ? (t0.concDesc || t0.desc) : t0.desc, cat0 = t0.conc ? (t0.concCat || t0.cat) : t0.cat;
-  const br = v => v ? String(v).replace('.', ',') : '', mk = t0.data.slice(0, 7), nova = (cat, valor) => ({ desc: '', valor, cat, comp: mk, venc: t0.data, rc: RC0() });
-  let rows = t0.conc ? grupo.map(x => ({ desc: x.parc ? x.desc.replace(/\s*\(\d+\/\d+\)$/, '') : x.desc, valor: br(Math.abs(x.valor)), cat: x.cat, comp: x.comp || x.data.slice(0, 7), venc: x.venc || x.data, rc: rcDeTx(x) })) : [nova(cat0, ''), nova(want === 'in' ? 'extra' : 'outros', '')];
+  const br = v => v ? String(v).replace('.', ',') : '', mk = t0.data.slice(0, 7), nova = (cat, valor) => ({ desc: '', valor, cat, comp: mk, venc: t0.data, rc: RC0(), link: null, item: null });
+  const linkDe = x => (x.rec && !x.recq) ? { rec: x.rec, recMes: x.recMes } : (x.divida && !x.parc) ? { divida: x.divida, recMes: x.recMes } : null;
+  let rows = t0.conc ? grupo.map(x => ({ desc: x.parc ? x.desc.replace(/\s*\(\d+\/\d+\)$/, '') : x.desc, valor: br(Math.abs(x.valor)), cat: x.cat, comp: x.comp || x.data.slice(0, 7), venc: x.venc || x.data, rc: rcDeTx(x), link: linkDe(x), item: linkDe(x) ? `rec|${x.rec || x.divida}|${x.recMes}` : null })) : [nova(cat0, ''), nova(want === 'in' ? 'extra' : 'outros', '')];
+  const cand = abertos().filter(i => i.tipo === want), orig = rows.filter(r => r.link).map(r => ({ id: r.item, key: r.link.recMes, data: r.venc, nome: r.desc, valor: num(r.valor) || 0, cat: r.cat, link: r.link })), lista = [...orig, ...cand.filter(i => !orig.some(o => o.id === i.id))];
+  const sug = () => rows.some(r => r.link) ? null : combinaAbertos(cand, Math.round(total * 100));
+  const semBranco = () => { rows = rows.filter(r => r.desc.trim() || num(r.valor) || r.link); };
   const ler = () => { const r = []; for (let i = 0; $('#q-d' + i); i++) { const o = rows[i] || nova('outros', ''); o.desc = $('#q-d' + i).value; o.valor = $('#q-v' + i).value; o.cat = $('#q-c' + i).value; o.comp = $('#q-m' + i).value; o.venc = $('#q-x' + i).value; rcLer('q' + i, o.rc); r.push(o); } if (r.length) rows = r; };
   const falta = () => Math.round((total - rows.reduce((s, r) => s + (num(r.valor) || 0), 0)) * 100) / 100;
   const dif = () => { const f = falta(); return Math.abs(f) < 0.01 ? '<span class="pos">Soma confere com o valor original.</span>' : `<span class="neg">${f > 0 ? 'Faltam' : 'Sobram'} ${brl(Math.abs(f))}</span>`; };
@@ -1041,16 +1077,21 @@ function quebraSheet(id) {
     sheet(`<h3>${t0.conc ? 'Editar quebra' : 'Quebrar lançamento'}<button data-act="close">×</button></h3>
       <div class="card" style="padding:10px 14px;margin-bottom:10px"><b>${esc(desc0)}</b><div class="small muted">${fmtD(t0.data)} · ${accOf(t0.conta).nome}</div><div style="font-weight:600;margin-top:2px">${sinal < 0 ? '−' : '+'}${brl(total)}</div></div>
       <p class="small muted">Divida em quantos lançamentos precisar. O saldo da conta não muda: só a identificação. Escolha para cada um a categoria, o mês de competência e o vencimento.</p>
+      ${lista.length ? `<div class="card abcard" id="q-ab"><b>Contas em aberto</b><div class="small muted" style="margin:2px 0 6px">Marque as que fazem parte deste lançamento: elas entram na quebra e recebem baixa.</div>${(() => { const s = sug(); return s ? `<button type="button" class="btn ghost sm" id="q-sug" style="margin-bottom:6px">Usar combinação que fecha ${brl(total)}: ${esc(s.map(i => i.nome).join(' + '))}</button>` : ''; })()}<div style="max-height:300px;overflow-y:auto">${lista.map(it => `<label class="chk qab"><input type="checkbox" data-qab="${esc(it.id)}" ${rows.some(r => r.item === it.id) ? 'checked' : ''}><span class="qab-n">${esc(it.nome)}<small class="muted"> · vence ${fmtD(it.data)}${it.data < TODAY ? ' (atrasada)' : ''}</small></span><b>${brl(it.valor)}</b></label>`).join('')}</div></div>` : ''}
       ${rows.map((r, i) => `<div class="card qrow" style="padding:10px 12px;margin-bottom:8px">
         <div class="field" style="margin-bottom:8px"><input id="q-d${i}" placeholder="Descrição (ex.: Aluguel, Condomínio)" value="${esc(r.desc)}"></div>
         <div class="two"><div class="field"><label>Valor</label><input id="q-v${i}" inputmode="decimal" placeholder="0,00" value="${esc(r.valor)}"></div><div class="field"><label>Categoria</label><select id="q-c${i}">${catOpts(want, r.cat)}</select></div></div>
         <div class="two"><div class="field"><label>Competência</label><input type="month" id="q-m${i}" value="${esc(r.comp)}"></div><div class="field"><label>Vencimento</label><input type="date" id="q-x${i}" value="${esc(r.venc)}"></div></div>
-        ${rcHtml('q' + i, r.rc, want === 'out', r.venc || t0.data, num(r.valor))}
-        ${rows.length > 2 ? `<button type="button" class="btn ghost sm" data-qdel="${i}">Remover este</button>` : ''}</div>`).join('')}
+        ${r.link ? `<div class="small muted" style="margin-bottom:6px">Baixa de conta em aberto: <b>${esc(r.desc)}</b>. O valor pode ser ajustado (ex.: conta variável).</div>` : rcHtml('q' + i, r.rc, want === 'out', r.venc || t0.data, num(r.valor))}
+        ${rows.length > 1 ? `<button type="button" class="btn ghost sm" data-qdel="${i}">Remover este</button>` : ''}</div>`).join('')}
       <button type="button" class="btn ghost" id="q-add" style="width:100%;margin-bottom:8px">+ Adicionar lançamento</button>
       <div class="small" id="q-dif" style="margin-bottom:10px">${dif()}</div>
       <div class="actions">${t0.conc ? '<button class="btn ghost" id="q-un">Desfazer quebra</button>' : ''}<button class="btn" id="q-ok">Salvar quebra</button></div>`);
-    rows.forEach((r, i) => rcBind('q' + i, r.rc, () => { ler(); draw(); }, () => num(r.valor)));
+    document.querySelectorAll('[data-qab]').forEach(c => c.onchange = () => { ler(); const it = lista.find(x => x.id === c.dataset.qab); if (!it) return;
+      if (c.checked) { semBranco(); rows.push({ desc: it.nome, valor: br(it.valor), cat: it.cat, comp: it.key, venc: it.data, rc: RC0(), link: it.link, item: it.id }); } else rows = rows.filter(r => r.item !== it.id);
+      if (!rows.length) rows = [nova(cat0, ''), nova(want === 'in' ? 'extra' : 'outros', '')]; draw(); });
+    const sg = $('#q-sug'); if (sg) sg.onclick = () => { ler(); semBranco(); sug().forEach(it => rows.push({ desc: it.nome, valor: br(it.valor), cat: it.cat, comp: it.key, venc: it.data, rc: RC0(), link: it.link, item: it.id })); draw(); };
+    rows.forEach((r, i) => { if (!r.link) rcBind('q' + i, r.rc, () => { ler(); draw(); }, () => num(r.valor)); });
     document.querySelectorAll('[id^=q-v]').forEach(e => e.oninput = () => { ler(); $('#q-dif').innerHTML = dif(); rows.forEach((r, i) => { const h = $('#q' + i + '-h'); if (h) h.textContent = rcDica(r.rc, num(r.valor)); }); });
     $('#q-add').onclick = () => { ler(); const f = falta(); rows.push(nova(rows[rows.length - 1].cat, f > 0 ? br(f) : '')); draw(); };
     document.querySelectorAll('[data-qdel]').forEach(b => b.onclick = () => { ler(); rows.splice(+b.dataset.qdel, 1); draw(); });
@@ -1062,7 +1103,7 @@ function quebraSheet(id) {
       const bad = ps.map(p => rcErro(p.rc)).find(Boolean); if (bad) return toast(bad);
       const g = 'q' + Date.now().toString(36), ids = new Set(grupo.map(x => x.id)), base = {}; if (t0.rec && !t0.recq) { base.rec = t0.rec; base.recMes = t0.recMes; } if (t0.imp) base.imp = t0.imp;
       const fit = (grupo.find(x => x.fitid) || {}).fitid; quebraLimpaDiv(grupo); db.tx = db.tx.filter(x => !ids.has(x.id)); let futuras = 0;
-      ps.forEach((p, i) => { const r = rcCriar(p.rc, { desc: p.desc.trim(), v: p.v, cat: p.cat, conta: t0.conta, tipo: want, data: t0.data, venc: p.venc, comp: p.comp, origem: g, i }); futuras += r.futuras;
+      ps.forEach((p, i) => { const r = p.link ? { f: { ...p.link }, futuras: 0 } : rcCriar(p.rc, { desc: p.desc.trim(), v: p.v, cat: p.cat, conta: t0.conta, tipo: want, data: t0.data, venc: p.venc, comp: p.comp, origem: g, i }); futuras += r.futuras;
         db.tx.push({ id: 't' + Date.now() + 'q' + i, data: t0.data, desc: p.rc.parc ? `${p.desc.trim()} (${p.rc.pn}/${p.rc.pm})` : p.desc.trim(), valor: sinal * p.v, cat: p.cat, conta: t0.conta, conc: g, concDesc: desc0, concCat: cat0, ...(i === 0 && fit ? { fitid: fit } : {}), ...(p.comp ? { comp: p.comp } : {}), ...(p.venc ? { venc: p.venc } : {}), ...base, ...r.f }); });
       save(); closeSheet(); render(); toast(`Lançamento quebrado em ${ps.length}` + (futuras ? ` · ${futuras} parcela${futuras > 1 ? 's futuras previstas' : ' futura prevista'}` : '')); };
   };
@@ -1664,6 +1705,7 @@ function impAnalisa() {
     if (l.id && fit.has(l.id)) { l.dup = 'exato'; return; } if (cnt[k] > 0) { cnt[k]--; l.dup = 'exato'; return; } });
   imp.linhas.forEach(l => { if (l.ign || l.dup) return; const c = impCents(l.valor); const j = ex.findIndex((e, n) => !usados.has(n) && e.cents === c && !e.fitid && Math.abs(diffDays(e.data, l.data)) <= 2); if (j >= 0) { usados.add(j); l.dup = 'prov'; } });
   imp.linhas.forEach(l => { l.sel = !l.ign && !l.dup; });
+  impCasaAbertos(isCard);
 }
 const impCatOpts = l => { const out = l.valor < 0 || impIsCard(), ok = c => !c.mei || meiOn(); let lista = CATS.filter(c => c.tipo === (out ? 'out' : 'in') && ok(c)).map(c => [c.id, c.nome]); if (!impIsCard() && l.valor < 0 && db.cards.length) lista = [['fatura', 'Pagamento de fatura (cartão)'], ...lista]; if (!lista.some(x => x[0] === l.cat)) lista.unshift([l.cat, catOf(l.cat).nome]); return opts(lista, l.cat); };
 function impStats() { const s = imp.linhas.filter(l => l.sel && !l.ign), n = imp.linhas.filter(l => l.dup).length, ig = imp.linhas.filter(l => l.ign).length;
@@ -1674,6 +1716,11 @@ function impCsvPanel() { const c = imp.r.csv; if (!c) return ''; const head = c.
     <div class="two"><div class="field"><label>Valor</label>${col('valor')}</div><div class="field"><label>Identificador</label>${col('id')}</div></div><div class="two"><div class="field"><label>Crédito</label>${col('credito')}</div><div class="field"><label>Débito</label>${col('debito')}</div></div>
     <div class="two"><div class="field"><label>Separador</label><select id="cm-delim">${opts([[';', 'Ponto e vírgula'], [',', 'Vírgula'], ['\t', 'Tab'], ['|', 'Barra vertical']], c.delim)}</select></div><div class="field"><label>Formato da data</label><select id="cm-modo">${opts([['dmy', 'dia/mês/ano'], ['mdy', 'mês/dia/ano']], c.modo)}</select></div></div>
     <button class="btn ghost" data-act="impremap" style="width:100%">Reanalisar</button></div></details>`; }
+function impAbertoCard() {
+  const m = imp.linhas.filter(l => l.abre), ex = m.filter(l => l.abre.exato).length, sobra = imp.abertoSobra || []; if (!m.length && !sobra.length) return '';
+  return `<div class="card abcard"><b>Contas em aberto</b>${m.length ? `<div class="small" style="margin-top:4px">✓ ${m.length} lançamento${m.length > 1 ? 's' : ''} do extrato ${m.length > 1 ? 'batem' : 'bate'} com contas em aberto${ex < m.length ? ` (${ex} com valor exato)` : ''}. Já deixei marcada${ex === 1 ? '' : 's'} a baixa das exatas: confira abaixo.</div>` : '<div class="small muted" style="margin-top:4px">Nenhum lançamento do extrato bate com contas em aberto.</div>'}
+    ${sobra.length ? `<div class="small" style="margin-top:6px"><span class="neg">Sem pagamento no extrato:</span> ${sobra.slice(0, 6).map(i => `${esc(i.nome)} (${fmtD(i.data)} · ${brl(i.valor)})`).join('; ')}${sobra.length > 6 ? '…' : ''}</div>` : ''}</div>`;
+}
 function impPreview() {
   const isCard = impIsCard(), lista = imp.linhas, MAX = 300, alvos = `<optgroup label="Contas">${db.accounts.map(a => `<option value="a:${a.id}" ${imp.target === 'a:' + a.id ? 'selected' : ''}>${esc(a.nome)} — ${esc(a.banco)}</option>`).join('')}</optgroup>${db.cards.length ? `<optgroup label="Cartões">${db.cards.map(c => `<option value="c:${c.id}" ${imp.target === 'c:' + c.id ? 'selected' : ''}>${esc(c.nome)} ••${esc(c.final)}</option>`).join('')}</optgroup>` : ''}`;
   const dts = lista.map(l => l.data).sort(), per = dts.length ? `${fmtD(dts[0])}/${dts[0].slice(0, 4)} a ${fmtD(dts[dts.length - 1])}/${dts[dts.length - 1].slice(0, 4)}` : '';
@@ -1683,8 +1730,8 @@ function impPreview() {
   <div class="card"><div class="field"><label>Importar para</label><select id="imp-t">${alvos}</select></div>
     ${isCard ? `<label class="chk"><input type="checkbox" id="imp-inv" ${imp.invert ? 'checked' : ''}> Os gastos aparecem como valores positivos neste arquivo (inverter sinais)</label><div class="small muted">Cada linha do extrato do cartão vira uma compra à vista, na fatura em que a data cai. Pagamentos da fatura são ignorados.</div>` : `<label class="chk"><input type="checkbox" id="imp-inv" ${imp.invert ? 'checked' : ''}> Inverter sinais (as saídas aparecem como valores positivos)</label>`}
     ${imp.r.info && imp.r.info.saldo ? `<div class="small muted" style="margin-top:6px">Saldo informado no arquivo: <b>${brl(imp.r.info.saldo.valor)}</b> em ${fmtD(imp.r.info.saldo.data)}</div>` : ''}${faturaPaga ? `<div class="small neg" style="margin-top:6px">${faturaPaga} compra(s) caem em faturas já pagas.</div>` : ''}</div>
-  ${impCsvPanel()}<div class="impbar" id="imp-sum">${impSummary()}</div><div class="actions" style="margin:8px 0"><button class="btn sm ghost" data-act="impall">Marcar todos</button><button class="btn sm ghost" data-act="impnone">Desmarcar todos</button><button class="btn sm ghost" data-act="impnew">Só novos</button></div>
-  <div class="card" style="padding:4px 12px">${lista.slice(0, MAX).map(l => `<div class="ir ${l.sel ? '' : 'off'}"><label class="ir-top"><input type="checkbox" class="imp-sel" data-i="${l.i}" ${l.sel ? 'checked' : ''} ${l.ign ? 'disabled' : ''}><span class="ir-d">${esc(l.desc)}</span><b class="${l.valor > 0 ? 'pos' : ''}">${l.valor > 0 ? '+' : '−'}${brl(Math.abs(l.valor)).replace('R$ ', 'R$ ')}</b></label><div class="ir-b"><span class="muted">${fmtD(l.data)}</span>${badge(l)}${l.ign ? '' : `<select class="imp-cat" data-i="${l.i}">${impCatOpts(l)}</select>`}</div><div class="ir-why small muted" id="why-${l.i}">${l.why && !l.edited ? '✓ ' + esc(l.why) : ''}</div></div>`).join('')}${lista.length > MAX ? `<div class="small muted" style="padding:10px 0">Mostrando os ${MAX} primeiros. Os demais seguem a seleção padrão.</div>` : ''}</div>
+  ${impAbertoCard()}${impCsvPanel()}<div class="impbar" id="imp-sum">${impSummary()}</div><div class="actions" style="margin:8px 0"><button class="btn sm ghost" data-act="impall">Marcar todos</button><button class="btn sm ghost" data-act="impnone">Desmarcar todos</button><button class="btn sm ghost" data-act="impnew">Só novos</button></div>
+  <div class="card" style="padding:4px 12px">${lista.slice(0, MAX).map(l => `<div class="ir ${l.sel ? '' : 'off'}"><label class="ir-top"><input type="checkbox" class="imp-sel" data-i="${l.i}" ${l.sel ? 'checked' : ''} ${l.ign ? 'disabled' : ''}><span class="ir-d">${esc(l.desc)}</span><b class="${l.valor > 0 ? 'pos' : ''}">${l.valor > 0 ? '+' : '−'}${brl(Math.abs(l.valor)).replace('R$ ', 'R$ ')}</b></label><div class="ir-b"><span class="muted">${fmtD(l.data)}</span>${badge(l)}${l.ign ? '' : `<select class="imp-cat" data-i="${l.i}">${impCatOpts(l)}</select>`}</div><div class="ir-why small muted" id="why-${l.i}">${l.why && !l.edited ? '✓ ' + esc(l.why) : ''}</div>${l.abre ? `<label class="chk ir-ab"><input type="checkbox" class="imp-baixa" data-i="${l.i}" ${l.baixa ? 'checked' : ''}><span><b>${l.abre.exato ? 'Bate com conta em aberto' : 'Parecida com conta em aberto'}:</b> ${esc(l.abre.nome)} · vence ${fmtD(l.abre.data)} · ${brl(l.abre.valor)}${l.abre.exato ? '' : ' (valor aproximado)'}<br><span class="muted">Marque para dar baixa nela com este pagamento.</span></span></label>` : ''}</div>`).join('')}${lista.length > MAX ? `<div class="small muted" style="padding:10px 0">Mostrando os ${MAX} primeiros. Os demais seguem a seleção padrão.</div>` : ''}</div>
   <button class="btn ghost" style="width:100%;margin-top:10px" data-act="impcancel">Escolher outro arquivo</button>`;
 }
 function impPick() { if (!impTargetOk(imp && imp.target)) { } const log = db.importacoes || [];
@@ -1733,6 +1780,7 @@ document.addEventListener('change', e => { const t = e.target; if (!imp || !t) r
   if (t.id === 'imp-t') { imp.target = t.value; imp.invTouched = false; impAnalisa(); render(); }
   else if (t.id === 'imp-inv') { imp.invert = t.checked; imp.invTouched = true; imp.linhas.forEach(l => { l.edited = false; }); impAnalisa(); render(); }
   else if (t.classList.contains('imp-sel')) { imp.linhas[+t.dataset.i].sel = t.checked; t.closest('.ir').classList.toggle('off', !t.checked); $('#imp-sum').innerHTML = impSummary(); }
+  else if (t.classList.contains('imp-baixa')) { const l = imp.linhas[+t.dataset.i]; l.baixa = t.checked; l.baixaTouched = true; if (t.checked && !l.edited && l.abre && CATS.some(c => c.id === l.abre.cat)) { l.cat = l.abre.cat; const s = $('.imp-cat[data-i="' + l.i + '"]'); if (s) { s.innerHTML = impCatOpts(l); s.value = l.cat; } } }
   else if (t.classList.contains('imp-cat')) { const l = imp.linhas[+t.dataset.i]; l.cat = t.value; l.edited = true; l.why = null; $('#why-' + l.i).textContent = '';
     (imp.aprendido = imp.aprendido || []).push({ desc: l.desc, v: l.valor, cat: l.cat, w: 3 }); imp.ind = null;
     imp.linhas.forEach(o => { if (o === l || o.edited || o.ign) return; const antes = o.cat; impCatLinha(o, impIsCard()); if (o.cat !== antes) { const s = $('.imp-cat[data-i="' + o.i + '"]'); if (s) { s.innerHTML = impCatOpts(o); s.value = o.cat; } } const w = $('#why-' + o.i); if (w) w.textContent = o.why ? '✓ ' + o.why : ''; }); } });
@@ -1759,7 +1807,7 @@ function impExecutar() {
     if (isCard) { const c = { id: 'p' + uid, cartao: id, data: l.data, desc: l.desc, total: Math.round(-l.valor * 100) / 100, n: 1, cat: l.cat, ...base }; if (l.valor > 0) c.estorno = true; db.compras.push(c); }
     else if (l.cat === 'fatura' && l.valor < 0) { const f = impFaturaAlvo(l, id), t = { id: 't' + uid, data: l.data, desc: l.desc, valor: l.valor, conta: id, ...base };
       if (f) { t.cat = 'fatura'; t.fatura = { cartao: f.c.id, key: f.k }; db.faturas[f.c.id + '|' + f.k] = { paga: true, em: l.data, conta: id, txId: t.id }; faturas++; } else { t.cat = 'outros'; semFatura++; } db.tx.push(t); }
-    else db.tx.push({ id: 't' + uid, data: l.data, desc: l.desc, valor: l.valor, cat: l.cat, conta: id, ...base });
+    else db.tx.push({ id: 't' + uid, data: l.data, desc: l.desc, valor: l.valor, cat: l.cat, conta: id, ...base, ...(l.abre && l.baixa ? l.abre.link : {}) });
     n++; if (l.edited) { const kk = impKey(l.desc); if (kk) db.regras[kk] = l.cat; } });
   if (imp.r.info && imp.r.info.acct) db.impMap[imp.r.info.acct] = imp.target;
   const s = impStats(), dts = sel.map(l => l.data).sort(), alvoNome = isCard ? 'Cartão ' + cardOf(id).nome : accOf(id).nome;
