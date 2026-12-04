@@ -370,3 +370,7 @@ body{font-variant-numeric:tabular-nums lining-nums}
 .dg-wrap{display:flex;justify-content:center;margin:2px 0 8px}.donutg{width:100%;max-width:210px;height:auto;overflow:visible}
 .gdot{width:11px;height:11px;border-radius:4px;flex:none}
 .dg-leg{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;font-size:.8rem}.dg-leg div{display:flex;align-items:center;gap:6px}.dg-leg i{width:10px;height:10px;border-radius:3px}.dg-leg em{font-style:normal;color:var(--muted)}
+.prox{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line,#eee8dc);font-size:.88rem}.prox-d{color:var(--muted);min-width:42px}.prox-d.late{color:var(--terra,#a65a45);font-weight:600}.prox-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prox-n em{font-style:normal;font-size:.7rem;color:var(--terra,#a65a45);margin-left:4px}
+.pmeses{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px}.pmeses div{background:var(--bg-alt);border-radius:10px;padding:8px;font-size:.8rem;display:flex;flex-direction:column}.pmeses b{font-size:.92rem}.pmeses em{font-style:normal;color:var(--muted);font-size:.72rem}
+.pjchips{gap:6px}.pjchips .chip{padding:6px 10px;font-size:.78rem}
+.tiles b{font-size:clamp(.78rem,3.7vw,1rem);white-space:nowrap}

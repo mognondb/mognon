@@ -708,15 +708,17 @@ const occPseudo = o => o.r ? { id: o.id, data: o.data, desc: o.r.nome, valor: o.
 const occsValidas = key => { let fd = firstDate(); if (fd === '9999-99-99') fd = TODAY.slice(0, 7) + '-01'; return ocorrencias(key).filter(o => o.real || o.data >= fd); };
 function previstosMes() { return occsValidas(ymKey(ym.y, ym.m)).filter(o => !o.real).map(occPseudo); }
 function contasLiquidas() { return pfContas().filter(a => (a.tipo === 'corrente' || a.tipo === 'carteira') && (acc.startsWith('a:') ? acc === 'a:' + a.id : true) && (!db.prefs.familia || pessoa === 'all' || (a.dono || 'comum') === pessoa)); }
-function projecao() {
-  const key = curKey(), p = keyParts(key), fim = iso(p.y, p.m, dim(p.y, p.m)), ids = contasLiquidas().map(a => a.id);
+function projecao(h = 0) {
+  const key = curKey(), p = keyParts(key), z = addM(p.y, p.m, h), fim = iso(z.y, z.m, dim(z.y, z.m)), ids = contasLiquidas().map(a => a.id);
   const liquido = contasLiquidas().reduce((s, a) => s + saldo(a), 0);
-  const pend = occsValidas(key).filter(o => !o.real && ids.includes(o.r ? o.r.conta : o.d.conta)).map(occPseudo);
-  const entradas = sum(pend.filter(t => t.valor > 0)), saidas = -sum(pend.filter(t => t.valor < 0));
-  let faturas = 0; db.cards.filter(c => ids.includes(c.conta)).forEach(c => keysOf(c).forEach(k => { if (!paga(c, k) && k <= faturaFor(TODAY, c)) { const fi = faturaInfo(c, k); if (fi.venc <= fim) faturas += fi.total; } }));
+  const pend = abertos(h).filter(o => ids.includes(o.conta) && o.data <= fim);
+  const entradas = pend.filter(o => o.tipo === 'in').reduce((s, o) => s + o.valor, 0), saidas = pend.filter(o => o.tipo !== 'in').reduce((s, o) => s + o.valor, 0);
+  let faturas = 0; db.cards.filter(c => ids.includes(c.conta)).forEach(c => keysOf(c).forEach(k => { if (!paga(c, k) && (h > 0 || k <= faturaFor(TODAY, c))) { const fi = faturaInfo(c, k); if (fi.venc <= fim) faturas += fi.total; } }));
   const projetado = liquido + entradas - saidas - faturas, diasRest = diffDays(TODAY, fim) + 1;
-  return { liquido, entradas, saidas, faturas, projetado, diasRest, fim };
+  return { liquido, entradas, saidas, faturas, projetado, diasRest, fim, pend };
 }
+let projH = 0;
+ACT.projh = (b, d) => { projH = +d.v; };
 function alertas() {
   const out = [], key = curKey(), push = (sev, txt, go) => out.push({ sev, txt, go });
   db.cards.forEach(c => { const st = cardStats(c);
@@ -735,10 +737,15 @@ function alertas() {
 const alertRow = (a, i) => `<div class="alert ${a.sev}" data-act="alertgo" data-i="${i}"><i></i><span>${a.txt}</span></div>`;
 WR.alertas = () => { const al = alertas(); if (!al.length) return ''; return `<div class="card alerts"><h3>Atenção <small>${link('bell', '', al.length > 3 ? `ver todos (${al.length})` : 'ver')}</small></h3>${al.slice(0, 3).map(alertRow).join('')}</div>`; };
 WR.projecao = () => { if (!db.accounts.length) return '';
-  const pj = projecao(), neg = pj.projetado < 0, dia = pj.projetado > 0 ? pj.projetado / pj.diasRest : 0;
-  return card('Saldo projetado', `até ${fmtD(pj.fim)} · ${link('plan', 'data-v="agenda"', 'agenda')}`, `<div class="proj-big ${neg ? 'neg' : ''}">${brl(pj.projetado)}</div>
-    <div class="small muted">${neg ? 'Atenção: as contas e faturas previstas superam o saldo disponível.' : `Você pode gastar cerca de <b>${brl(dia)}</b> por dia nos ${pj.diasRest} dias restantes.`}</div>
-    <div class="tiles" style="margin-top:10px"><div><span>Saldo agora</span><b>${brl(pj.liquido)}</b></div><div><span>Contas e faturas</span><b>−${brl(pj.saidas + pj.faturas)}</b></div><div><span>A receber</span><b class="pos">+${brl(pj.entradas)}</b></div></div>`); };
+  const pj = projecao(projH), neg = pj.projetado < 0, dia = pj.projetado > 0 && projH === 0 ? pj.projetado / pj.diasRest : 0;
+  const prox = pj.pend.slice().sort((x, y) => x.data.localeCompare(y.data)), meses = {}; prox.forEach(o => { const m = (meses[o.key] = meses[o.key] || { n: 0, v: 0 }); m.n++; m.v += o.tipo === 'in' ? o.valor : -o.valor; });
+  const chips = `<div class="chips pjchips" style="margin:2px 0 10px">${[[0, 'Este mês'], [3, '3 meses'], [6, '6 meses'], [12, '12 meses']].map(([k, n]) => `<button class="chip ${projH === k ? 'on' : ''}" data-act="projh" data-v="${k}">${n}</button>`).join('')}</div>`;
+  const linha = o => `<div class="prox"><span class="prox-d ${o.data < TODAY ? 'late' : ''}">${fmtD(o.data)}</span><span class="prox-n">${esc(o.nome)}${o.data < TODAY ? ' <em>atrasada</em>' : ''}</span><b class="${o.tipo === 'in' ? 'pos' : ''}">${o.tipo === 'in' ? '+' : '−'}${brl(o.valor)}</b></div>`;
+  return card('Saldo projetado', `até ${fmtD(pj.fim)} · ${link('plan', 'data-v="agenda"', 'agenda')}`, `${chips}<div class="proj-big ${neg ? 'neg' : ''}">${brl(pj.projetado)}</div>
+    <div class="small muted">${neg ? 'Atenção: as contas e faturas previstas superam o saldo disponível.' : (projH === 0 ? `Você pode gastar cerca de <b>${brl(dia)}</b> por dia nos ${pj.diasRest} dias restantes.` : `Saldo estimado em ${fmtD(pj.fim)}, considerando contas fixas, parcelas e faturas previstas.`)}</div>
+    <div class="tiles" style="margin-top:10px"><div><span>Saldo agora</span><b>${brl(pj.liquido)}</b></div><div><span>Contas e faturas</span><b>−${brl(pj.saidas + pj.faturas)}</b></div><div><span>A receber</span><b class="pos">+${brl(pj.entradas)}</b></div></div>
+    ${prox.length ? `<div class="small muted" style="margin:12px 0 2px">Próximas contas e recebimentos</div>${prox.slice(0, 6).map(linha).join('')}${prox.length > 6 ? `<div class="small muted" style="padding:4px 0">+ ${prox.length - 6} previstos até ${fmtD(pj.fim)}.</div>` : ''}` : '<div class="small muted" style="margin-top:10px">Nenhuma conta prevista neste período. Cadastre contas fixas ou parcelas para acompanhar.</div>'}
+    ${projH > 0 && Object.keys(meses).length ? `<div class="small muted" style="margin:10px 0 2px">Resultado previsto por mês</div><div class="pmeses">${Object.entries(meses).map(([k, m]) => `<div><span>${mesAno(k)}</span><b class="${m.v < 0 ? '' : 'pos'}">${m.v < 0 ? '−' : '+'}${brl(Math.abs(m.v))}</b><em>${m.n} item${m.n > 1 ? 's' : ''}</em></div>`).join('')}</div>` : ''}`); };
 WR.contas = () => card('Próximos vencimentos', link('plan', 'data-v="agenda"', 'agenda'), proximosVenc(4).map(e => e.html).join('') || '<div class="empty">Nada a vencer por enquanto.</div>');
 function proximosVenc(n) {
   const ev = [], k0 = curKey(), fd = firstDate();
@@ -998,9 +1005,9 @@ const porPortador = (c, fi) => { if (!c.adicionais || !c.adicionais.length) retu
   return `<div class="byp"><span>Por portador:</span>${Object.entries(m).map(([k, v]) => `<b>${k ? esc((c.adicionais.find(a => a.id === k) || { nome: '?' }).nome) : 'Titular'}</b> ${brl(v)}`).join(' · ')}</div>`; };
 /* ---------- Contas em aberto (previstas) ---------- */
 /** Recorrências e parcelas de dívida ainda não pagas: atrasadas (até 3 meses), do mês e dos próximos 2 meses. */
-function abertos() {
+function abertos(ate = 2) {
   const out = [], c0 = curKey(), vistas = {};
-  for (let k = -3; k <= 2; k++) { const key = keyAdd(c0, k);
+  for (let k = -3; k <= ate; k++) { const key = keyAdd(c0, k);
     occsValidas(key).forEach(o => { if (o.real) return;
       if (o.r) out.push({ id: o.id, key, data: o.data, nome: o.r.nome, valor: o.r.valor, tipo: o.r.tipo, cat: o.r.cat, conta: o.r.conta, variavel: !!o.r.variavel, link: { rec: o.r.id, recMes: key } });
       else { const n = divPagas(o.d) + 1 + (vistas[o.d.id] = (vistas[o.d.id] || 0)); vistas[o.d.id]++; out.push({ id: o.id, key, data: o.data, nome: `${o.d.nome} (${n}/${o.d.parcelas})`, valor: o.d.valorParcela, tipo: 'out', cat: o.d.cat || 'divida', conta: o.d.conta, variavel: false, link: { divida: o.d.id, recMes: key } }); } }); }
