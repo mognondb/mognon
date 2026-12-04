@@ -333,3 +333,12 @@ svg.bklogo,svg.bklogo *{stroke:none}svg.bklogo path{stroke:#fff;stroke-width:2;f
 .icgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 .icb{height:40px;border:1.5px solid var(--border);border-radius:11px;background:var(--card);display:grid;place-items:center;color:var(--olive-dark);padding:0}
 .icb.on{border-color:var(--olive-dark);background:color-mix(in srgb,var(--olive-dark) 10%,var(--card))}
+
+/* ---- números mais sóbrios + botão + sem cobrir o conteúdo */
+:root{--num:Inter,system-ui,sans-serif}
+body{font-variant-numeric:tabular-nums lining-nums}
+.hero .big,.goal .head b,.goal .pct,.field input.amount,.cc-top b,.fnav b,.proj-big,.nivel{font-family:var(--num);font-weight:600;letter-spacing:-.01em;font-variant-numeric:tabular-nums lining-nums}
+.hero .big{font-size:2rem}.proj-big{font-size:1.8rem}.goal .pct{font-size:1.3rem}.field input.amount{font-size:1.5rem}
+.item .val,.acc-top .val{font-weight:500;letter-spacing:-.005em}
+#view,#view{padding-bottom:168px}
+.fab{width:50px;height:50px;box-shadow:0 4px 12px rgba(177,138,82,.35);right:14px}.fab svg{width:22px;height:22px}
