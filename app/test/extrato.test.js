@@ -46,3 +46,17 @@ test('arquivo vazio ou irreconhecível não quebra', () => {
 test('CSV com datas americanas é detectado quando há evidência', () => {
   const r = E.parseCSV('Date,Amount,Description\n12/25/2026,-10.00,A\n12/26/2026,-5.00,B\n'); assert.deepEqual(r.linhas.map(l => l.data), ['2026-12-25', '2026-12-26']);
 });
+
+// ---- PDF (texto extraído)
+(function () {
+  const E = require('../extrato.js'), assert = require('assert');
+  const r = E.parsePDFLines(['Fatura  Vencimento 10/03/2026', '05/02 Mercado Extra  123,45', '06/02 Pagamento recebido  1.200,00', '07/02 Netflix  -39,90', 'Saldo anterior 5,00', '31 DEZ Padaria 12,00', 'Total 200,00']);
+  assert.strictEqual(r.tipo, 'pdf'); assert.strictEqual(r.linhas.length, 4);
+  assert.deepStrictEqual(r.linhas.map(l => l.valor), [-123.45, 1200, -39.9, -12]);
+  assert.strictEqual(r.linhas[3].data, '2025-12-31');
+  const r2 = E.parsePDFLines(['01/03/2026 Salário  3.000,00  3.500,00', '02/03/2026 Aluguel  1.000,00 D  2.500,00', '03/03/2026 Cafe 10,00 D 2.490,00']);
+  assert.deepStrictEqual(r2.linhas.map(l => l.valor), [3000, -1000, -10]);
+  const ls = E.linhasDeItens([{ str: '05/02', x: 10, y: 700, w: 30 }, { str: 'Mercado', x: 60, y: 700.5, w: 40 }, { str: '12,00', x: 300, y: 700, w: 30 }, { str: 'Outro', x: 10, y: 680, w: 20 }]);
+  assert.deepStrictEqual(ls, ['05/02  Mercado  12,00', 'Outro']);
+  console.log('pdf ok');
+})();

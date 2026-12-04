@@ -459,7 +459,7 @@ function boasVindas() {
   return `<div class="card welcome"><h3>${sem ? 'Bem-vindo ao CM Finanças' : 'Sua conta está pronta'}</h3>
     <p class="small muted" style="margin:4px 0 12px">${sem ? 'Comece pelo que for mais fácil para você. Você pode fazer tudo depois, em qualquer ordem.' : 'Agora é só lançar seus gastos ou trazer o extrato do banco.'}</p>
     <div class="actions" style="flex-direction:column;gap:8px">${sem ? '<button class="btn" data-act="newacc">Adicionar conta bancária</button><button class="btn ghost" data-act="newcard">Adicionar cartão de crédito</button>' : '<button class="btn" data-act="quick">Lançar receita ou despesa</button>'}
-    <button class="btn ghost" data-act="goto" data-to="import">Importar extrato (OFX ou CSV)</button></div>${sem ? '<p class="small muted" style="margin-top:10px">Ao importar um extrato, a conta é criada para você se ainda não existir.</p>' : ''}</div>`;
+    <button class="btn ghost" data-act="goto" data-to="import">Importar extrato (OFX, CSV ou PDF)</button></div>${sem ? '<p class="small muted" style="margin-top:10px">Ao importar um extrato, a conta é criada para você se ainda não existir.</p>' : ''}</div>`;
 }
 function vHome() {
   const raw = scope().filter(monthOf), l = raw.filter(isFlux), P = db.prefs;
@@ -790,7 +790,7 @@ function vMore() {
   if (sub && SUBS[sub]) return `<button class="back" data-act="back">${ICON.left} Voltar</button>${SUBS[sub]()}`;
   return MORE.slice().sort((a, b) => a[0] - b[0]).map(([, act, extra, icon, t, s]) => `<button class="menu-item" data-act="${act}" ${extra}><div class="ic">${ICON[icon] || ICON.more}</div><div><b>${t}</b><span>${typeof s === 'function' ? s() : s}</span></div></button>`).join('');
 }
-MORE.push([60, 'goto', 'data-to="import"', 'upload', 'Importar extrato', 'OFX ou CSV, por conta'], [95, 'histsim', '', 'wallet', 'Tamanho do histórico (demo)', 'Veja como o painel se adapta'], [99, 'reset', '', 'reset', 'Restaurar dados de exemplo', 'Apaga suas alterações neste protótipo']);
+MORE.push([60, 'goto', 'data-to="import"', 'upload', 'Importar extrato', 'OFX, CSV ou PDF, por conta'], [95, 'histsim', '', 'wallet', 'Tamanho do histórico (demo)', 'Veja como o painel se adapta'], [99, 'reset', '', 'reset', 'Restaurar dados de exemplo', 'Apaga suas alterações neste protótipo']);
 
 /* ---------- Cartão avançado, tags, comprovantes e divisão ---------- */
 function lerAnexo(file, cb) {
@@ -1483,7 +1483,7 @@ function impDefaultTarget(info) {
 }
 const impTargetOk = t => t && (t[0] === 'a' ? !!accOf(t.slice(2)) : !!cardOf(t.slice(2)));
 function impLoad(texto, nome, o = {}) {
-  const r = Extrato.parseExtrato(texto);
+  const r = o.r || Extrato.parseExtrato(texto);
   if (!r.linhas.length && !(r.csv && r.csv.rows.length)) return toast('Não encontrei lançamentos neste arquivo');
   let nova = null;
   if (soCarteira() && !db.tx.length) { // primeira importação: cria a conta a partir do arquivo
@@ -1534,17 +1534,46 @@ function impPreview() {
   <button class="btn ghost" style="width:100%;margin-top:10px" data-act="impcancel">Escolher outro arquivo</button>`;
 }
 function impPick() { if (!impTargetOk(imp && imp.target)) { } const log = db.importacoes || [];
-  return `<h3 style="margin-bottom:6px">Importar extrato</h3><p class="muted small">Envie o arquivo OFX ou CSV exportado do seu banco ou do cartão. Você confere tudo antes de importar: detectamos duplicados, sugerimos categorias e o app aprende com as suas correções.</p>
-    <div class="drop" id="drop">${ICON.upload}<div style="margin:6px 0 10px">Arraste um arquivo ou escolha abaixo</div><input type="file" id="file" accept=".ofx,.qfx,.csv,.txt,text/csv"></div>
+  return `<h3 style="margin-bottom:6px">Importar extrato</h3><p class="muted small">Envie o arquivo OFX, CSV ou PDF exportado do seu banco ou do cartão. Você confere tudo antes de importar: detectamos duplicados, sugerimos categorias e o app aprende com as suas correções.</p>
+    <div class="drop" id="drop">${ICON.upload}<div style="margin:6px 0 10px">Arraste um arquivo ou escolha abaixo</div><input type="file" id="file" accept=".ofx,.qfx,.csv,.txt,.pdf,text/csv,application/pdf"></div>
     <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">Ou cole o conteúdo do extrato</summary><textarea id="imp-paste" style="margin-top:8px;min-height:110px" placeholder="Cole aqui o texto do CSV ou do OFX"></textarea><button class="btn ghost" style="width:100%;margin-top:8px" data-act="imppaste">Analisar texto</button></details>
     <button class="btn ghost" style="width:100%" data-act="demo">Usar extrato de exemplo</button>
-    <p class="muted small" style="margin-top:14px">Formatos: OFX (conta e cartão) e CSV com colunas de data, descrição e valor (ou crédito e débito), em qualquer separador. Nada sai do seu aparelho.</p>
+    <p class="muted small" style="margin-top:14px">Formatos: OFX (conta e cartão), PDF do extrato ou da fatura (com texto, não escaneado) e CSV com colunas de data, descrição e valor (ou crédito e débito), em qualquer separador. Nada sai do seu aparelho.</p>
     ${log.length ? `<div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Importações anteriores</h3>${log.slice(0, 8).map(b => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(b.nome)}</b><span>${fmtD(b.em)} · ${b.n} lançamento${b.n === 1 ? '' : 's'} · ${esc(b.alvoNome)}</span></div><button class="btn sm danger" data-act="impundo" data-id="${b.id}">Desfazer</button></div>`).join('')}</div>` : ''}`; }
 SUBS.import = () => imp ? impPreview() : impPick();
 
+const loadScript = src => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => no(new Error('script')); document.head.appendChild(el); });
+async function pdfLinhas(buf) {
+  if (!window.pdfjsLib) await loadScript('vendor/pdf.min.js');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'vendor/pdf.worker.min.js';
+  let pwd; let doc;
+  for (;;) {
+    try { doc = await pdfjsLib.getDocument({ data: buf.slice(0), password: pwd }).promise; break; }
+    catch (e) { if (e && e.name === 'PasswordException') { pwd = prompt(e.code === 2 ? 'Senha incorreta. Digite a senha do PDF:' : 'Este PDF tem senha. Digite a senha para abrir (ela não sai do seu aparelho):'); if (pwd == null) { const c = new Error('cancel'); c.cancel = true; throw c; } } else throw e; }
+  }
+  const out = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const tc = await (await doc.getPage(n)).getTextContent();
+    out.push(...Extrato.linhasDeItens(tc.items.map(i => ({ str: i.str, x: i.transform[4], y: i.transform[5], w: i.width || 0 }))));
+  }
+  return out;
+}
+async function impArquivo(file) {
+  try {
+    if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+      toast('Lendo o PDF…');
+      const lines = await pdfLinhas(await file.arrayBuffer());
+      if (!lines.length) return toast('Este PDF não tem texto (parece escaneado). Baixe o OFX ou CSV do banco.');
+      const r = Extrato.parsePDFLines(lines);
+      if (!r.linhas.length) return toast('Não encontrei lançamentos neste PDF. Tente o OFX ou CSV do banco.');
+      impLoad('', file.name, { r });
+      if (r.info.semSinal) toast('O PDF não indica entradas e saídas: confira os sinais antes de importar');
+    } else impLoad(Extrato.decode(await file.arrayBuffer()), file.name);
+  } catch (x) { if (!(x && x.cancel)) toast('Não consegui ler este arquivo'); }
+}
 function impBind() {
-  const f = $('#file'); if (f) f.onchange = async e => { const file = e.target.files[0]; if (!file) return; try { impLoad(Extrato.decode(await file.arrayBuffer()), file.name); } catch (x) { toast('Não consegui ler este arquivo'); } };
-  const d = $('#drop'); if (d) { d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over'); d.ondrop = async e => { e.preventDefault(); d.classList.remove('over'); const file = e.dataTransfer.files[0]; if (file) impLoad(Extrato.decode(await file.arrayBuffer()), file.name); }; }
+  const f = $('#file'); if (f) f.onchange = e => { const file = e.target.files[0]; if (file) impArquivo(file); };
+  const d = $('#drop'); if (d) { d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over'); d.ondrop = e => { e.preventDefault(); d.classList.remove('over'); const file = e.dataTransfer.files[0]; if (file) impArquivo(file); }; }
 }
 document.addEventListener('change', e => { const t = e.target; if (!imp || !t) return;
   if (t.id === 'imp-t') { imp.target = t.value; imp.invTouched = false; impAnalisa(); render(); }

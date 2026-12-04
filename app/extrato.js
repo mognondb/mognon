@@ -120,9 +120,52 @@
     return { tipo: 'csv', linhas: linhasCSV(rows, cab.i, cab.map, modo), info: {}, csv: { rows, delim, map: cab.map, h: cab.i, modo, cabecalho: cab.i >= 0 ? rows[cab.i] : null } };
   }
 
+
+  // ---------------------------------------------------------------- PDF (texto já extraído)
+  /** Agrupa os itens de texto do pdf.js ({str,x,y,w}) em linhas, de cima para baixo. */
+  function linhasDeItens(items) {
+    const its = items.filter(i => String(i.str).trim() !== '').sort((a, b) => b.y - a.y || a.x - b.x), rows = [];
+    its.forEach(i => { const r = rows.find(r => Math.abs(r.y - i.y) <= 3); if (r) r.it.push(i); else rows.push({ y: i.y, it: [i] }); });
+    return rows.sort((a, b) => b.y - a.y).map(r => { r.it.sort((a, b) => a.x - b.x); let t = '', fim = null; r.it.forEach(i => { t += (fim != null ? (i.x - fim > 6 ? '  ' : ' ') : '') + String(i.str).trim(); fim = i.x + (i.w || 0); }); return t.replace(/ {3,}/g, '  ').trim(); }).filter(Boolean);
+  }
+  const NUM_RE = /(?:R\$\s*)?[-+(]?\s*\d{1,3}(?:\.\d{3})*,\d{2}\)?(?:\s*[-DCdc](?![A-Za-z]))?(?![\d,])/g;
+  const DATA_RE = /^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{4}|\d{2}))?(?![\d,.]\d)|^(\d{1,2})\s+(?:de\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?(?:\s+(?:de\s+)?(\d{4}))?/i;
+  const CRED_RE = /recebid|credito|credit|deposito|salario|estorno|rendimento|reembolso|devolu|cashback|resgate/;
+  const IGN_RE = /^(saldo|total|subtotal|resumo|limite|pagamento minimo|encargos|juros|valor da fatura|fatura anterior|lancamentos? (futuros|do mes))|\bsaldo (anterior|final|do dia|disponivel|em conta)\b/;
+  /** lines: array de strings (uma por linha do PDF). Devolve o mesmo formato dos outros parsers. */
+  function parsePDFLines(lines, o = {}) {
+    const hoje = o.hoje ? new Date(o.hoje) : new Date(), full = [];
+    lines.forEach(l => { (l.match(/\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4}/g) || []).forEach(d => { const x = parseDate(d); if (x) full.push(x); }); });
+    const ref = full.length ? full.sort().slice(-1)[0] : iso(hoje.getFullYear(), hoje.getMonth() + 1, hoje.getDate());
+    const refY = +ref.slice(0, 4), refM = +ref.slice(5, 7), cand = [];
+    lines.forEach(raw => {
+      const l = raw.trim(), m = l.match(DATA_RE); if (!m) return;
+      let d, mo, y; if (m[1] !== undefined) { d = +m[1]; mo = +m[2]; y = m[3] ? +m[3] : null; } else { d = +m[4]; mo = MES[m[5].toLowerCase()]; y = m[6] ? +m[6] : null; }
+      if (y != null && y < 100) y += 2000;
+      const resto = l.slice(m[0].length), nums = []; let mm; NUM_RE.lastIndex = 0;
+      while ((mm = NUM_RE.exec(resto))) nums.push({ t: mm[0], i: mm.index });
+      if (nums.length) cand.push({ d, mo, y, resto, nums });
+    });
+    const duas = cand.length > 2 && cand.filter(c => c.nums.length >= 2).length / cand.length > .6; // valor + saldo
+    const out = []; let explicit = 0;
+    cand.forEach(c => {
+      const n = duas && c.nums.length >= 2 ? c.nums[c.nums.length - 2] : c.nums[c.nums.length - 1];
+      let y = c.y; if (y == null) { y = refY; if (c.mo > refM + 1) y = refY - 1; }
+      const data = iso(y, c.mo, c.d); if (!data) return;
+      let desc = c.resto.slice(0, c.nums[0].i).replace(/\s+/g, ' ').replace(/^[-–—·\s]+|[-–—·\s]+$/g, '');
+      if (!desc) desc = c.resto.replace(NUM_RE, ' ').replace(/\s+/g, ' ').trim() || 'Lançamento';
+      if (IGN_RE.test(norm(desc))) return;
+      let v = parseNum(n.t); if (isNaN(v)) return;
+      const sinal = /^\s*(?:R\$\s*)?[-+(]|[-DCdc]\s*$|\)$/.test(n.t.trim());
+      if (sinal) explicit++; else v = CRED_RE.test(norm(desc)) ? Math.abs(v) : -Math.abs(v);
+      out.push({ data, desc, valor: Math.round(v * 100) / 100, id: null });
+    });
+    return { tipo: 'pdf', linhas: out, info: { semSinal: explicit === 0, ref } };
+  }
+
   /** Detecta o formato e lê. */
   function parseExtrato(txt) { return /<STMTTRN>/i.test(txt) || /<OFX>/i.test(txt) ? parseOFX(txt) : parseCSV(txt); }
 
-  const api = { parseExtrato, parseOFX, parseCSV, parseNum, parseDate, decode, norm, detectDelim };
+  const api = { parsePDFLines, linhasDeItens, parseExtrato, parseOFX, parseCSV, parseNum, parseDate, decode, norm, detectDelim };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Extrato = api;
 })(typeof self !== 'undefined' ? self : this);
