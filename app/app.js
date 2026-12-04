@@ -453,8 +453,11 @@ const WR = {
   resumo: l => { const { r, d } = rd(l);
     return card('Resumo do mês', MESES[ym.m], `<div class="tiles"><div><span>Receitas</span><b class="pos">${brl(r)}</b></div><div><span>Despesas</span><b>${brl(d)}</b></div><div><span>Resultado</span><b class="${r - d < 0 ? 'neg' : 'pos'}">${brl(r - d)}</b></div></div>`); },
   evolucao: () => { const c = bars(); return card(c.titulo, '', c.html); },
-  gastos: l => { const des = -sum(l.filter(t => t.valor < 0)), g = Object.entries(gastosPorCat(l)).sort((a, b) => b[1] - a[1]), top = g.slice(0, 5), resto = g.slice(5).reduce((s, x) => s + x[1], 0); if (resto) top.push(['outros', resto]);
-    return card('Para onde foi o dinheiro', MESES[ym.m], des ? `<div class="donut-wrap">${donut(top, g.reduce((s, x) => s + x[1], 0))}<div class="legend">${top.map(([id, v]) => `<div><i style="background:${catOf(id).cor}"></i>${esc(catOf(id).nome)}<em>${Math.round(v / des * 100)}%</em></div>`).join('')}</div></div>` : '<div class="empty">Sem despesas neste mês.</div>'); },
+  gastos: l => { const g = Object.entries(gastosPorCat(l)).filter(x => x[1] > 0.004).sort((a, b) => b[1] - a[1]), tot = g.reduce((s, x) => s + x[1], 0);
+    if (!tot) return card('Para onde foi o dinheiro', MESES[ym.m], '<div class="empty">Sem despesas neste mês.</div>');
+    const top = g.slice(0, 5), resto = g.slice(5), rv = resto.reduce((s, x) => s + x[1], 0), pc = v => v / tot * 100 < 1 ? '<1%' : Math.round(v / tot * 100) + '%', mx = top[0][1];
+    const lin = ([id, v]) => `<div class="gr" data-act="gdopen" data-id="${id}">${catIc(catOf(id), 30)}<div class="gr-m"><div class="gr-t"><b>${esc(catOf(id).nome)}</b><span>${brl(v)} <em>${pc(v)}</em></span></div><div class="gr-b"><i style="width:${Math.max(3, v / mx * 100)}%;background:${catOf(id).cor}"></i></div></div></div>`;
+    return card('Para onde foi o dinheiro', MESES[ym.m], `<div class="gr-tot"><span>Total gasto</span><b>${brl(tot)}</b></div>${top.map(lin).join('')}${rv ? `<div class="gr" data-act="gdopen" data-id=""><i class="cic" style="--c:#b9b2a3;width:30px;height:30px">${icSvg('dots', 17)}</i><div class="gr-m"><div class="gr-t"><b>Demais categorias <small>(${resto.length})</small></b><span>${brl(rv)} <em>${pc(rv)}</em></span></div><div class="gr-b"><i style="width:${Math.max(3, rv / mx * 100)}%;background:#b9b2a3"></i></div></div></div>` : ''}<button class="btn ghost" data-act="goto" data-to="gastos" style="width:100%;margin-top:10px">Ver detalhamento por categoria</button>`); },
   orcamento: () => { const l = fluxMonth(), gp = gastosPorCat(l), cats = catsAtivas('out').filter(c => db.budgets[c.id] > 0);
     if (!cats.length) return card('Orçamento', '', `<div class="small muted">Você ainda não definiu limites de gastos.</div><div class="actions" style="margin-top:8px"><button class="btn" data-act="plan" data-v="orc">Definir meu orçamento</button></div>`);
     const lim = cats.reduce((s, c) => s + db.budgets[c.id], 0), gas = cats.reduce((s, c) => s + (gp[c.id] || 0), 0), p = Math.min(100, gas / lim * 100);
@@ -1065,6 +1068,30 @@ function quebraSheet(id) {
   };
   draw();
 }
+
+/* ---------- Detalhamento de gastos por categoria ---------- */
+let gdSel = null;
+ACT.gdopen = (b, d) => { tab = 'more'; sub = 'gastos'; gdSel = d.id || null; goTop = true; };
+ACT.gdsel = (b, d) => { gdSel = gdSel === d.id ? null : d.id; };
+SUBS.gastos = () => {
+  const key = ymKey(ym.y, ym.m), pk = keyAdd(key, -1), base = scope().filter(isFlux);
+  const l = base.filter(t => t.data.slice(0, 7) === key), lp = base.filter(t => t.data.slice(0, 7) === pk), gp = gastosPorCat(l), gq = gastosPorCat(lp);
+  const tot = Object.values(gp).reduce((s, v) => s + (v > 0 ? v : 0), 0), totp = Object.values(gq).reduce((s, v) => s + (v > 0 ? v : 0), 0);
+  const nav = `<div class="gd-nav"><button class="iconbtn" data-act="mprev" aria-label="Mês anterior">${ICON.left}</button><b>${MESES[ym.m]} ${ym.y}</b><button class="iconbtn" data-act="mnext" aria-label="Próximo mês" style="transform:scaleX(-1)">${ICON.left}</button></div>`;
+  if (!tot) return `<h3 style="margin-bottom:6px">Gastos por categoria</h3>${nav}<div class="card"><div class="empty">Sem despesas neste mês.</div></div>`;
+  const pct = v => (v / tot * 100) < 1 ? '<1%' : Math.round(v / tot * 100) + '%';
+  const delta = (v, p) => { if (!totp) return ''; if (!p) return v ? '<span class="gd-d">novo no mês</span>' : ''; const d = v - p, r = Math.round(d / p * 100); return `<span class="gd-d ${d > 0 ? 'up' : 'dn'}">${d > 0 ? '▲' : '▼'} ${Math.abs(r)}% vs ${MESES[addM(ym.y, ym.m, -1).m].slice(0, 3)}</span>`; };
+  const grupos = {}; Object.entries(gp).filter(x => x[1] > 0.004).forEach(([id, v]) => { const c = CATS.find(x => x.id === id) || catOf(id), g = c.mei ? 'MEI' : (c.g || grupoBase(c.id)); (grupos[g] = grupos[g] || { g, v: 0, p: 0, l: [] }); grupos[g].v += v; grupos[g].p += gq[id] || 0; grupos[g].l.push([id, v]); });
+  Object.entries(gq).forEach(([id, v]) => { if (gp[id] > 0.004 || !(v > 0)) return; const c = CATS.find(x => x.id === id) || catOf(id), g = c.mei ? 'MEI' : (c.g || grupoBase(c.id)); if (grupos[g]) grupos[g].p += v; });
+  const gs = Object.values(grupos).sort((a, b) => b.v - a.v), maior = gs[0], nTx = l.filter(t => t.valor < 0 || t.estorno).length;
+  const txsDe = id => l.filter(t => (t.valor < 0 || t.estorno) && (t.parts && t.parts.length ? t.parts.some(p => p.cat === id) : t.cat === id)).sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor));
+  const linha = ([id, v], gm) => { const c = catOf(id), lim = db.budgets[id], aberto = gdSel === id, ts = aberto ? txsDe(id) : [];
+    return `<div class="gd-r ${aberto ? 'on' : ''}" data-act="gdsel" data-id="${id}">${catIc(c, 30)}<div class="gr-m"><div class="gr-t"><b>${esc(c.nome)}</b><span>${brl(v)} <em>${pct(v)}</em></span></div><div class="gr-b"><i style="width:${Math.max(3, v / gm * 100)}%;background:${c.cor}"></i></div><div class="gd-s">${delta(v, gq[id] || 0)}${lim > 0 ? `<span class="gd-d ${v > lim ? 'up' : ''}">${Math.round(v / lim * 100)}% do limite (${brl(lim)})</span>` : ''}</div></div></div>${aberto ? `<div class="gd-tx"><div class="small muted" style="padding:4px 0">${ts.length} lançamento${ts.length === 1 ? '' : 's'}${ts.length ? ` · média ${brl(v / ts.length)}` : ''}</div>${ts.slice(0, 15).map(txItem).join('')}${ts.length > 15 ? `<div class="small muted" style="padding:6px 0">+ ${ts.length - 15} lançamentos menores. Veja todos em Lançamentos.</div>` : ''}</div>` : ''}`; };
+  return `<h3 style="margin-bottom:6px">Gastos por categoria</h3>${nav}
+    <div class="tiles"><div><span>Total gasto</span><b>${brl(tot)}</b></div><div><span>vs mês anterior</span><b class="${!totp ? '' : tot > totp ? 'neg' : 'pos'}">${totp ? (tot > totp ? '+' : '−') + brl(Math.abs(tot - totp)) : '—'}</b></div><div><span>Lançamentos</span><b>${nTx}</b></div></div>
+    <p class="small muted" style="margin:8px 0 10px">Maior categoria: <b>${esc(maior.g)}</b> (${pct(maior.v)} dos gastos). Toque em uma categoria para ver os lançamentos dela.</p>
+    ${gs.map(gr => { const gm = Math.max(...gr.l.map(x => x[1])); return `<div class="card gd"><div class="gd-h"><i class="cic" style="--c:#4a5a43;width:32px;height:32px">${icSvg(GRUPO_IC[gr.g] || 'tag', 18)}</i><div class="gr-m"><div class="gr-t"><b style="font-size:1.02rem">${esc(gr.g)}</b><span>${brl(gr.v)} <em>${pct(gr.v)}</em></span></div>${delta(gr.v, gr.p)}</div></div>${gr.l.sort((a, b) => b[1] - a[1]).map(x => linha(x, gm)).join('')}</div>`; }).join('')}`;
+};
 ACT.quebrar = (b, d) => quebraSheet(d.id);
 ACT.antecip = (b, d) => antecipSheet(d.id); ACT.estorno = (b, d) => estornoSheet(d.id); ACT.reemb = (b, d) => reembSheet(d.id);
 
