@@ -263,3 +263,20 @@ html[data-theme=dark] .note p,html[data-theme=dark] .note li{color:#c9c9c0}
 
 .sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}.sheet-wrap{overscroll-behavior:contain;touch-action:none}.sheet{touch-action:pan-y}
 .sheet-open #view{overflow:hidden!important}
+
+/* ajustes para iPhone / navegadores móveis */
+.sheet{overflow-x:hidden;box-sizing:border-box;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
+.sheet *{min-width:0;max-width:100%}
+.field input,.field select,.field textarea,.prow select,.prow input{box-sizing:border-box;min-width:0;max-width:100%;-webkit-appearance:none;appearance:none}
+.field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23777' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:34px}
+.field input[type=date]{display:block;height:46px;line-height:1.2;text-align:left;padding-top:0;padding-bottom:0}
+.field input[type=date]::-webkit-date-and-time-value{text-align:left;min-height:1.2em}
+.field input[type=file]{font-size:.8rem;padding:9px 10px;height:auto}
+.field input[type=file]::file-selector-button{margin-right:8px}
+@media(max-width:520px){
+  .phone{height:100vh;height:100dvh}
+  .field input,.field select,.field textarea,.search{font-size:16px}
+  #tabs{padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+  .fab{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+}
+@media(max-width:520px){#top{padding-left:16px;padding-right:16px;gap:6px}#top h2{font-size:1.3rem}.hr{gap:6px}.iconbtn{width:34px;height:34px}}
