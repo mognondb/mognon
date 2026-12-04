@@ -294,3 +294,12 @@ html[data-theme=dark] .note p,html[data-theme=dark] .note li{color:#c9c9c0}
 .auth form{margin-top:10px}.auth a{color:var(--accent,#3f4c39);font-weight:600}
 body.remote #ob-demo{display:none}
 .auth h2{text-align:center}
+
+/* ---------- Bancos ---------- */
+.bklogo{border-radius:11px;flex:none;display:block}
+.bkgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.bkopt{display:flex;align-items:center;gap:9px;padding:8px 10px;border:1.5px solid var(--border);border-radius:14px;background:var(--card,#fff);font:inherit;font-size:.86rem;color:inherit;text-align:left;cursor:pointer;min-width:0}
+.bkopt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bkopt.on{border-color:var(--olive-dark);box-shadow:0 0 0 2px color-mix(in srgb,var(--olive-dark) 22%,transparent)}
+.bkopt .dot{border-radius:11px}
+svg.bklogo,svg.bklogo *{stroke:none}svg.bklogo path{stroke:#fff;stroke-width:2;fill:none}

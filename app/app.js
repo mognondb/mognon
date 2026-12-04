@@ -240,7 +240,7 @@ function seed(days = 400) {
   return { accounts, cards, compras: C, tx: T, faturas, recorr, dividas, invest, goals, pessoas: [{ id: 'p1', nome: 'Você' }, { id: 'p2', nome: 'Cônjuge' }], consent: [], agenda: [], mei: MEI0(), onboarded: true,
     budgets: Object.fromEntries(CATS.filter(c => c.limite).map(c => [c.id, c.limite])), prefs: normPrefs() };
 }
-function emptyDb(prefs) { return { accounts: [], cards: [], compras: [], tx: [], faturas: {}, recorr: [], dividas: [], invest: [], goals: [], pessoas: [{ id: 'p1', nome: 'Você' }, { id: 'p2', nome: 'Cônjuge' }], consent: [], agenda: [], mei: MEI0(), onboarded: false,
+function emptyDb(prefs) { return { accounts: [carteira()], cards: [], compras: [], tx: [], faturas: {}, recorr: [], dividas: [], invest: [], goals: [], pessoas: [{ id: 'p1', nome: 'Você' }, { id: 'p2', nome: 'Cônjuge' }], consent: [], agenda: [], mei: MEI0(), onboarded: false,
   budgets: Object.fromEntries(CATS.filter(c => c.limite).map(c => [c.id, c.limite])), prefs: normPrefs(prefs) }; }
 let db; try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!db || !db.tx || !db.cards) db = seed();
@@ -359,7 +359,7 @@ function bars() {
 const card = (titulo, small, body) => `<div class="card"><h3>${titulo}${small ? `<small>${small}</small>` : ''}</h3>${body}</div>`;
 const link = (a, extra, t) => `<span data-act="${a}" ${extra} style="cursor:pointer;color:var(--olive-dark)">${t}</span>`;
 const hero = (l1, big, l2) => `<div class="card hero"><div class="lbl">${l1}</div><div class="big">${big}</div><div class="lbl">${l2}</div></div>`;
-const aRow = (a, extra = '') => { return `<div class="item" data-act="openacc" data-id="${a.id}"><div class="dot" style="background:${a.cor}">${ini(a.banco)}</div><div class="mid"><b>${esc(a.nome)}</b><span>${esc(a.banco)} · ${TIPOS[a.tipo]}</span></div><div class="val ${saldo(a) < 0 ? 'neg' : ''}">${brl(saldo(a))}</div></div>`; };
+const aRow = (a, extra = '') => { return `<div class="item" data-act="openacc" data-id="${a.id}">${bankLogo(a.banco, 38, a.cor)}<div class="mid"><b>${esc(a.nome)}</b><span>${a.tipo === 'carteira' ? 'Dinheiro em mãos' : esc(a.banco) + ' · ' + TIPOS[a.tipo]}</span></div><div class="val ${saldo(a) < 0 ? 'neg' : ''}">${brl(saldo(a))}</div></div>`; };
 const usoBar = (st, card) => { const sc = Math.max(card.limite, st.usado); return `<div class="lbar"><i style="width:${(st.fechada + st.aberta) / sc * 100}%;background:var(--olive-dark)"></i><i style="width:${st.futuras / sc * 100}%;background:var(--gold)"></i></div>`; };
 const WR = {
   saldo: () => { const tf = db.cards.reduce((s, c) => { const st = cardStats(c); return s + st.fechada + st.aberta; }, 0);
@@ -387,7 +387,7 @@ function previstosMes() { return []; }
 const inScope = t => { if (acc.startsWith('a:') && t.conta !== acc.slice(2)) return false; if (acc.startsWith('c:')) return false; if (db.prefs.familia && pessoa !== 'all' && quemOf(t) !== pessoa) return false; return true; };
 const fluxMonth = () => allTx().filter(monthOf).filter(isFlux);
 function boasVindas() {
-  const sem = !db.accounts.length && !db.cards.length, vazio = !db.tx.length && !db.compras.length;
+  const sem = soCarteira(), vazio = !db.tx.length && !db.compras.length;
   if (!sem && !vazio) return '';
   return `<div class="card welcome"><h3>${sem ? 'Bem-vindo ao CM Finanças' : 'Sua conta está pronta'}</h3>
     <p class="small muted" style="margin:4px 0 12px">${sem ? 'Comece pelo que for mais fácil para você. Você pode fazer tudo depois, em qualquer ordem.' : 'Agora é só lançar seus gastos ou trazer o extrato do banco.'}</p>
@@ -397,7 +397,7 @@ function boasVindas() {
 function vHome() {
   const raw = scope().filter(monthOf), l = raw.filter(isFlux), P = db.prefs;
   const body = P.order.filter(id => !P.hidden.includes(id)).map(id => (WR[id] || (() => ''))(l, raw)).join('') || `<div class="empty">Nenhum card ativo no painel.<br><br><button class="btn" data-act="custom">Personalizar painel</button></div>`;
-  return db.accounts.length || db.cards.length ? boasVindas() + chipsFiltro() + body : boasVindas();
+  return db.accounts.length ? boasVindas() + chipsFiltro() + body : boasVindas();
 }
 
 /* ---------- Lançamentos ---------- */
@@ -426,7 +426,7 @@ function vContas() {
   const tot = pfContas().reduce((s, a) => s + saldo(a), 0);
   return `${hero('Saldo total em contas', brl(tot), `${pfContas().length} contas`)}
     ${db.accounts.map(a => { const { r, d } = rd(db.tx.filter(t => t.conta === a.id && thisMonth(t)));
-      return `<div class="card acc" data-act="openacc" data-id="${a.id}" style="border-left:5px solid ${a.cor}"><div class="acc-top"><div class="dot" style="background:${a.cor}">${ini(a.banco)}</div><div class="mid"><b>${esc(a.nome)}</b><span>${esc(a.banco)} · ${TIPOS[a.tipo]}</span></div><div class="val ${saldo(a) < 0 ? 'neg' : ''}">${brl(saldo(a))}</div></div>
+      return `<div class="card acc" data-act="openacc" data-id="${a.id}" style="border-left:5px solid ${a.cor}"><div class="acc-top">${bankLogo(a.banco, 38, a.cor)}<div class="mid"><b>${esc(a.nome)}</b><span>${a.tipo === 'carteira' ? 'Dinheiro em mãos' : esc(a.banco) + ' · ' + TIPOS[a.tipo]}</span></div><div class="val ${saldo(a) < 0 ? 'neg' : ''}">${brl(saldo(a))}</div></div>
       <div class="acc-foot"><span>Entradas no mês <b class="pos">${brl(r)}</b></span><span>Saídas <b>${brl(d)}</b></span></div></div>`; }).join('')}
     <div class="actions"><button class="btn ghost" data-act="transfer">${ICON.swap} Transferir</button><button class="btn" data-act="newacc">Adicionar conta</button></div>`;
 }
@@ -531,7 +531,7 @@ function accountSheet(id) {
   const a = id ? accOf(id) : null; let cor = a ? a.cor : COLORS[db.accounts.length % COLORS.length];
   sheet(`<h3>${a ? 'Editar conta' : 'Nova conta bancária'}<button data-act="close">×</button></h3>
     <div class="field"><label>Nome da conta</label><input id="a-nome" placeholder="Ex.: Conta Corrente" value="${a ? esc(a.nome) : ''}"></div>
-    <div class="field"><label>Banco ou instituição</label><input id="a-banco" placeholder="Ex.: Banco Verde" value="${a ? esc(a.banco) : ''}"></div>
+    <div class="field"><label>Banco ou instituição</label>${bankPicker('a', a ? a.banco : '')}</div>
     <div class="field"><label>Tipo</label><select id="a-tipo">${opts(Object.entries(TIPOS), a ? a.tipo : 'corrente')}</select></div>
     <div class="field"><label>Saldo inicial</label><input id="a-ini" inputmode="decimal" placeholder="0,00" value="${a ? String(a.inicial).replace('.', ',') : ''}"></div>
     ${db.prefs.familia ? `<div class="field"><label>Titular</label><select id="a-dono">${opts([...db.pessoas.map(p => [p.id, p.nome]), ['comum', 'Compartilhado']], a ? a.dono : 'p1')}</select></div>` : ''}
@@ -539,8 +539,10 @@ function accountSheet(id) {
     <div class="field"><label>Cor de identificação</label>${swatches(cor)}</div>
     <div class="actions">${a ? '<button class="btn danger" id="a-del">Excluir</button>' : ''}<button class="btn" id="a-ok">Salvar</button></div>`);
   wireSw(c => cor = c);
-  if (a) $('#a-del').onclick = () => { if (db.tx.some(t => t.conta === a.id) || db.cards.some(c => c.conta === a.id)) return toast('Conta com lançamentos ou cartões vinculados não pode ser excluída'); db.accounts = db.accounts.filter(x => x.id !== a.id); det = null; save(); closeSheet(); render(); toast('Conta excluída'); };
-  $('#a-ok').onclick = () => { const nome = $('#a-nome').value.trim(), banco = $('#a-banco').value.trim(); if (!nome || !banco) return toast('Informe nome e banco');
+  wireBank('a', b => { if (b) { cor = b.bg === '#FCF800' ? '#b18a52' : b.bg; document.querySelectorAll('.swc-b').forEach(x => x.classList.remove('on')); if (!$('#a-nome').value.trim() || $('#a-nome').dataset.auto) { $('#a-nome').value = b.nome; $('#a-nome').dataset.auto = '1'; } } });
+  $('#a-nome').oninput = e => { delete e.target.dataset.auto; };
+  if (a) $('#a-del').onclick = () => delAccountSheet(a.id);
+  $('#a-ok').onclick = () => { const nome = $('#a-nome').value.trim(); let banco = bancoVal('a'); if ($('#a-tipo').value === 'carteira' && !banco) banco = 'Carteira'; if (!nome || !banco) return toast(!nome ? 'Informe o nome da conta' : 'Escolha o banco ou toque em “Outro banco”');
     const ini0 = num($('#a-ini').value), o = { nome, banco, tipo: $('#a-tipo').value, inicial: isNaN(ini0) ? 0 : ini0, cor, dono: $('#a-dono') ? $('#a-dono').value : (a ? a.dono : 'p1'), mei: $('#a-mei') ? $('#a-mei').value === '1' : !!(a && a.mei) };
     if (a) Object.assign(a, o); else db.accounts.push({ id: 'a' + Date.now(), ...o });
     save(); closeSheet(); render(); toast(a ? 'Conta atualizada' : 'Conta adicionada'); };
@@ -871,7 +873,7 @@ function cardSheet(id) {
   const dias = Array.from({ length: 31 }, (_, i) => [i + 1, 'Dia ' + (i + 1)]);
   sheet(`<h3>${c ? 'Editar cartão' : 'Novo cartão de crédito'}<button data-act="close">×</button></h3>
     <div class="field"><label>Apelido do cartão</label><input id="k-nome" placeholder="Ex.: Platinum" value="${c ? esc(c.nome) : ''}"></div>
-    <div class="field"><label>Banco emissor</label><input id="k-banco" placeholder="Ex.: Banco Ouro" value="${c ? esc(c.banco) : ''}"></div>
+    <div class="field"><label>Banco emissor</label>${bankPicker('k', c ? c.banco : '')}</div>
     <div class="two"><div class="field"><label>Bandeira</label><select id="k-band">${opts(['Visa', 'Mastercard', 'Elo', 'Amex', 'Hipercard', 'Outra'].map(x => [x, x]), c ? c.bandeira : 'Visa')}</select></div>
     <div class="field"><label>Final (4 dígitos)</label><input id="k-final" inputmode="numeric" maxlength="4" placeholder="0000" value="${c ? esc(c.final) : ''}"></div></div>
     <div class="field"><label>Limite de crédito</label><input class="amount" id="k-lim" inputmode="decimal" placeholder="0,00" value="${c ? String(c.limite).replace('.', ',') : ''}"></div>
@@ -886,6 +888,7 @@ function cardSheet(id) {
     <div class="field"><label>Cor do cartão</label>${swatches(cor)}</div>
     <div class="actions">${c ? '<button class="btn danger" id="k-del">Excluir</button>' : ''}<button class="btn" id="k-ok">Salvar</button></div>`);
   wireSw(x => cor = x);
+  wireBank('k', b => { if (b) { cor = b.bg === '#FCF800' ? '#b18a52' : b.bg; document.querySelectorAll('.swc-b').forEach(x => x.classList.remove('on')); } });
   if (c) $('#k-del').onclick = () => { if (db.compras.some(x => x.cartao === c.id)) return toast('Cartão com compras não pode ser excluído'); db.cards = db.cards.filter(x => x.id !== c.id); det = null; save(); closeSheet(); render(); toast('Cartão excluído'); };
   $('#k-ok').onclick = () => { const nome = $('#k-nome').value.trim(), lim = num($('#k-lim').value), fin = $('#k-final').value.trim();
     if (!nome || !(lim > 0)) return toast('Informe apelido e limite'); if (fin && !/^\d{4}$/.test(fin)) return toast('O final deve ter 4 dígitos'); if (!db.accounts.length) return toast('Cadastre uma conta primeiro');
@@ -1424,7 +1427,7 @@ function impLoad(texto, nome, o = {}) {
   const r = Extrato.parseExtrato(texto);
   if (!r.linhas.length && !(r.csv && r.csv.rows.length)) return toast('Não encontrei lançamentos neste arquivo');
   let nova = null;
-  if (!db.accounts.length && !db.cards.length) { // primeira importação: cria a conta a partir do arquivo
+  if (soCarteira() && !db.tx.length) { // primeira importação: cria a conta a partir do arquivo
     const card = r.info && r.info.card, base = String((r.info && r.info.org) || nome || '').replace(/\.[a-z0-9]+$/i, '').replace(/[_-]+/g, ' ').trim() || 'Minha conta';
     if (card) { nova = 'c' + Date.now(); db.cards.push({ id: nova, nome: base, banco: base, bandeira: 'Visa', final: '0000', limite: 0, fecha: 20, vence: 27, cor: COLORS[2], dono: 'p1' }); o = { ...o, target: 'c:' + nova }; }
     else { nova = 'a' + Date.now(); db.accounts.push({ id: nova, nome: base, banco: base, tipo: 'corrente', cor: COLORS[0], inicial: 0, dono: 'p1' }); o = { ...o, target: 'a:' + nova }; }
@@ -1576,6 +1579,69 @@ document.addEventListener('click', e => {
   else if (a === 'reset') { db = { ...seed(), prefs: db.prefs }; save(); sub = null; det = null; acc = 'all'; toast('Dados restaurados'); }
   render();
 });
+/* ---------- Bancos (seleção com logo), carteira padrão e exclusão de contas ---------- */
+// Marcas simplificadas (cor e sigla de cada banco). Os arquivos oficiais podem ser ligados depois em BANK_IMG.
+const BANKS = [
+  { id: 'nubank', nome: 'Nubank', bg: '#820AD1', fg: '#fff', t: 'nu', fs: 17, alias: ['nu pagamentos', 'nubank'] },
+  { id: 'itau', nome: 'Itaú', bg: '#EC7000', fg: '#003399', t: 'itaú', fs: 14, alias: ['itau', 'itaú unibanco', 'banco itau'] },
+  { id: 'bradesco', nome: 'Bradesco', bg: '#CC092F', fg: '#fff', t: 'B', fs: 20, alias: ['bradesco'] },
+  { id: 'bb', nome: 'Banco do Brasil', bg: '#FCF800', fg: '#0038A8', t: 'BB', fs: 17, alias: ['banco do brasil', 'bb'] },
+  { id: 'caixa', nome: 'Caixa', bg: '#005CA9', fg: '#fff', t: 'CAIXA', fs: 9, alias: ['caixa economica', 'caixa econômica federal', 'cef'] },
+  { id: 'santander', nome: 'Santander', bg: '#EC0000', fg: '#fff', t: 'S', fs: 20, alias: ['santander'] },
+  { id: 'inter', nome: 'Inter', bg: '#FF7A00', fg: '#fff', t: 'inter', fs: 11, alias: ['banco inter', 'inter'] },
+  { id: 'c6', nome: 'C6 Bank', bg: '#1A1A1A', fg: '#fff', t: 'C6', fs: 17, alias: ['c6 bank', 'c6'] },
+  { id: 'btg', nome: 'BTG Pactual', bg: '#001E62', fg: '#fff', t: 'btg', fs: 14, alias: ['btg pactual', 'btg'] },
+  { id: 'mercadopago', nome: 'Mercado Pago', bg: '#009EE3', fg: '#fff', t: 'MP', fs: 15, alias: ['mercado pago', 'mercadopago'] },
+];
+const BANK_IMG = {}; // ex.: { itau: 'banks/itau.svg' } para usar a logo oficial no lugar da marca simplificada
+const bankNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim();
+const bankOf = nome => { const n = bankNorm(nome); return n ? BANKS.find(b => bankNorm(b.nome) === n || b.alias.some(a => bankNorm(a) === n)) : null; };
+function bankLogo(nome, size = 38, cor) {
+  const b = bankOf(nome), px = `width:${size}px;height:${size}px`;
+  if (b && BANK_IMG[b.id]) return `<img class="bklogo" style="${px}" src="${BANK_IMG[b.id]}" alt="${esc(b.nome)}">`;
+  if (b) return `<svg class="bklogo" style="${px}" viewBox="0 0 40 40" role="img" aria-label="${esc(b.nome)}"><rect width="40" height="40" rx="11" fill="${b.bg}"/><text x="20" y="${20 + b.fs * .36}" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-weight="800" font-size="${b.fs}" fill="${b.fg}">${esc(b.t)}</text></svg>`;
+  if (String(nome).trim() === 'Carteira') return `<svg class="bklogo" style="${px}" viewBox="0 0 40 40" role="img" aria-label="Carteira"><rect width="40" height="40" rx="11" fill="${cor || '#7d5a3c'}"/><path d="M10 14h18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2zM10 14l16-4v4M24 21h4" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  return `<div class="dot" style="background:${cor || '#7d8a76'};${px}">${ini(nome || '?')}</div>`;
+}
+function bankPicker(prefix, atual) {
+  const b = bankOf(atual), outro = !!atual && !b && atual !== 'Carteira';
+  return `<div class="bkgrid" id="${prefix}-grid">${BANKS.map(x => `<button type="button" class="bkopt ${b && b.id === x.id ? 'on' : ''}" data-bk="${x.id}">${bankLogo(x.nome, 34)}<span>${esc(x.nome)}</span></button>`).join('')}<button type="button" class="bkopt ${outro ? 'on' : ''}" data-bk="outro"><div class="dot" style="background:#9a9a8f;width:34px;height:34px">+</div><span>Outro banco</span></button></div>
+    <input id="${prefix}-banco" placeholder="Nome do banco ou instituição" value="${outro ? esc(atual) : ''}" ${outro ? '' : 'hidden'} style="margin-top:8px" autocomplete="off">`;
+}
+function wireBank(prefix, onPick) {
+  const grid = $('#' + prefix + '-grid'), inp = $('#' + prefix + '-banco'); if (!grid) return;
+  const cur = () => (grid.querySelector('.bkopt.on') || {}).dataset ? grid.querySelector('.bkopt.on').dataset.bk : null;
+  grid.querySelectorAll('.bkopt').forEach(btn => btn.onclick = () => {
+    grid.querySelectorAll('.bkopt').forEach(x => x.classList.toggle('on', x === btn)); const id = btn.dataset.bk;
+    if (id === 'outro') { inp.hidden = false; inp.value = ''; inp.focus(); onPick(null); } else { const b = BANKS.find(x => x.id === id); inp.hidden = true; inp.value = b.nome; onPick(b); } });
+  const bk = bankOf(inp.value); if (bk) inp.value = bk.nome;
+  return cur;
+}
+const bancoVal = prefix => { const i = $('#' + prefix + '-banco'); return i ? i.value.trim() : ''; };
+
+// Carteira em dinheiro: todo perfil novo começa com ela.
+const carteira = () => ({ id: 'a-carteira', nome: 'Carteira', banco: 'Carteira', tipo: 'carteira', cor: '#7d5a3c', inicial: 0, dono: 'p1' });
+const soCarteira = () => !db.cards.length && db.accounts.every(a => a.tipo === 'carteira');
+
+function removeAccount(id) {
+  const ids = new Set(db.tx.filter(t => t.conta === id).map(t => t.id)), grupos = new Set(db.tx.filter(t => t.conta === id && t.transf).map(t => t.transf));
+  db.tx.forEach(t => { if (t.transf && grupos.has(t.transf)) ids.add(t.id); });
+  Object.keys(db.faturas).forEach(k => { const f = db.faturas[k]; if (ids.has(f.txId) || f.conta === id) delete db.faturas[k]; });
+  db.tx = db.tx.filter(t => !ids.has(t.id)); db.recorr = db.recorr.filter(r => r.conta !== id);
+  db.cards.forEach(c => { if (c.conta === id) c.conta = (db.accounts.find(a => a.id !== id) || {}).id; });
+  db.accounts = db.accounts.filter(a => a.id !== id); if (db.impMap) Object.keys(db.impMap).forEach(k => { if (db.impMap[k] === 'a:' + id) delete db.impMap[k]; });
+  det = null; save(); return ids.size;
+}
+function delAccountSheet(id) {
+  const a = accOf(id); if (!a) return; const n = db.tx.filter(t => t.conta === id).length, nc = db.cards.filter(c => c.conta === id).length, nr = db.recorr.filter(r => r.conta === id).length;
+  const tem = [n ? `${n} lançamento${n > 1 ? 's' : ''}` : '', nr ? `${nr} recorrência${nr > 1 ? 's' : ''}` : ''].filter(Boolean).join(' e ');
+  sheet(`<h3>Excluir conta<button data-act="close">×</button></h3><p><b>${esc(a.nome)}</b> (${esc(a.banco)})</p>
+    <p class="muted small">${tem ? `Esta conta tem ${tem}, que serão excluídos junto com ela. Transferências com outras contas são desfeitas nas duas pontas.` : 'Esta conta não tem lançamentos.'}${nc ? ` Os ${nc} cartão(ões) que pagavam a fatura por ela passam para outra conta.` : ''} Não dá para desfazer.</p>
+    <div class="actions"><button class="btn ghost" data-act="close">Cancelar</button><button class="btn danger" id="da-ok">Excluir conta</button></div>`);
+  $('#da-ok').onclick = () => { removeAccount(id); closeSheet(); render(); toast('Conta excluída'); };
+}
+ACT.delacc = (b, d) => delAccountSheet(d.id);
+
 /* ---------- Conta, login e sincronização com o servidor ---------- */
 const CFG = window.CM_CONFIG || {}, REMOTE = !!(CFG.api && window.CMSync && window.CMModel);
 const OWNER = 'cm-owner';
