@@ -1,0 +1,9 @@
+{
+  "name": "CM Finanças",
+  "short_name": "CM Finanças",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f8f6f1",
+  "theme_color": "#3f4c39",
+  "icons": []
+}
