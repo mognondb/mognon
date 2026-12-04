@@ -197,3 +197,27 @@ test('conta acompanhada: a CM abre os dados do cliente, com trilha de auditoria;
   assert.equal((await call(env, 'GET', '/v1/sync?since=0', { token: cm.token, headers: h(cli.user.id) })).status, 403);
   assert.equal((await call(env, 'GET', '/v1/cm/clients', { token: cm.token })).body.clients.length, 0);
 });
+
+// ---------------------------------------------------------------- aparelhos conectados e relógio
+test('aparelhos: lista, encerra um, encerra os outros; sessão encerrada perde o acesso', async () => {
+  const env = mkp(); const reg = await call(env, 'POST', '/v1/auth/register', { body: { email: 'eu@exemplo.com', password: 'senhaforte1', device: 'iPhone' } });
+  const l2 = await call(env, 'POST', '/v1/auth/login', { body: { email: 'eu@exemplo.com', password: 'senhaforte1', device: 'Notebook' } });
+  const l3 = await call(env, 'POST', '/v1/auth/login', { body: { email: 'eu@exemplo.com', password: 'senhaforte1', device: 'Tablet' } });
+  const ls = await call(env, 'GET', '/v1/sessions', { token: reg.body.token }); assert.equal(ls.body.sessions.length, 3);
+  assert.equal(ls.body.sessions.filter(s => s.current).length, 1); assert.equal(ls.body.sessions.find(s => s.current).device, 'iPhone');
+  const nb = ls.body.sessions.find(s => s.device === 'Notebook');
+  assert.equal((await call(env, 'DELETE', '/v1/sessions/' + nb.id, { token: reg.body.token })).status, 200);
+  assert.equal((await call(env, 'GET', '/v1/me', { token: l2.body.token })).status, 401);
+  assert.equal((await call(env, 'DELETE', '/v1/sessions/' + nb.id, { token: reg.body.token })).status, 404);
+  assert.equal((await call(env, 'DELETE', '/v1/sessions/others', { token: reg.body.token })).status, 200);
+  assert.equal((await call(env, 'GET', '/v1/me', { token: l3.body.token })).status, 401);
+  assert.equal((await call(env, 'GET', '/v1/me', { token: reg.body.token })).status, 200);
+});
+
+test('relógio adiantado de um aparelho não vence as edições seguintes', async () => {
+  const env = mkp(); const t = (await call(env, 'POST', '/v1/auth/register', { body: { email: 'eu@exemplo.com', password: 'senhaforte1' } })).body.token;
+  const futuro = Date.now() + 365 * 864e5;
+  await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { accounts: [{ ...acc('a1'), name: 'Relógio adiantado', updated_at: futuro }] } } });
+  const r = await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { accounts: [{ ...acc('a1'), name: 'Edição correta', updated_at: Date.now() + 10000 }] } } });
+  assert.equal(r.body.rejected.length, 0);
+});

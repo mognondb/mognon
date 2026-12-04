@@ -605,7 +605,7 @@ function render() {
   const v = { home: vHome, tx: vTx, acc: vAcc, plan: vPlan, more: vMore }[tab]();
   const el = $('#view'), st = el.scrollTop; el.innerHTML = v; el.scrollTop = goTop ? 0 : st; goTop = false;
   const q = $('#q'); if (q) q.oninput = e => { busca = e.target.value; const p = e.target.selectionStart; render(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); };
-  impBind();
+  impBind(); if (sub === 'conta' && $('#aparelhos') && REMOTE) loadAparelhos();
 }
 
 /* ---------- Folhas (modais) ---------- */
@@ -745,6 +745,7 @@ function alertas() {
     if (dd < 0) push('danger', `${t.desc} venceu há ${-dd} dia${-dd > 1 ? 's' : ''} (${brl(-t.valor)})`, 'agenda'); else if (dd <= 3) push('warn', `${t.desc} vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} (${brl(-t.valor)})`, 'agenda'); });
   if (db.accounts.length) { const pj = projecao(); if (pj.projetado < 0) push('danger', `Saldo projetado negativo no fim do mês: ${brl(pj.projetado)}`, 'agenda'); }
   meiAlertas(push);
+  if (!AS) [keyAdd(key, -1), key].forEach(k => { const r = (db.revisoes || {})[k]; if (r && r.pend) push('warn', `A CM deixou uma pendência em ${mesAno(k)}: ${esc(r.pend).slice(0, 80)}`, 'rev'); });
   if (!AS && db.tx.length >= 30 && (!db.prefs.ultBackup || diffDays(db.prefs.ultBackup, TODAY) > 30)) push('info', 'Faz mais de 30 dias do seu último backup. Baixe uma cópia dos seus dados.', 'bkp');
   const o = { danger: 0, warn: 1, info: 2 }; return out.sort((a, b) => o[a.sev] - o[b.sev]);
 }
@@ -835,7 +836,7 @@ async function avisar() { try { if (!db.prefs.avisos || AS || !('Notification' i
   if (reg) reg.showNotification('CM Finanças', { body, tag: 'cm-alertas', icon: 'icons/icon-192.png' }); else new Notification('CM Finanças', { body }); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) avisar(); }); setTimeout(avisar, 2500);
 ACT.alertgo = (b, d) => { const a = alertas()[+d.i]; closeSheet(); if (!a) return; const g = a.go;
-  if (g.startsWith('card:')) { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: g.slice(5) }; fk = null; } else if (g === 'orc') { tab = 'plan'; planSeg = 'orc'; } else if (g === 'bkp') { tab = 'more'; sub = 'seg'; } else if (g === 'mei') { tab = 'more'; sub = 'mei'; meiSeg = 'res'; } else { tab = 'plan'; planSeg = 'agenda'; ym = { y: today.getFullYear(), m: today.getMonth() }; } goTop = true; };
+  if (g.startsWith('card:')) { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: g.slice(5) }; fk = null; } else if (g === 'orc') { tab = 'plan'; planSeg = 'orc'; } else if (g === 'bkp') { tab = 'more'; sub = 'seg'; } else if (g === 'rev') { tab = 'more'; sub = 'revisao'; } else if (g === 'mei') { tab = 'more'; sub = 'mei'; meiSeg = 'res'; } else { tab = 'plan'; planSeg = 'agenda'; ym = { y: today.getFullYear(), m: today.getMonth() }; } goTop = true; };
 ACT.calday = (b, d) => { calDay = calDay === d.d ? null : d.d; };
 ACT.newrec = () => recSheet(); ACT.editrec = (b, d) => recSheet(d.id);
 ACT.confirmrec = (b, d) => confirmRecSheet(d.id);
@@ -2197,7 +2198,7 @@ if (REMOTE) {
   ACT.prooff = () => toast('O plano é definido pela sua conta.');
 }
 const normDb = d => { d.prefs = normPrefs(d.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda', 'accounts', 'cards', 'compras', 'tx', 'goals'].forEach(k => { d[k] = d[k] || []; }); d.faturas = d.faturas || {}; d.budgets = d.budgets || {};
-  d.pessoas = d.pessoas && d.pessoas.length ? d.pessoas : [{ id: 'p1', nome: 'Você' }]; normMei(d); d.regras = d.regras || {}; d.importacoes = d.importacoes || []; d.impMap = d.impMap || {}; return ensureCats(d); };
+  d.pessoas = d.pessoas && d.pessoas.length ? d.pessoas : [{ id: 'p1', nome: 'Você' }]; normMei(d); d.regras = d.regras || {}; d.importacoes = d.importacoes || []; d.impMap = d.impMap || {}; d.revisoes = d.revisoes || {}; return ensureCats(d); };
 function adopt(d) { db = normDb(d); HIDE = !!db.prefs.oculto; try { LS.setItem(KEY, JSON.stringify(db)); } catch (e) {} applyTheme(); if (!$('#auth')) render(); }
 
 function syncTexto(curto) {
@@ -2240,8 +2241,9 @@ function startSync() {
   window.addEventListener('online', () => SYNC.sync());
   document.addEventListener('visibilitychange', () => { if (!document.hidden) SYNC.sync(); });
 }
-if (REMOTE) SYNC.onStatus(s => {
+if (REMOTE) SYNC.onStatus((s, x) => {
   if (s === 'auth' && !$('#auth')) { syncOn = false; authScreen(); }
+  if (s === 'remote') toast(`${x} ${x > 1 ? 'itens foram atualizados' : 'item foi atualizado'} em outro aparelho ou pela CM`);
   document.querySelectorAll('.sync-line').forEach(el => { el.textContent = syncTexto(); });
   const n = $('#im-sync'); if (n) n.textContent = s === 'syncing' ? 'Enviando ao banco de dados…' : s === 'idle' ? '✓ Importação salva no banco de dados' : s === 'offline' ? 'Sem conexão: a importação está neste aparelho e será enviada quando a internet voltar.' : 'Não foi possível enviar agora; vamos tentar de novo.';
 });
@@ -2254,9 +2256,29 @@ SUBS.conta = () => { const u = SYNC.user() || {};
     <div class="actions"><button class="btn" data-act="syncnow">Sincronizar agora</button></div></div>
   <div class="card"><h3>Acesso da CM à sua conta</h3><p class="small muted">${u.cm_access ? 'A equipe da CM pode abrir os seus dados para acompanhar e ajudar. Cada acesso fica registrado. Você pode encerrar quando quiser.' : 'Hoje só você acessa os seus dados. Se quiser que a CM acompanhe a sua conta, ative o compartilhamento.'}</p>
     <div class="actions"><button class="btn ${u.cm_access ? 'danger' : ''}" data-act="shareset" data-id="${u.cm_access ? 0 : 1}">${u.cm_access ? 'Encerrar compartilhamento com a CM' : 'Compartilhar minha conta com a CM'}</button></div></div>
-  <div class="card"><h3>Segurança da conta</h3><div class="actions"><button class="btn ghost" data-act="pwsheet">Trocar senha</button><button class="btn danger" data-act="logout">Sair deste aparelho</button></div>
+  <div class="card"><h3>Segurança da conta</h3><div id="aparelhos"></div><div class="actions"><button class="btn ghost" data-act="pwsheet">Trocar senha</button><button class="btn danger" data-act="logout">Sair deste aparelho</button></div>
     <p class="small muted" style="margin-top:8px">Ao sair, os dados são removidos deste aparelho (continuam no servidor).</p></div>`; };
+const quando = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 2 ? 'agora' : m < 60 ? m + ' min atrás' : m < 1440 ? Math.round(m / 60) + ' h atrás' : Math.round(m / 1440) + ' dia(s) atrás'; };
+async function loadAparelhos() { const el = $('#aparelhos'); if (!el) return; try { const r = await SYNC.req('GET', '/v1/sessions');
+  el.innerHTML = '<div class="small muted" style="margin:6px 0 4px">Aparelhos conectados</div>' + r.sessions.map(s => `<div class="item" style="cursor:default"><div class="mid"><b>${esc((s.device || 'Aparelho').replace(/Mozilla\/5.0 \(([^)]*)\).*/, '$1').slice(0, 40))}${s.current ? ' (este)' : ''}</b><span>Último acesso ${quando(s.last_seen)}</span></div>${s.current ? '' : `<button class="btn sm danger" data-act="sessout" data-id="${esc(s.id)}">Sair</button>`}</div>`).join('') + (r.sessions.length > 1 ? '<div class="actions" style="margin:6px 0"><button class="btn ghost" data-act="sessall">Sair de todos os outros</button></div>' : ''); }
+  catch (e) { el.innerHTML = ''; } }
+ACT.sessout = async (b, d) => { try { await SYNC.req('DELETE', '/v1/sessions/' + encodeURIComponent(d.id)); toast('Aparelho desconectado'); } catch (x) { toast('Não foi possível desconectar'); } loadAparelhos(); };
+ACT.sessall = async () => { if (!confirm('Sair de todos os outros aparelhos?')) return; try { await SYNC.req('DELETE', '/v1/sessions/others'); toast('Outros aparelhos desconectados'); } catch (x) { toast('Não foi possível agora'); } loadAparelhos(); };
 ACT.shareset = async (b, d) => { const on = d.id === '1'; if (!on && !confirm('Encerrar o compartilhamento? A CM deixa de ver os seus dados.')) return; try { const r = await SYNC.req('POST', '/v1/account/share', { enabled: on }); SYNC.setUser({ ...SYNC.user(), kind: r.kind, cm_access: r.cm_access }); toast(on ? 'Compartilhamento ativado' : 'Compartilhamento encerrado'); } catch (x) { toast('Não foi possível alterar agora'); } };
+/* ---- Revisão mensal da CM (checklist por competência; a CM edita, o cliente acompanha) ---- */
+let revKey = null;
+const REV_ITENS = () => [['ext', 'Extratos do mês importados'], ['cat', 'Lançamentos categorizados'], ['conc', 'Contas e cartões conciliados'], ['fat', 'Faturas e contas a pagar conferidas']].concat(meiOn() ? [['mei', 'Notas fiscais e DAS do MEI conferidos']] : []);
+MORE.push([2, 'goto', 'data-to="revisao"', 'bill', 'Revisão da CM', () => { const r = (db.revisoes || {})[curKey()]; return r && r.em ? 'Revisado em ' + fmtD(r.em) : 'Checklist mensal feito com a sua consultoria'; }, () => REMOTE && (AS || (SYNC.user() && SYNC.user().kind === 'acompanhada') || Object.keys(db.revisoes || {}).length)]);
+SUBS.revisao = () => { db.revisoes = db.revisoes || {}; const k = revKey || curKey(), r = db.revisoes[k] || { itens: {}, pend: '' }, edit = !!AS, n = REV_ITENS().filter(([i]) => r.itens && r.itens[i]).length, tot = REV_ITENS().length;
+  const meses = [0, -1, -2, -3, -4, -5].map(d => keyAdd(curKey(), d));
+  return `<h3 style="margin-bottom:6px">Revisão da CM</h3><p class="small muted" style="margin:0 0 10px">${edit ? 'Marque o que já foi conferido neste mês e deixe recados para o cliente.' : 'Aqui você acompanha o que a CM já conferiu na sua conta a cada mês.'}</p>
+  <div class="pjchips" style="margin-bottom:10px">${meses.map(m => `<button class="chip ${m === k ? 'on' : ''}" data-act="revmes" data-id="${m}">${mesAno(m)}</button>`).join('')}</div>
+  <div class="card"><div class="small muted" style="margin-bottom:6px">${n} de ${tot} etapas concluídas${r.em ? ' · atualizado em ' + fmtD(r.em) : ''}</div><div class="bar" style="margin-bottom:10px"><i style="width:${n / tot * 100}%"></i></div>
+    ${REV_ITENS().map(([i, t]) => `<label class="chk"><input type="checkbox" class="rev-i" data-i="${i}" ${r.itens && r.itens[i] ? 'checked' : ''} ${edit ? '' : 'disabled'}> ${t}</label>`).join('')}
+    ${edit ? `<div class="field" style="margin-top:10px"><label>Pendências e recados para o cliente</label><textarea id="rev-p" rows="3" placeholder="Ex.: falta o extrato de ${mesAno(k)} da conta Itaú">${esc(r.pend || '')}</textarea></div><div class="actions"><button class="btn" data-act="revsave">Salvar revisão</button></div>` : (r.pend ? `<div class="alert warn" style="margin-top:10px"><i></i><span><b>Pendências:</b> ${esc(r.pend)}</span></div>` : '')}</div>`; };
+ACT.revmes = (b, d) => { revKey = d.id; };
+ACT.revsave = () => { const k = revKey || curKey(), itens = {}; document.querySelectorAll('.rev-i').forEach(c => { itens[c.dataset.i] = c.checked; });
+  db.revisoes = db.revisoes || {}; db.revisoes[k] = { itens, pend: ($('#rev-p') || {}).value.trim(), por: 'CM', em: TODAY }; save(); toast('Revisão salva'); };
 /* ---- Equipe da CM: lista de clientes com conta acompanhada ---- */
 let cmCli = null;
 MORE.push([1, 'goto', 'data-to="clientes"', 'user', 'Clientes da CM', 'Abrir contas acompanhadas', () => REMOTE && !AS && SYNC.user() && SYNC.user().cm]);
