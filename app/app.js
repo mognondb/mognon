@@ -246,7 +246,8 @@ let db; try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!db || !db.tx || !db.cards) db = seed();
 db.prefs = normPrefs(db.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda'].forEach(k => { db[k] = db[k] || []; }); db.pessoas = db.pessoas || [{ id: 'p1', nome: 'Você' }]; normMei(db); db.regras = db.regras || {}; db.importacoes = db.importacoes || []; db.impMap = db.impMap || {};
 HIDE = !!db.prefs.oculto;
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
+let SYNC = null, ver = 0;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} ver++; if (SYNC && SYNC.loggedIn()) SYNC.schedule(); };
 applyTheme();
 
 /* ---------- Derivados ---------- */
@@ -718,7 +719,7 @@ ACT.confirmrec = (b, d) => confirmRecSheet(d.id);
 const SUBS = {}, MORE = [];
 function vMore() {
   if (sub && SUBS[sub]) return `<button class="back" data-act="back">${ICON.left} Voltar</button>${SUBS[sub]()}`;
-  return MORE.slice().sort((a, b) => a[0] - b[0]).map(([, act, extra, icon, t, s]) => `<button class="menu-item" data-act="${act}" ${extra}><div class="ic">${ICON[icon] || ICON.more}</div><div><b>${t}</b><span>${s}</span></div></button>`).join('');
+  return MORE.slice().sort((a, b) => a[0] - b[0]).map(([, act, extra, icon, t, s]) => `<button class="menu-item" data-act="${act}" ${extra}><div class="ic">${ICON[icon] || ICON.more}</div><div><b>${t}</b><span>${typeof s === 'function' ? s() : s}</span></div></button>`).join('');
 }
 MORE.push([60, 'goto', 'data-to="import"', 'upload', 'Importar extrato', 'OFX ou CSV, por conta'], [95, 'histsim', '', 'wallet', 'Tamanho do histórico (demo)', 'Veja como o painel se adapta'], [99, 'reset', '', 'reset', 'Restaurar dados de exemplo', 'Apaga suas alterações neste protótipo']);
 
@@ -1508,7 +1509,7 @@ function impExecutar() {
     conf = Math.abs(dif) < 0.01 ? `<p class="pos">O saldo do app em ${fmtD(sd.data)} (${brl(calc)}) confere com o do arquivo.</p>` : `<p class="small">Saldo do app em ${fmtD(sd.data)}: <b>${brl(calc)}</b>. Saldo do arquivo: <b>${brl(sd.valor)}</b>. Diferença de <b class="neg">${brl(Math.abs(dif))}</b>: pode haver lançamentos anteriores ao extrato ou o saldo inicial da conta precisa de ajuste.</p>`; }
   save(); const alvo = imp.target, p0 = parseISO(dts[0]); imp = null;
   sheet(`<h3>Importação concluída<button data-act="close">×</button></h3><p><b>${n}</b> lançamento${n === 1 ? '' : 's'} importado${n === 1 ? '' : 's'}${s.dup ? `, ${s.dup} já existente${s.dup > 1 ? 's' : ''} ignorado${s.dup > 1 ? 's' : ''}` : ''}.</p>${faturas ? `<p class="small muted">${faturas} pagamento${faturas > 1 ? 's' : ''} de fatura vinculado${faturas > 1 ? 's' : ''} ao cartão (a fatura ficou como paga).</p>` : ''}${semFatura ? `<p class="small neg">${semFatura} pagamento(s) de fatura sem fatura correspondente entraram como despesa. Importe o extrato do cartão e confira.</p>` : ''}${conf}<div class="actions"><button class="btn ghost" id="im-undo">Desfazer</button><button class="btn" id="im-ver">Ver lançamentos</button></div>`);
-  $('#im-undo').onclick = () => { impDesfazer(batch); closeSheet(); render(); toast('Importação desfeita'); };
+  syncNote(); $('#im-undo').onclick = () => { impDesfazer(batch); closeSheet(); render(); toast('Importação desfeita'); };
   $('#im-ver').onclick = () => { closeSheet(); sub = null; if (alvo[0] === 'a') { tab = 'tx'; acc = alvo; ym = { y: p0.y, m: p0.m }; } else { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: alvo.slice(2) }; fk = null; } goTop = true; render(); };
   render();
 }
@@ -1562,6 +1563,79 @@ document.addEventListener('click', e => {
   else if (a === 'reset') { db = { ...seed(), prefs: db.prefs }; save(); sub = null; det = null; acc = 'all'; toast('Dados restaurados'); }
   render();
 });
-render();
-if (!db.onboarded) obStart(); else if (db.prefs.pin) showLock();
+/* ---------- Conta, login e sincronização com o servidor ---------- */
+const CFG = window.CM_CONFIG || {}, REMOTE = !!(CFG.api && window.CMSync && window.CMModel);
+const OWNER = 'cm-owner';
+if (REMOTE) {
+  document.body.classList.add('remote');
+  SYNC = CMSync.create({ api: CFG.api, model: CMModel, storage: localStorage, getDb: () => db, setDb: adopt, version: () => ver, device: (navigator.userAgent || '').slice(0, 100) });
+  for (let i = MORE.length - 1; i >= 0; i--) if (['histsim', 'reset'].includes(MORE[i][1])) MORE.splice(i, 1);
+  MORE.push([5, 'goto', 'data-to="conta"', 'user', 'Conta e sincronização', () => (SYNC.user() ? SYNC.user().email + ' · ' : '') + syncTexto(true)]);
+  ACT.proon = () => toast('O plano Pro é liberado pela CM na sua conta.');
+  ACT.prooff = () => toast('O plano é definido pela sua conta.');
+}
+const normDb = d => { d.prefs = normPrefs(d.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda', 'accounts', 'cards', 'compras', 'tx', 'goals'].forEach(k => { d[k] = d[k] || []; }); d.faturas = d.faturas || {}; d.budgets = d.budgets || {};
+  d.pessoas = d.pessoas && d.pessoas.length ? d.pessoas : [{ id: 'p1', nome: 'Você' }]; normMei(d); d.regras = d.regras || {}; d.importacoes = d.importacoes || []; d.impMap = d.impMap || {}; return d; };
+function adopt(d) { db = normDb(d); HIDE = !!db.prefs.oculto; try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} applyTheme(); if (!$('#auth')) render(); }
+
+function syncTexto(curto) {
+  const s = SYNC.status(), p = SYNC.pending();
+  return s === 'syncing' ? 'Sincronizando…' : s === 'offline' ? 'Sem conexão' + (curto ? '' : ' — as alterações ficam neste aparelho e são enviadas quando a internet voltar') : s === 'auth' ? 'Sessão expirada' : s === 'plan' ? 'Plano Pro necessário para o MEI' : s === 'error' ? 'Erro ao sincronizar' : (p ? 'Enviando ' + p + ' alteração(ões)…' : 'Tudo salvo no servidor');
+}
+const AUTH_ERR = { invalid_credentials: 'E-mail ou senha incorretos.', signup_closed: 'Este e-mail não está autorizado a criar conta.', weak_password: 'A senha precisa ter pelo menos 8 caracteres.', email_taken: 'Este e-mail já tem conta. Use “Entrar”.', too_many_attempts: 'Muitas tentativas erradas. Aguarde 15 minutos.', offline: 'Sem conexão com o servidor. Verifique a internet.', invalid_email: 'E-mail inválido.', invalid_input: 'Preencha e-mail e senha.' };
+function authScreen(modo) {
+  modo = modo || 'login'; let ov = $('#auth'); if (!ov) { ov = document.createElement('div'); ov.id = 'auth'; ov.className = 'lock auth'; document.querySelector('.phone').appendChild(ov); }
+  const reg = modo === 'register';
+  ov.innerHTML = `<div class="obi"><img src="../assets/img/logo-cm.png" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>${reg ? 'Criar sua conta' : 'Entrar no CM Finanças'}</h2><p class="muted small" style="text-align:center">${reg ? 'Use o e-mail autorizado pela CM e escolha uma senha com 8 ou mais caracteres.' : 'Seus dados ficam guardados com segurança no servidor e aparecem em qualquer aparelho.'}</p>
+    <form id="au-f" novalidate><div class="field"><label>E-mail</label><input id="au-e" type="email" autocomplete="username" inputmode="email" autocapitalize="none" required></div>
+    <div class="field"><label>Senha</label><input id="au-p" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" required></div>
+    <p class="neg small" id="au-err" role="alert" hidden></p><div class="actions"><button class="btn" id="au-ok" type="submit">${reg ? 'Criar conta e entrar' : 'Entrar'}</button></div></form>
+    <p class="small" style="text-align:center;margin-top:12px"><a href="#" id="au-sw">${reg ? 'Já tenho conta' : 'Criar conta'}</a></p></div>`;
+  const err = m => { const e = $('#au-err'); e.textContent = m; e.hidden = !m; };
+  $('#au-sw').onclick = e => { e.preventDefault(); authScreen(reg ? 'login' : 'register'); };
+  $('#au-f').onsubmit = async e => { e.preventDefault(); const em = $('#au-e').value.trim(), pw = $('#au-p').value; if (!em || !pw) return err(AUTH_ERR.invalid_input);
+    const b = $('#au-ok'); b.disabled = true; b.textContent = 'Entrando…'; err('');
+    try { const u = await (reg ? SYNC.register(em, pw) : SYNC.login(em, pw)); await depoisDoLogin(u); }
+    catch (x) { err(AUTH_ERR[x.code] || 'Não foi possível entrar (' + (x.code || 'erro') + ').'); b.disabled = false; b.textContent = reg ? 'Criar conta e entrar' : 'Entrar'; } };
+}
+async function depoisDoLogin(u) {
+  setPro(u.plan === 'pro'); const dono = localStorage.getItem(OWNER), ov = $('#auth'); let r;
+  try { r = await SYNC.firstLoad(); } catch (x) { ov.querySelector('#au-err').textContent = AUTH_ERR[x.code] || 'Falha ao carregar seus dados.'; ov.querySelector('#au-err').hidden = false; return; }
+  localStorage.setItem(OWNER, u.id);
+  const fim = () => { const a = $('#auth'); if (a) a.remove(); render(); startSync(); };
+  if (r.remote) { adopt(r.remote); fim(); toast('Dados carregados do servidor'); if (!db.onboarded) obStart(); return; }
+  const temLocal = (!dono || dono === u.id) && db.tx && db.tx.length;
+  ov.innerHTML = `<div class="obi"><h2>Sua conta está vazia</h2><p class="muted small">Ainda não há dados no servidor. Como você quer começar?</p><div class="actions" style="flex-direction:column;gap:10px"><button class="btn" id="st-zero">Começar do zero</button>${temLocal ? '<button class="btn ghost" id="st-local">Enviar os dados que estão neste aparelho</button>' : ''}</div>${temLocal ? '<p class="small muted" style="margin-top:10px">Os dados deste aparelho podem ser apenas os de exemplo do protótipo.</p>' : ''}</div>`;
+  $('#st-zero').onclick = () => { adopt(emptyDb(db.prefs)); db.onboarded = false; save(); fim(); obStart(); };
+  if ($('#st-local')) $('#st-local').onclick = async () => { const b = $('#st-local'); b.disabled = true; b.textContent = 'Enviando…'; try { await SYNC.uploadAll(db); fim(); toast('Dados enviados ao servidor'); } catch (x) { b.disabled = false; b.textContent = 'Tentar de novo'; toast('Falha ao enviar. Tente de novo.'); } };
+}
+let syncOn = false;
+function startSync() {
+  if (syncOn) return; syncOn = true;
+  SYNC.me().then(u => { const p = u.plan === 'pro'; if (p !== isPro()) { setPro(p); render(); } }).catch(() => {});
+  SYNC.sync(); setInterval(() => { if (!document.hidden) SYNC.sync(); }, 60000);
+  window.addEventListener('online', () => SYNC.sync());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) SYNC.sync(); });
+}
+if (REMOTE) SYNC.onStatus(s => {
+  if (s === 'auth' && !$('#auth')) { syncOn = false; authScreen(); }
+  document.querySelectorAll('.sync-line').forEach(el => { el.textContent = syncTexto(); });
+  const n = $('#im-sync'); if (n) n.textContent = s === 'syncing' ? 'Enviando ao banco de dados…' : s === 'idle' ? '✓ Importação salva no banco de dados' : s === 'offline' ? 'Sem conexão: a importação está neste aparelho e será enviada quando a internet voltar.' : 'Não foi possível enviar agora; vamos tentar de novo.';
+});
+function syncNote() { if (!REMOTE) return; const sh = document.querySelector('#sheet h3'); if (!sh) return; const p = document.createElement('p'); p.id = 'im-sync'; p.className = 'small muted'; p.textContent = 'Enviando ao banco de dados…'; sh.after(p); SYNC.sync(); }
+
+SUBS.conta = () => { const u = SYNC.user() || {};
+  return `<h3 style="margin-bottom:10px">Conta e sincronização</h3>
+  <div class="card"><div class="item" style="cursor:default"><div class="mid"><b>${esc(u.email || '')}</b><span>Plano ${u.plan === 'pro' ? 'Pro' : 'Gratuito'}</span></div></div>
+    <p class="small sync-line" style="margin:8px 0">${syncTexto()}</p>
+    <div class="actions"><button class="btn" data-act="syncnow">Sincronizar agora</button></div></div>
+  <div class="card"><h3>Segurança da conta</h3><div class="actions"><button class="btn ghost" data-act="pwsheet">Trocar senha</button><button class="btn danger" data-act="logout">Sair deste aparelho</button></div>
+    <p class="small muted" style="margin-top:8px">Ao sair, os dados são removidos deste aparelho (continuam no servidor).</p></div>`; };
+ACT.syncnow = async () => { toast('Sincronizando…'); const r = await SYNC.sync(); toast(r.ok ? 'Tudo sincronizado' : r.reason === 'offline' ? 'Sem conexão' : 'Não foi possível sincronizar'); render(); };
+ACT.logout = async () => { await SYNC.logout(); try { localStorage.removeItem(KEY); localStorage.removeItem(OWNER); localStorage.removeItem(PKEY); } catch (e) {} location.reload(); };
+ACT.pwsheet = () => { sheet(`<h3>Trocar senha<button data-act="close">×</button></h3><div class="field"><label>Senha atual</label><input id="pw-a" type="password" autocomplete="current-password"></div><div class="field"><label>Nova senha (8 ou mais caracteres)</label><input id="pw-n" type="password" autocomplete="new-password"></div><div class="actions"><button class="btn" id="pw-ok">Trocar senha</button></div>`);
+  $('#pw-ok').onclick = async () => { try { await SYNC.req('POST', '/v1/auth/password', { current: $('#pw-a').value, next: $('#pw-n').value }); closeSheet(); toast('Senha alterada'); } catch (x) { toast(AUTH_ERR[x.code] || 'Não foi possível trocar a senha'); } }; };
+
+if (REMOTE && !SYNC.loggedIn()) authScreen();
+else { render(); if (!db.onboarded) obStart(); else if (db.prefs.pin) showLock(); if (REMOTE) startSync(); }
 })();

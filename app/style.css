@@ -288,3 +288,9 @@ html[data-theme=dark] .note p,html[data-theme=dark] .note li{color:#c9c9c0}
 .ir-top{display:flex;align-items:center;gap:8px;cursor:pointer}.ir-top input{width:18px;height:18px;flex:none}.ir-d{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 .ir-b{display:flex;align-items:center;gap:8px;margin:5px 0 0 26px;font-size:.78rem}.ir-b select{flex:1;min-width:0;border:1px solid var(--border);border-radius:8px;padding:5px 6px;background:var(--card);color:var(--text);font-size:.78rem}
 .ib{border-radius:5px;padding:1px 6px;font-size:.68rem;font-weight:600;white-space:nowrap}.ib.du{background:var(--bg-alt);color:var(--muted)}.ib.pv{background:#f3e6cd;color:#7d5a1e}.ib.ig{background:var(--bg-alt);color:var(--muted)}.ib.es{background:#dfeedd;color:#2f5a2c}
+
+/* ---------- Login ---------- */
+.auth{z-index:200}
+.auth form{margin-top:10px}.auth a{color:var(--accent,#3f4c39);font-weight:600}
+body.remote #ob-demo{display:none}
+.auth h2{text-align:center}

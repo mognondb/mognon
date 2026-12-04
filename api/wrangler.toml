@@ -9,8 +9,9 @@ database_id = "SUBSTITUA-PELO-ID-DO-D1"   # saída de: npx wrangler d1 create cm
 migrations_dir = "migrations"
 
 [vars]
-ALLOWED_ORIGIN = "https://SEU-DOMINIO"     # origem(ns) do app, separadas por vírgula
-MAIL_FROM = "CM Finanças <no-reply@SEU-DOMINIO>"
+# ALLOWED_ORIGIN, SIGNUP_EMAILS e PRO_EMAILS são passados pelo deploy.sh (--var), sem ficar no repositório.
+PBKDF2_ITER = "100000"
+# Login por código de e-mail (opcional): MAIL_FROM = "CM Finanças <no-reply@SEU-DOMINIO>" + segredo RESEND_API_KEY
 
 # Segredos (não ficam neste arquivo):
 #   npx wrangler secret put AUTH_PEPPER

@@ -49,3 +49,19 @@ npx wrangler deploy
 Ainda não feito: ligar o app à API (o app continua em `localStorage`), anexos no R2 (hoje o comprovante vai em base64 dentro do
 JSON), integração real com o provedor de cobrança, limite de requisições (regras de rate limit da Cloudflare) e rotina de backup
 (D1 Time Travel). Os testes rodam sobre `node:sqlite`; o primeiro deploy deve ser verificado no D1 real.
+
+
+## Login por senha e colocar no ar (uso pessoal)
+
+O app entra com **e-mail + senha**. Só e-mails listados em `SIGNUP_EMAILS` conseguem criar conta (tela “Criar conta”);
+`PRO_EMAILS` libera o plano Pro (MEI) sem cobrança. Senhas ficam como PBKDF2-SHA256 com sal; 5 erros bloqueiam o
+e-mail por 15 minutos; trocar a senha encerra as outras sessões. Dados: tudo é gravado no D1; o app guarda só uma cópia
+local para funcionar offline e envia as alterações quando há internet. Importações (OFX/CSV) são enviadas assim que
+concluídas.
+
+1. `cd api && ./deploy.sh seu@email.com https://SEU-USUARIO.github.io` (cria o D1, aplica o schema, define o segredo e publica o Worker).
+2. Em `app/config.js`, coloque o endereço do Worker em `api` e publique o app (GitHub Pages).
+3. Abra o app, toque em **Criar conta** com o mesmo e-mail e escolha a senha.
+
+Teste local sem Cloudflare: `node dev-server.mjs` (API em :8788, e-mail `dev@local.com`) + qualquer servidor estático na raiz do repositório.
+Depois de mudar `src/model.js`, rode `node build-client.mjs` para regenerar `app/model.js`.
