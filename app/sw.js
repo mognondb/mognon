@@ -1,4 +1,4 @@
-const V='cmf-v14',F=['./','index.html','style.css','config.js','model.js','sync.js','app.js','extrato.js','aprende.js','vendor/pdf.min.js','vendor/pdf.worker.min.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','../assets/img/logo-cm.png'];
+const V='cmf-v15',F=['./','index.html','style.css','config.js','model.js','sync.js','app.js','extrato.js','aprende.js','vendor/pdf.min.js','vendor/pdf.worker.min.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','../assets/img/logo-cm.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 // só arquivos do próprio app entram no cache; chamadas à API (dados financeiros) nunca
