@@ -827,6 +827,7 @@ function txSheet(o = {}) {
     forma: cp ? 'c:' + cp.cartao : t ? 'a:' + t.conta : (o.forma || 'a:' + a0), n: cp ? cp.n : 1, data: src ? src.data : TODAY, de: o.de || a0, para: '',
     tags: src && src.tags ? src.tags.join(', ') : '', quem: src && src.quem ? src.quem : '', portador: cp && cp.portador ? cp.portador : '', anexo: src && src.anexo ? src.anexo : null,
     modo: src && src.parts ? 'parts' : src && src.rachar > 1 ? 'rachar' : 'nao', nr: src && src.rachar > 1 ? src.rachar : 2, parts: src && src.parts ? src.parts.map(p => ({ cat: p.cat, valor: br(p.valor) })) : [] };
+  const capture0 = () => { const e = $('#f-cat'); const keep = S.cat; capture(); S.cat = keep; };
   const capture = () => { ['val', 'desc', 'cat', 'forma', 'n', 'data', 'de', 'para', 'tags', 'quem', 'portador', 'modo', 'nr'].forEach(k => { const e = $('#f-' + k); if (e) S[k] = e.value; });
     if (S.modo === 'parts') { const r = []; for (let i = 0; $('#pt-c' + i); i++) r.push({ cat: $('#pt-c' + i).value, valor: $('#pt-v' + i).value }); if (r.length) S.parts = r; } };
   const catsOut = CATS.filter(c => c.tipo === 'out' && (!c.mei || meiOn())).map(c => [c.id, c.nome]);
@@ -845,7 +846,7 @@ function txSheet(o = {}) {
       const dividir = S.tipo === 'out' ? `<div class="field"><label>Dividir esta despesa</label><select id="f-modo">${opts([['nao', 'Não dividir'], ['rachar', 'Rachar com outras pessoas'], ['parts', 'Dividir em categorias']], S.modo)}</select></div>
         ${S.modo === 'rachar' ? `<div class="field"><label>Dividida entre quantas pessoas (incluindo você)</label><input type="number" min="2" max="30" id="f-nr" value="${S.nr}"><div class="small muted" id="rprev"></div></div>` : ''}${parts}` : '';
       body = `${valor}<div class="field"><label>Descrição</label><input id="f-desc" placeholder="Ex.: Uber, Mercado, Salário" value="${esc(S.desc)}"></div>
-      <div class="field"><label>Categoria${S.modo === 'parts' ? ' principal' : ''}</label><select id="f-cat">${catOpts(want, S.cat)}</select></div>
+      <div class="field"><label>Categoria${S.modo === 'parts' ? ' principal' : ''}</label><select id="f-cat">${catOpts(want, S.cat)}<option value="__nova" disabled>──────────</option>${want === 'out' ? '<option value="__sub">+ Nova subcategoria…</option>' : ''}<option value="__cat">+ ${want === 'out' ? 'Nova categoria (grupo)' : 'Nova categoria'}…</option></select></div>${S.nova ? novaCatPanel(S, want) : ''}
       <div class="field"><label>${S.tipo === 'in' ? 'Conta de destino' : 'Pago com'}</label><select id="f-forma">${formaOpts}</select></div>
       ${isCard ? `<div class="field"><label>Parcelas</label><select id="f-n">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${+S.n === i + 1 ? 'selected' : ''}>${i ? i + 1 + 'x' : 'À vista (1x)'}</option>`).join('')}</select></div>` : ''}
       ${isCard && card && card.adicionais && card.adicionais.length ? `<div class="field"><label>Quem usou o cartão</label><select id="f-portador">${opts([['', 'Titular'], ...card.adicionais.map(a => [a.id, 'Adicional — ' + a.nome])], S.portador)}</select></div>` : ''}
@@ -860,6 +861,8 @@ function txSheet(o = {}) {
       ${editing ? '' : `<div class="seg" id="seg"><button class="out ${S.tipo === 'out' ? 'on' : ''}" data-t="out">Despesa</button><button class="in ${S.tipo === 'in' ? 'on' : ''}" data-t="in">Receita</button><button class="${S.tipo === 'transf' ? 'on' : ''}" data-t="transf">Transferir</button></div>`}
       ${cp && cp.n > 1 ? `<p class="small muted" style="margin:-4px 0 10px">Compra parcelada em ${cp.n}x${cp.ant ? ' (parcelas antecipadas)' : ''}. Alterar valor, parcelas ou data refaz todas as parcelas.</p>` : ''}${src && src.reembolsado ? '<p class="small pos" style="margin:-4px 0 10px">Reembolso já recebido.</p>' : ''}${body}
       ${extras ? `<div class="xrow">${extras}</div>` : ''}<div class="actions">${editing ? '<button class="btn danger" id="f-del">Excluir</button>' : ''}<button class="btn" id="f-ok">${S.tipo === 'transf' ? 'Transferir' : 'Salvar'}</button></div>`);
+    const fc = $('#f-cat'); if (fc) fc.onchange = () => { if (fc.value === '__sub' || fc.value === '__cat') { const k = fc.value === '__sub' ? 'sub' : 'cat'; capture0(); S.nova = { k, nome: '', g: '', gn: '', sub: '' }; draw(); const n = $('#nc-nome'); if (n) n.focus(); } };
+    const ncok = $('#nc-ok'); if (ncok) { ncok.onclick = () => { const id = criarCatDoForm(S, want); if (id) { S.cat = id; S.nova = null; draw(); toast('Categoria criada'); } }; $('#nc-x').onclick = () => { S.nova = null; draw(); }; ['nc-nome', 'nc-gn', 'nc-sub'].forEach(i => { const e = $('#' + i); if (e) e.oninput = () => lerNova(S); }); const g = $('#nc-g'); if (g) g.onchange = () => { lerNova(S); draw(); }; }
     const seg = $('#seg'); if (seg) seg.onclick = e => { const b = e.target.closest('button'); if (!b) return; capture(); S.tipo = b.dataset.t; draw(); };
     ['f-forma', 'f-de', 'f-modo'].forEach(i => { const e = $('#' + i); if (e) e.onchange = () => { capture(); if (i === 'f-modo' && S.modo === 'parts' && S.parts.length < 2) S.parts = [{ cat: S.cat, valor: S.val }, { cat: 'outros', valor: '' }]; draw(); }; });
     const dsc = $('#f-desc'); if (dsc) dsc.oninput = e => { const c = sugere(e.target.value), cat = CATS.find(x => x.id === c); if (cat && cat.tipo === want && !(card && card.corp && meiOn())) $('#f-cat').value = c; };
@@ -1832,6 +1835,23 @@ const catIc = (c, size = 38) => `<i class="cic" style="--c:${c.cor};width:${size
 const grpIc = (g, cor, size = 34) => `<i class="cic" style="--c:${cor};width:${size}px;height:${size}px">${icSvg(GRUPO_IC[g] || 'tag', Math.round(size * .56))}</i>`;
 
 /* ---------- Categorias e orçamento: telas ---------- */
+function lerNova(S) { const n = S.nova; if (!n) return; const v = id => { const e = $('#' + id); return e ? e.value : ''; }; n.nome = v('nc-nome'); if ($('#nc-g')) n.g = v('nc-g'); n.gn = v('nc-gn'); n.sub = v('nc-sub'); }
+function novaCatPanel(S, want) {
+  const n = S.nova, gs = gruposOut(), temG = n.g || gs[0];
+  const campos = want === 'in' ? `<div class="field"><label>Nome da categoria</label><input id="nc-nome" maxlength="40" value="${esc(n.nome)}" placeholder="Ex.: Aluguel recebido"></div>`
+    : n.k === 'cat' ? `<div class="field"><label>Nome da categoria (grupo)</label><input id="nc-gn" maxlength="30" value="${esc(n.gn)}" placeholder="Ex.: Pets, Trabalho"></div><div class="field"><label>Primeira subcategoria dela</label><input id="nc-nome" maxlength="40" value="${esc(n.nome)}" placeholder="Ex.: Ração, Veterinário"></div>`
+    : `<div class="field"><label>Nome da subcategoria</label><input id="nc-nome" maxlength="40" value="${esc(n.nome)}" placeholder="Ex.: Natação"></div><div class="field"><label>Pertence à categoria</label><select id="nc-g">${gs.map(g => `<option value="${esc(g)}" ${g === temG ? 'selected' : ''}>${esc(g)}</option>`).join('')}<option value="__novo" ${n.g === '__novo' ? 'selected' : ''}>+ Nova categoria…</option></select>${n.g === '__novo' ? `<input id="nc-gn" maxlength="30" style="margin-top:8px" value="${esc(n.gn)}" placeholder="Nome da nova categoria">` : ''}</div>`;
+  return `<div class="card newcat" style="padding:12px 14px;margin:-4px 0 12px"><b>${want === 'in' ? 'Nova categoria de receita' : n.k === 'cat' ? 'Nova categoria' : 'Nova subcategoria'}</b>${campos}<div class="actions"><button type="button" class="btn ghost sm" id="nc-x">Cancelar</button><button type="button" class="btn sm" id="nc-ok">Criar</button></div></div>`;
+}
+/** Cria a categoria/subcategoria pedida no formulário; devolve o id ou null (com aviso). */
+function criarCatDoForm(S, want) {
+  lerNova(S); const n = S.nova, nome = n.nome.trim(); if (!nome) { toast('Dê um nome'); return null; }
+  let g = null;
+  if (want === 'out') { g = n.k === 'cat' ? n.gn.trim() : (n.g === '__novo' ? n.gn.trim() : (n.g || gruposOut()[0])); if (!g) { toast('Dê um nome à categoria'); return null; } }
+  if (db.cats.some(c => c.tipo === want && c.nome.toLowerCase() === nome.toLowerCase())) { toast('Já existe uma categoria com esse nome'); return null; }
+  const id = 'x' + Date.now().toString(36); db.cats.push({ id, nome, cor: COLORS[db.cats.length % COLORS.length], tipo: want, ic: want === 'in' ? 'cash' : 'tag', ...(g ? { g } : {}) });
+  rebuildCats(db.cats); save(); return id;
+}
 function catOpts(want, sel) {
   const l = CATS.filter(c => c.tipo === want && (!c.mei || meiOn()));
   if (want !== 'out') return opts(l.map(c => [c.id, c.nome]), sel);
