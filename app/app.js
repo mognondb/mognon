@@ -82,6 +82,7 @@ const REGRAS = [
 /* ---------- Categorias personalizáveis ---------- */
 const SYS_CATS = ALL_CATS.filter(c => c.tipo === 'sys' || c.mei);
 const ESSENCIAIS = ['salario', 'extra', 'outros'];
+const GRUPOS = { moradia: 'Casa', mercado: 'Alimentação', restaur: 'Alimentação', transp: 'Transporte', saude: 'Saúde', lazer: 'Lazer', educ: 'Educação', assin: 'Lazer', compras: 'Compras', outros: 'Outros', divida: 'Finanças' };
 const DEFAULT_ON = ALL_CATS.filter(c => c.tipo !== 'sys' && !c.mei).map(c => c.id);
 // Biblioteca de categorias para o usuário escolher (as já usadas por padrão + sugestões extras)
 const LIB = ALL_CATS.filter(c => c.tipo !== 'sys' && !c.mei).concat([
@@ -106,7 +107,7 @@ const LIB = ALL_CATS.filter(c => c.tipo !== 'sys' && !c.mei).concat([
   { id: 'streaming', nome: 'Streaming e jogos', cor: '#7d6a9a', tipo: 'out', g: 'Lazer' },
   { id: 'hobbies', nome: 'Hobbies', cor: '#9a7d5b', tipo: 'out', g: 'Lazer' },
   { id: 'filhos', nome: 'Filhos', cor: '#6aa08a', tipo: 'out', g: 'Família' },
-  { id: 'escola', nome: 'Escola e mensalidades', cor: '#5f8a85', tipo: 'out', g: 'Família' },
+  { id: 'escola', nome: 'Escola e mensalidades', cor: '#5f8a85', tipo: 'out', g: 'Educação' },
   { id: 'pets', nome: 'Pets', cor: '#a38a5b', tipo: 'out', g: 'Família' },
   { id: 'impostos', nome: 'Impostos e taxas', cor: '#a4553f', tipo: 'out', g: 'Finanças' },
   { id: 'tarifas', nome: 'Tarifas bancárias e juros', cor: '#b36a55', tipo: 'out', g: 'Finanças' },
@@ -123,10 +124,11 @@ const LIB = ALL_CATS.filter(c => c.tipo !== 'sys' && !c.mei).concat([
 const CATS = [];
 function rebuildCats(list) {
   const base = (list && list.length ? list : defaultCats()).filter(c => c && c.id && c.nome && (c.tipo === 'in' || c.tipo === 'out'));
-  CATS.length = 0; base.forEach(c => CATS.push({ id: c.id, nome: c.nome, cor: c.cor || '#9c8f7a', tipo: c.tipo })); SYS_CATS.forEach(c => CATS.push(c));
+  CATS.length = 0; base.forEach(c => CATS.push({ id: c.id, nome: c.nome, cor: c.cor || '#9c8f7a', tipo: c.tipo, g: c.g || grupoBase(c.id) })); SYS_CATS.forEach(c => CATS.push(c));
   ESSENCIAIS.forEach(id => { if (!CATS.some(c => c.id === id)) { const b = ALL_CATS.find(c => c.id === id); CATS.unshift({ id: b.id, nome: b.nome, cor: b.cor, tipo: b.tipo }); } });
 }
-const defaultCats = () => DEFAULT_ON.map(id => { const c = ALL_CATS.find(x => x.id === id); return { id: c.id, nome: c.nome, cor: c.cor, tipo: c.tipo }; });
+const grupoBase = id => GRUPOS[id] || (LIB.find(x => x.id === id) || {}).g || 'Outros';
+const defaultCats = () => DEFAULT_ON.map(id => { const c = ALL_CATS.find(x => x.id === id); return { id: c.id, nome: c.nome, cor: c.cor, tipo: c.tipo, g: grupoBase(c.id) }; });
 rebuildCats(null);
 /** Garante db.cats: perfis antigos recebem as categorias padrão mais qualquer outra já usada. */
 function ensureCats(d) {
@@ -136,6 +138,7 @@ function ensureCats(d) {
     LIB.forEach(c => { if (usadas.has(c.id) && !d.cats.some(x => x.id === c.id)) d.cats.push({ id: c.id, nome: c.nome, cor: c.cor, tipo: c.tipo }); });
   }
   ESSENCIAIS.forEach(id => { if (!d.cats.some(c => c.id === id)) { const b = ALL_CATS.find(c => c.id === id); d.cats.push({ id: b.id, nome: b.nome, cor: b.cor, tipo: b.tipo }); } });
+  d.cats.forEach(c => { if (c.tipo === 'out' && !c.g) c.g = grupoBase(c.id); });
   const ov = d.prefs && d.prefs.catColors; if (ov) d.cats.forEach(c => { if (ov[c.id]) { c.cor = ov[c.id]; delete ov[c.id]; } }); // cores antigas passam a viver na categoria
   rebuildCats(d.cats); return d;
 }
@@ -176,7 +179,7 @@ const themeOf = t => ({ preset: t.id || t.preset, p: t.p, a: t.a, bg: t.bg });
 function normPrefs(p) {
   p = p || {}; const ids = WIDGETS.map(w => w.id);
   const order = (p.order || []).filter(i => ids.includes(i)); ids.forEach(i => { if (!order.includes(i)) order.push(i); });
-  return { order, hidden: (p.hidden || DEF_HIDDEN).filter(i => ids.includes(i)), theme: { ...themeOf(PRESETS[0]), modo: 'claro', ...(p.theme || {}) }, catColors: p.catColors || {}, oculto: !!p.oculto, familia: !!p.familia, pin: p.pin || null };
+  return { order, hidden: (p.hidden || DEF_HIDDEN).filter(i => ids.includes(i)), theme: { ...themeOf(PRESETS[0]), modo: 'claro', ...(p.theme || {}) }, catColors: p.catColors || {}, orcAberto: p.orcAberto || {}, oculto: !!p.oculto, familia: !!p.familia, pin: p.pin || null };
 }
 function applyTheme() {
   const t = db.prefs.theme, root = document.documentElement, r = root.style;
@@ -827,7 +830,7 @@ function txSheet(o = {}) {
       const dividir = S.tipo === 'out' ? `<div class="field"><label>Dividir esta despesa</label><select id="f-modo">${opts([['nao', 'Não dividir'], ['rachar', 'Rachar com outras pessoas'], ['parts', 'Dividir em categorias']], S.modo)}</select></div>
         ${S.modo === 'rachar' ? `<div class="field"><label>Dividida entre quantas pessoas (incluindo você)</label><input type="number" min="2" max="30" id="f-nr" value="${S.nr}"><div class="small muted" id="rprev"></div></div>` : ''}${parts}` : '';
       body = `${valor}<div class="field"><label>Descrição</label><input id="f-desc" placeholder="Ex.: Uber, Mercado, Salário" value="${esc(S.desc)}"></div>
-      <div class="field"><label>Categoria${S.modo === 'parts' ? ' principal' : ''}</label><select id="f-cat">${opts(CATS.filter(c => c.tipo === want && (!c.mei || meiOn())).map(c => [c.id, c.nome]), S.cat)}</select></div>
+      <div class="field"><label>Categoria${S.modo === 'parts' ? ' principal' : ''}</label><select id="f-cat">${catOpts(want, S.cat)}</select></div>
       <div class="field"><label>${S.tipo === 'in' ? 'Conta de destino' : 'Pago com'}</label><select id="f-forma">${formaOpts}</select></div>
       ${isCard ? `<div class="field"><label>Parcelas</label><select id="f-n">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${+S.n === i + 1 ? 'selected' : ''}>${i ? i + 1 + 'x' : 'À vista (1x)'}</option>`).join('')}</select></div>` : ''}
       ${isCard && card && card.adicionais && card.adicionais.length ? `<div class="field"><label>Quem usou o cartão</label><select id="f-portador">${opts([['', 'Titular'], ...card.adicionais.map(a => [a.id, 'Adicional — ' + a.nome])], S.portador)}</select></div>` : ''}
@@ -1698,23 +1701,34 @@ function delAccountSheet(id) {
 ACT.delacc = (b, d) => delAccountSheet(d.id);
 
 /* ---------- Categorias e orçamento: telas ---------- */
+function catOpts(want, sel) {
+  const l = CATS.filter(c => c.tipo === want && (!c.mei || meiOn()));
+  if (want !== 'out') return opts(l.map(c => [c.id, c.nome]), sel);
+  const gs = []; l.forEach(c => { const g = c.mei ? 'MEI' : (c.g || grupoBase(c.id)); let o = gs.find(x => x.g === g); if (!o) gs.push(o = { g, l: [] }); o.l.push(c); });
+  return gs.length > 1 ? gs.map(o => `<optgroup label="${esc(o.g)}">${opts(o.l.map(c => [c.id, c.nome]), sel)}</optgroup>`).join('') : opts(l.map(c => [c.id, c.nome]), sel);
+}
 const catsAtivas = tipo => db.cats.filter(c => c.tipo === tipo);
+const gruposOut = () => { const l = []; db.cats.filter(c => c.tipo === 'out').forEach(c => { const g = c.g || grupoBase(c.id); if (!l.includes(g)) l.push(g); }); LIB.filter(c => c.tipo === 'out').forEach(c => { if (!l.includes(c.g || grupoBase(c.id))) l.push(c.g || grupoBase(c.id)); }); return l; };
 function catSheet(id, tipo) {
   const c = id ? db.cats.find(x => x.id === id) : null; tipo = c ? c.tipo : (tipo || 'out'); let cor = c ? c.cor : COLORS[db.cats.length % COLORS.length];
+  const grupos = gruposOut(), grp = c ? (c.g || grupoBase(c.id)) : (grupos[0] || 'Outros');
   const lib = c && LIB.some(x => x.id === c.id), ess = !!c && ESSENCIAIS.includes(c.id), usos = c ? catUsos(c.id) : 0, L = c ? db.budgets[c.id] : null;
   sheet(`<h3>${c ? 'Editar categoria' : tipo === 'in' ? 'Nova categoria de receita' : 'Nova categoria de despesa'}<button data-act="close">×</button></h3>
     <div class="field"><label>Nome</label><input id="c-nome" maxlength="40" placeholder="Ex.: Pets, Natação, Reforma" value="${c ? esc(c.nome) : ''}"></div>
     ${tipo === 'out' ? `<div class="field"><label>Limite mensal (teto de gastos)</label><input class="amount" id="c-lim" inputmode="decimal" placeholder="Sem limite" value="${L != null ? String(L).replace('.', ',') : ''}"><div class="small muted">Deixe em branco para não ter limite nesta categoria.</div></div>` : ''}
+    ${tipo === 'out' ? `<div class="field"><label>Grupo (categoria principal)</label><select id="c-grp">${grupos.map(g => `<option value="${esc(g)}" ${g === grp ? 'selected' : ''}>${esc(g)}</option>`).join('')}<option value="__novo">+ Novo grupo…</option></select><input id="c-grp-n" placeholder="Nome do novo grupo" hidden style="margin-top:8px" maxlength="30"></div>` : ''}
     <div class="field"><label>Cor</label>${swatches(cor)}</div>
     <div class="actions">${c && !ess ? '<button class="btn danger" id="c-del">Remover</button>' : ''}<button class="btn" id="c-ok">Salvar</button></div>
     ${c && usos ? `<p class="small muted" style="margin-top:8px">Usada em ${usos} lançamento${usos > 1 ? 's' : ''}. Para removê-la, mude antes esses lançamentos para outra categoria.</p>` : ''}`);
   wireSw(x => cor = x);
+  if ($('#c-grp')) $('#c-grp').onchange = e => { $('#c-grp-n').hidden = e.target.value !== '__novo'; if (e.target.value === '__novo') $('#c-grp-n').focus(); };
   if (c && !ess) $('#c-del').onclick = () => { if (usos) return toast('Categoria em uso: mude os lançamentos antes de remover'); removeCat(c.id); closeSheet(); render(); toast('Categoria removida'); };
   $('#c-ok').onclick = () => { const nome = $('#c-nome').value.trim(); if (!nome) return toast('Dê um nome à categoria');
     if (db.cats.some(x => x.tipo === tipo && x.id !== (c && c.id) && x.nome.toLowerCase() === nome.toLowerCase())) return toast('Já existe uma categoria com esse nome');
     const limEl = $('#c-lim'), lim = limEl ? num(limEl.value) : NaN;
     if (limEl && limEl.value.trim() && !(lim >= 0)) return toast('Limite inválido');
-    let id2 = c && c.id; if (c) { c.nome = nome; c.cor = cor; } else { id2 = 'x' + Date.now().toString(36); db.cats.push({ id: id2, nome, cor, tipo }); }
+    let g = null; if ($('#c-grp')) { g = $('#c-grp').value; if (g === '__novo') { g = $('#c-grp-n').value.trim(); if (!g) return toast('Dê um nome ao novo grupo'); } }
+    let id2 = c && c.id; if (c) { c.nome = nome; c.cor = cor; if (g) c.g = g; } else { id2 = 'x' + Date.now().toString(36); db.cats.push({ id: id2, nome, cor, tipo, ...(g ? { g } : {}) }); }
     if (limEl) { if (limEl.value.trim() && lim > 0) db.budgets[id2] = lim; else delete db.budgets[id2]; }
     if (db.prefs.catColors) delete db.prefs.catColors[id2]; rebuildCats(db.cats); save(); closeSheet(); render(); toast(c ? 'Categoria atualizada' : 'Categoria criada'); };
 }
@@ -1722,7 +1736,7 @@ function removeCat(id) {
   db.cats = db.cats.filter(c => c.id !== id); delete db.budgets[id]; if (db.prefs.catColors) delete db.prefs.catColors[id];
   Object.keys(db.regras || {}).forEach(k => { if (db.regras[k] === id) delete db.regras[k]; }); rebuildCats(db.cats); save();
 }
-function addLibCat(id) { const b = LIB.find(x => x.id === id); if (!b || db.cats.some(c => c.id === id)) return; db.cats.push({ id: b.id, nome: b.nome, cor: b.cor, tipo: b.tipo }); rebuildCats(db.cats); save(); }
+function addLibCat(id) { const b = LIB.find(x => x.id === id); if (!b || db.cats.some(c => c.id === id)) return; db.cats.push({ id: b.id, nome: b.nome, cor: b.cor, tipo: b.tipo, g: grupoBase(b.id) }); rebuildCats(db.cats); save(); }
 ACT.cattoggle = (b, d) => { const on = db.cats.some(c => c.id === d.id);
   if (on) { if (ESSENCIAIS.includes(d.id)) return toast('Esta categoria é necessária'); const n = catUsos(d.id); if (n) return toast(`Em uso por ${n} lançamento${n > 1 ? 's' : ''}: mude-os para outra categoria antes`); removeCat(d.id); } else addLibCat(d.id); render(); };
 ACT.catnew = (b, d) => catSheet(null, d.t); ACT.catedit = (b, d) => catSheet(d.id);
@@ -1740,19 +1754,29 @@ SUBS.cats = () => {
 };
 MORE.push([55, 'goto', 'data-to="cats"', 'sliders', 'Categorias', 'Escolha e edite suas categorias']);
 
-/* Orçamento */
+/* Orçamento (grupos expansíveis) */
+const grupoAberto = (g, total) => { const m = db.prefs.orcAberto || {}; return g in m ? !!m[g] : total <= 8; };
+ACT.orcgrp = (b, d) => { db.prefs.orcAberto = db.prefs.orcAberto || {}; const outs = catsAtivas('out').length; db.prefs.orcAberto[d.g] = !grupoAberto(d.g, outs); save(); render(); };
+ACT.orcall = (b, d) => { db.prefs.orcAberto = {}; gruposOut().forEach(g => { db.prefs.orcAberto[g] = d.v === '1'; }); save(); render(); };
 function vBud() {
-  const gp = gastosPorCat(fluxMonth()), outs = catsAtivas('out'), com = outs.filter(c => db.budgets[c.id] > 0), sem = outs.filter(c => !(db.budgets[c.id] > 0));
+  const gp = gastosPorCat(fluxMonth()), outs = catsAtivas('out'), com = outs.filter(c => db.budgets[c.id] > 0);
   const lim = com.reduce((s, c) => s + db.budgets[c.id], 0), gas = com.reduce((s, c) => s + (gp[c.id] || 0), 0), p = lim ? Math.min(100, gas / lim * 100) : 0;
-  const gasSem = sem.reduce((s, c) => s + (gp[c.id] || 0), 0);
   const topo = com.length ? `<div class="card"><div class="small muted">Gasto no mês nas categorias com limite</div><div style="font-family:Fraunces,serif;font-size:1.8rem;color:var(--olive-dark)">${brl(gas)} <span class="small muted" style="font-family:Inter">de ${brl(lim)}</span></div>
       <div class="bar" style="margin:10px 0 6px"><i class="${gas > lim ? 'over' : p > 85 ? 'warn' : ''}" style="width:${p}%"></i></div>
       <div class="small ${lim - gas < 0 ? 'neg' : 'muted'}">${lim - gas >= 0 ? `Ainda disponível: ${brl(lim - gas)}` : `Estourou ${brl(gas - lim)}`}</div></div>`
-    : `<div class="card"><h3>Monte seu orçamento</h3><p class="small muted" style="margin:4px 0 0">Defina um teto mensal para as categorias em que você quer controlar os gastos. Toque em uma categoria abaixo para colocar o limite.</p></div>`;
+    : `<div class="card"><h3>Monte seu orçamento</h3><p class="small muted" style="margin:4px 0 0">Defina um teto mensal para as categorias em que você quer controlar os gastos. Abra um grupo e toque em uma categoria para colocar o limite.</p></div>`;
+  const grupos = []; outs.forEach(c => { const g = c.g || grupoBase(c.id); let o = grupos.find(x => x.g === g); if (!o) grupos.push(o = { g, cats: [] }); o.cats.push(c); });
+  const total = outs.length;
+  const linhaCat = c => { const v = gp[c.id] || 0, L = db.budgets[c.id], cc = catOf(c.id);
+    if (!(L > 0)) return `<div class="bud sub" data-act="limit" data-id="${c.id}"><div class="top"><b style="font-weight:400"><i class="catdot" style="background:${cc.cor}"></i>${esc(c.nome)}</b><span>${v ? brl(v) + ' · ' : ''}<u>definir limite</u></span></div></div>`;
+    const pc = v / L * 100; return `<div class="bud sub" data-act="limit" data-id="${c.id}"><div class="top"><b style="font-weight:400"><i class="catdot" style="background:${cc.cor}"></i>${esc(c.nome)}</b><span class="${pc > 100 ? 'neg' : ''}">${brl(v)} / ${brl(L)}</span></div><div class="bar"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%;${pc <= 85 ? 'background:' + cc.cor : ''}"></i></div></div>`; };
+  const bloco = o => { const aberto = grupoAberto(o.g, total), cl = o.cats.filter(c => db.budgets[c.id] > 0), L = cl.reduce((s, c) => s + db.budgets[c.id], 0), Gl = cl.reduce((s, c) => s + (gp[c.id] || 0), 0), G = o.cats.reduce((s, c) => s + (gp[c.id] || 0), 0), pc = L ? Gl / L * 100 : 0, estoura = cl.some(c => (gp[c.id] || 0) > db.budgets[c.id]);
+    return `<div class="orcg ${aberto ? 'open' : ''}"><div class="orcg-h" data-act="orcgrp" data-g="${esc(o.g)}" role="button" aria-expanded="${aberto}"><span class="chev">${ICON.chev || '›'}</span><div class="mid"><b>${esc(o.g)}</b><span class="small muted">${o.cats.length} categoria${o.cats.length > 1 ? 's' : ''}${estoura ? ' · <b class="neg">acima do limite</b>' : ''}</span></div><div class="val"><b>${brl(G)}</b>${L ? `<span class="small muted"> / ${brl(L)}</span>` : ''}</div></div>
+      ${L ? `<div class="bar orcg-bar"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div>` : ''}
+      ${aberto ? `<div class="orcg-b">${o.cats.map(linhaCat).join('')}</div>` : ''}</div>`; };
   return `${topo}
-    ${com.length ? `<div class="card" style="padding:4px 16px"><div class="small muted" style="padding:10px 0 0">Toque em uma categoria para mudar o limite, o nome ou a cor.</div>${com.map(c => { const v = gp[c.id] || 0, L = db.budgets[c.id], pc = v / L * 100, cc = catOf(c.id);
-      return `<div class="bud" data-act="limit" data-id="${c.id}"><div class="top"><b style="font-weight:500">${esc(c.nome)}</b><span>${brl(v)} / ${brl(L)}</span></div><div class="bar"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%;${pc <= 85 ? 'background:' + cc.cor : ''}"></i></div></div>`; }).join('')}</div>` : ''}
-    ${sem.length ? `<div class="card" style="padding:4px 16px"><div class="small muted" style="padding:10px 0 2px">Sem limite definido${gasSem ? ` · ${brl(gasSem)} gastos no mês` : ''}</div>${sem.map(c => `<div class="bud" data-act="limit" data-id="${c.id}"><div class="top"><b style="font-weight:500"><i class="catdot" style="background:${catOf(c.id).cor}"></i> ${esc(c.nome)}</b><span>${(gp[c.id] || 0) ? brl(gp[c.id]) + ' · ' : ''}<u>definir limite</u></span></div></div>`).join('')}</div>` : ''}
+    ${grupos.length > 1 ? `<div class="actions" style="margin:0 0 8px;justify-content:flex-end"><button class="btn sm ghost" data-act="orcall" data-v="1">Expandir tudo</button><button class="btn sm ghost" data-act="orcall" data-v="0">Recolher tudo</button></div>` : ''}
+    <div class="card" style="padding:6px 14px">${grupos.map(bloco).join('') || '<div class="empty">Nenhuma categoria de despesa ativa.</div>'}</div>
     <div class="actions"><button class="btn ghost" data-act="goto" data-to="cats">Escolher categorias</button><button class="btn" data-act="catnew" data-t="out">+ Nova categoria</button></div>`;
 }
 ACT.limitx = (b, d) => catSheet(d.id);
