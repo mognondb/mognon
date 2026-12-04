@@ -63,7 +63,7 @@
 
     /** Busca do servidor o que mudou desde o último sync. Devolve o novo db se algo veio de fora, senão null. */
     async function pull(db) {
-      let changed = false, seq = state.seq; const incoming = {};
+      let changed = false, seq = state.seq, outros = 0; const incoming = {};
       for (;;) {
         const r = await req('GET', '/v1/sync?since=' + seq);
         Object.entries(r.tables || {}).forEach(([t, rows]) => rows.forEach(row => {
@@ -71,7 +71,7 @@
           if (mine && (row.updated_at < mine.updated_at)) return;                     // o meu é mais novo
           if (mine && !mine.deleted_at && !row.deleted_at && strip(t, mine) === strip(t, row)) { return; } // eco do que eu mesmo enviei
           if (!mine && row.deleted_at) return;
-          (incoming[t] = incoming[t] || []).push(row); changed = true;
+          (incoming[t] = incoming[t] || []).push(row); changed = true; if (mine && !row.deleted_at) outros++;
         }));
         seq = r.seq; if (!r.more) break;
       }
@@ -86,7 +86,7 @@
         // preserva o carimbo de tempo do servidor nas linhas que vieram dele
         Object.entries(incoming).forEach(([t, rows]) => rows.forEach(r => { const s = nextSnap[t][r.id]; if (s) s.updated_at = r.updated_at; }));
       }
-      return { fresh: out, commit() { state.snap = nextSnap; state.seq = seq; persist(); } };
+      return { fresh: out, outros, commit() { state.snap = nextSnap; state.seq = seq; persist(); } };
     }
 
     /** Um ciclo completo: envia o que mudou, depois busca o que veio de fora. Nunca roda duas vezes ao mesmo tempo. */
@@ -101,7 +101,7 @@
           const p = await pull(o.getDb());
           // se o usuário mexeu nos dados enquanto o servidor respondia, não troca o db: tenta de novo em seguida
           if (o.version && o.version() !== v0 && p.fresh) { again = true; setStatus('idle', { sent, received: false }); return { ok: true, sent, received: false }; }
-          p.commit(); if (p.fresh) o.setDb(p.fresh);
+          p.commit(); if (p.fresh) { o.setDb(p.fresh); if (p.outros) setStatus('remote', p.outros); }
           setStatus('idle', { sent, received: !!p.fresh }); return { ok: true, sent, received: !!p.fresh };
         } catch (e) {
           setStatus(e.code === 'offline' ? 'offline' : e.code === 'plan_required' ? 'plan' : e.status === 401 ? 'auth' : 'error', { code: e.code });

@@ -152,7 +152,7 @@ async function authenticate(env, req) {
   const s = await env.DB.prepare('SELECT s.id sid, s.last_seen, u.id, u.email, u.plan, u.seq, u.deleted_at, u.kind, u.cm_access FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?').bind(th, now).first();
   if (!s || s.deleted_at) throw new HttpError(401, 'unauthorized');
   if (now - s.last_seen > 36e5) await env.DB.prepare('UPDATE sessions SET last_seen = ? WHERE id = ?').bind(now, s.sid).run();
-  return { id: s.id, email: s.email, plan: planOf(env, s), sid: s.sid, kind: s.kind, cm_access: s.cm_access };
+  return { id: s.id, email: s.email, plan: planOf(env, s), sid: s.sid, tokenHash: th, kind: s.kind, cm_access: s.cm_access };
 }
 
 /** Cabeçalho X-Acting-As: a equipe da CM abre os dados de um cliente que compartilhou a conta. Só leitura/escrita de dados. */
@@ -176,6 +176,21 @@ async function setShare(env, user, b) {
   const on = b.enabled ? 1 : 0;
   await env.DB.prepare('UPDATE users SET cm_access = ?, kind = ? WHERE id = ?').bind(on, on ? 'acompanhada' : 'independente', user.id).run();
   await audit(env, user.id, on ? 'share_on' : 'share_off'); return json({ ok: true, kind: on ? 'acompanhada' : 'independente', cm_access: on });
+}
+
+/** Aparelhos conectados: o dono vê as sessões abertas e pode encerrar qualquer uma. */
+async function listSessions(env, user) {
+  const r = await env.DB.prepare('SELECT id, device, created_at, last_seen FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen DESC').bind(user.id, Date.now()).all();
+  return json({ sessions: r.results.map(s => ({ ...s, current: s.id === user.sid })) });
+}
+async function revokeSession(env, user, id) {
+  const r = await env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL').bind(Date.now(), id, user.id).run();
+  if (!(r.meta && r.meta.changes)) throw new HttpError(404, 'not_found');
+  await audit(env, user.id, 'session_revoked'); return json({ ok: true });
+}
+async function revokeOthers(env, user) {
+  await env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id <> ? AND revoked_at IS NULL').bind(Date.now(), user.id, user.sid).run();
+  await audit(env, user.id, 'sessions_revoked_all'); return json({ ok: true });
 }
 
 // ------------------------------------------------------------------ sincronização
@@ -208,7 +223,8 @@ export async function applyChanges(env, user, changes) {
   const seq = (await env.DB.prepare('UPDATE users SET seq = seq + 1 WHERE id = ? RETURNING seq').bind(user.id).first('seq'));
   const stmts = [], meta = [];
   for (const t of names) for (const raw of changes[t]) {
-    const r = sanitize(t, raw), cols = Object.keys(r).filter(c => c !== 'id'), all = ['user_id', 'id', 'seq', ...cols];
+    const r = sanitize(t, raw); r.updated_at = Math.min(Number(r.updated_at) || Date.now(), Date.now() + 5000);   // relógio adiantado não vence para sempre
+    const cols = Object.keys(r).filter(c => c !== 'id'), all = ['user_id', 'id', 'seq', ...cols];
     const sets = [...cols, 'seq'].map(c => `${c} = excluded.${c}`).join(', ');
     stmts.push(env.DB.prepare(`INSERT INTO ${t} (${all.join(', ')}) VALUES (${all.map(() => '?').join(', ')}) ON CONFLICT (user_id, id) DO UPDATE SET ${sets} WHERE excluded.updated_at >= ${t}.updated_at`).bind(user.id, r.id, seq, ...cols.map(c => r[c])));
     meta.push([t, r.id]);
@@ -272,6 +288,9 @@ export default {
         else if (path === '/v1/cm/clients' && m === 'GET') res = await cmClients(env, user);
         else if (path === '/v1/cm/open' && m === 'POST') res = await cmOpen(env, user, await body(req));
         else if (path === '/v1/account/share' && m === 'POST') res = await setShare(env, user, await body(req));
+        else if (path === '/v1/sessions' && m === 'GET') res = await listSessions(env, user);
+        else if (path === '/v1/sessions/others' && m === 'DELETE') res = await revokeOthers(env, user);
+        else if (path.startsWith('/v1/sessions/') && m === 'DELETE') res = await revokeSession(env, user, decodeURIComponent(path.slice(13)));
         else if (path === '/v1/auth/password' && m === 'POST') res = await authPassword(env, req, user);
         else if (path === '/v1/data/wipe' && m === 'POST') { if ((await body(req)).confirm !== 'EXCLUIR') throw bad('confirmation_required'); res = json({ ok: true, seq: await wipeData(env, user) }); }
         else if (path === '/v1/auth/logout' && m === 'POST') { await env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE id = ?').bind(Date.now(), user.sid).run(); res = json({ ok: true }); }
