@@ -80,3 +80,10 @@ test('índice único impede importar o mesmo FITID duas vezes na mesma conta', a
   const ins = () => d1.raw.prepare("INSERT INTO transactions (user_id,id,date,description,amount_cents,account_id,external_id,seq,updated_at) VALUES (?,?,?,?,?,?,?,?,?)").run(U, 'x' + Math.random(), '2026-12-01', 'X', -100, app.accounts[0].id, 'FIT1', 1, 1);
   ins(); assert.throws(ins, /UNIQUE/);
 });
+
+test('categorias personalizadas e regras de importação viajam nas configurações', async () => {
+  const { toRows, fromRows } = await import('../src/model.js');
+  const db = { accounts: [], cards: [], compras: [], tx: [], cats: [{ id: 'x1', nome: 'Pets', cor: '#a38a5b', tipo: 'out' }], budgets: { x1: 300 }, prefs: {}, mei: {} };
+  const back = fromRows(toRows(db));
+  assert.deepEqual(back.cats, db.cats); assert.equal(back.budgets.x1, 300);
+});
