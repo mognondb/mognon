@@ -1,18 +1,25 @@
 // CM Finanças · API (Cloudflare Worker + D1)
 //
 // Rotas
-//   POST   /v1/auth/request     { email }                 envia código de 6 dígitos por e-mail
-//   POST   /v1/auth/verify      { email, code, device? }  devolve { token, user }
+//   POST   /v1/auth/register    { email, password }       cria conta (só e-mails autorizados) e já entra
+//   POST   /v1/auth/login       { email, password }       devolve { token, user }
+//   POST   /v1/auth/password    { current, next }         troca a senha
+//   POST   /v1/auth/request     { email }                 (opcional) envia código de 6 dígitos por e-mail
+//   POST   /v1/auth/verify      { email, code, device? }  (opcional) devolve { token, user }
 //   POST   /v1/auth/logout
 //   GET    /v1/me
 //   GET    /v1/sync?since=N                               alterações com seq > N (em janelas)
 //   POST   /v1/sync             { changes: { tabela: [linha] } }
 //   POST   /v1/import-backup    { db }                    envia o backup JSON do app (localStorage) ao servidor
 //   GET    /v1/export                                     todos os dados do usuário (LGPD)
+//   POST   /v1/data/wipe        { confirm: "EXCLUIR" }    apaga os dados e mantém a conta
 //   DELETE /v1/account          { confirm: "EXCLUIR" }    apaga tudo (LGPD)
 //   POST   /v1/billing/webhook  (assinado com HMAC)       atualiza o plano
 //
-// Variáveis: DB (D1), ALLOWED_ORIGIN, AUTH_PEPPER (segredo), RESEND_API_KEY, MAIL_FROM,
+// Variáveis: DB (D1), ALLOWED_ORIGIN (origens do app, separadas por vírgula),
+//            SIGNUP_EMAILS (e-mails que podem criar conta; ALLOW_SIGNUP="1" abre para todos),
+//            PRO_EMAILS (e-mails que têm o plano Pro sem cobrança), AUTH_PEPPER (segredo),
+//            PBKDF2_ITER (padrão 100000, o máximo do Workers), RESEND_API_KEY e MAIL_FROM (login por código),
 //            BILLING_WEBHOOK_SECRET, DEV ("1" devolve o código no JSON, só em desenvolvimento)
 
 import { TABLES, SPEC, columnsOf, MEI_TABLES, toRows } from './model.js';
@@ -43,9 +50,66 @@ async function body(req) {
   try { return text ? JSON.parse(text) : {}; } catch (e) { throw bad('invalid_json'); }
 }
 
+// ------------------------------------------------------------------ senha
+const list = v => String(v || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
+const unb64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+async function pbkdf2(password, salt, iter) {
+  const k = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: iter }, k, 256));
+}
+const iterOf = env => Math.min(100000, Math.max(1000, parseInt(env.PBKDF2_ITER || '100000', 10) || 100000));
+async function hashPassword(env, password) { const salt = rand(16), iter = iterOf(env); return `pbkdf2$${iter}$${b64u(salt)}$${b64u(await pbkdf2(password, salt, iter))}`; }
+async function checkPassword(password, stored) {
+  const [alg, iter, salt, hash] = String(stored || '').split('$'); if (alg !== 'pbkdf2') return false;
+  return eq(b64u(await pbkdf2(password, unb64u(salt), parseInt(iter, 10))), hash);
+}
+const planOf = (env, u) => (u.plan === 'pro' || list(env.PRO_EMAILS).includes(String(u.email).toLowerCase())) ? 'pro' : 'free';
+const passwordOk = p => typeof p === 'string' && p.length >= 8 && p.length <= 200;
+
 // ------------------------------------------------------------------ autenticação
 const emailOk = e => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 const audit = (env, userId, action, detail) => env.DB.prepare('INSERT INTO audit_log (user_id, at, action, detail) VALUES (?,?,?,?)').bind(userId, Date.now(), action, detail ? String(detail).slice(0, 500) : null).run();
+
+async function openSession(env, user, device) {
+  const now = Date.now(), token = b64u(rand(32));
+  await env.DB.prepare('INSERT INTO sessions (id, user_id, token_hash, device, created_at, last_seen, expires_at) VALUES (?,?,?,?,?,?,?)').bind(uuid(), user.id, await sha256(token), String(device || '').slice(0, 120), now, now, now + SESSION_MS).run();
+  await audit(env, user.id, 'login');
+  return json({ token, user: { id: user.id, email: user.email, plan: planOf(env, user) } });
+}
+
+async function authRegister(env, req) {
+  const { email, password, device } = await body(req); if (!emailOk(email)) throw bad('invalid_email'); if (!passwordOk(password)) throw bad('weak_password');
+  const em = email.trim().toLowerCase();
+  if (!(list(env.SIGNUP_EMAILS).includes(em) || env.ALLOW_SIGNUP === '1')) throw forbid('signup_closed');
+  const now = Date.now(); let user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(em).first();
+  if (user && user.deleted_at) throw forbid('signup_closed');
+  if (user && user.password_hash) throw new HttpError(409, 'email_taken');
+  const ph = await hashPassword(env, password);
+  if (user) await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(ph, user.id).run();
+  else { user = { id: uuid(), email: em, plan: 'free', seq: 0 }; await env.DB.prepare('INSERT INTO users (id, email, plan, password_hash, seq, created_at) VALUES (?,?,?,?,?,?)').bind(user.id, em, 'free', ph, 0, now).run(); }
+  return openSession(env, user, device);
+}
+
+async function authLogin(env, req) {
+  const { email, password, device } = await body(req); if (!emailOk(email) || typeof password !== 'string' || !password) throw bad('invalid_input');
+  const em = email.trim().toLowerCase(), now = Date.now();
+  const falhas = await env.DB.prepare('SELECT COUNT(*) n FROM auth_failures WHERE email = ? AND at > ?').bind(em, now - 15 * 60e3).first('n');
+  if (falhas >= 5) throw new HttpError(429, 'too_many_attempts');
+  const user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(em).first();
+  // roda o PBKDF2 mesmo sem usuário, para o tempo de resposta não revelar se o e-mail existe
+  const ok = await checkPassword(password, user && !user.deleted_at && user.password_hash ? user.password_hash : 'pbkdf2$1000$AAAAAAAAAAAAAAAAAAAAAA$AAAA');
+  if (!user || user.deleted_at || !user.password_hash || !ok) { await env.DB.prepare('INSERT INTO auth_failures (email, at) VALUES (?,?)').bind(em, now).run(); throw new HttpError(401, 'invalid_credentials'); }
+  await env.DB.prepare('DELETE FROM auth_failures WHERE email = ?').bind(em).run();
+  return openSession(env, user, device);
+}
+
+async function authPassword(env, req, user) {
+  const { current, next } = await body(req); if (!passwordOk(next)) throw bad('weak_password');
+  const u = await env.DB.prepare('SELECT password_hash FROM users WHERE id = ?').bind(user.id).first();
+  if (!(await checkPassword(String(current || ''), u && u.password_hash))) throw new HttpError(401, 'invalid_credentials');
+  await env.DB.batch([env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(await hashPassword(env, next), user.id), env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id <> ? AND revoked_at IS NULL').bind(Date.now(), user.id, user.sid)]);
+  await audit(env, user.id, 'password_changed'); return json({ ok: true });
+}
 
 async function authRequest(env, req) {
   const { email } = await body(req); if (!emailOk(email)) throw bad('invalid_email');
@@ -75,10 +139,7 @@ async function authVerify(env, req) {
   let user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(em).first();
   if (user && user.deleted_at) throw new HttpError(401, 'invalid_code');
   if (!user) { user = { id: uuid(), email: em, plan: 'free', seq: 0, created_at: now }; await env.DB.prepare('INSERT INTO users (id, email, plan, seq, created_at) VALUES (?,?,?,?,?)').bind(user.id, em, 'free', 0, now).run(); }
-  const token = b64u(rand(32));
-  await env.DB.prepare('INSERT INTO sessions (id, user_id, token_hash, device, created_at, last_seen, expires_at) VALUES (?,?,?,?,?,?,?)').bind(uuid(), user.id, await sha256(token), String(device || '').slice(0, 120), now, now, now + SESSION_MS).run();
-  await audit(env, user.id, 'login');
-  return json({ token, user: { id: user.id, email: user.email, plan: user.plan } });
+  return openSession(env, user, device);
 }
 
 async function authenticate(env, req) {
@@ -87,17 +148,15 @@ async function authenticate(env, req) {
   const s = await env.DB.prepare('SELECT s.id sid, s.last_seen, u.id, u.email, u.plan, u.seq, u.deleted_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?').bind(th, now).first();
   if (!s || s.deleted_at) throw new HttpError(401, 'unauthorized');
   if (now - s.last_seen > 36e5) await env.DB.prepare('UPDATE sessions SET last_seen = ? WHERE id = ?').bind(now, s.sid).run();
-  return { id: s.id, email: s.email, plan: s.plan, sid: s.sid };
+  return { id: s.id, email: s.email, plan: planOf(env, s), sid: s.sid };
 }
 
 // ------------------------------------------------------------------ sincronização
 async function pull(env, user, since) {
   const seq = await env.DB.prepare('SELECT seq FROM users WHERE id = ?').bind(user.id).first('seq');
   const upper = Math.min(seq, since + SYNC_WINDOW), tables = {};
-  for (const t of TABLES) {
-    const { results } = await env.DB.prepare(`SELECT * FROM ${t} WHERE user_id = ? AND seq > ? AND seq <= ?`).bind(user.id, since, upper).all();
-    if (results.length) tables[t] = results.map(({ user_id, ...r }) => r);
-  }
+  const res = await env.DB.batch(TABLES.map(t => env.DB.prepare(`SELECT * FROM ${t} WHERE user_id = ? AND seq > ? AND seq <= ?`).bind(user.id, since, upper)));
+  TABLES.forEach((t, i) => { const rows = res[i].results || []; if (rows.length) tables[t] = rows.map(({ user_id, ...r }) => r); });
   return { seq: upper, latest: seq, more: upper < seq, tables };
 }
 
@@ -139,6 +198,11 @@ async function exportAll(env, user) {
   await audit(env, user.id, 'export');
   return { exported_at: new Date().toISOString(), user: { id: user.id, email: user.email, plan: user.plan }, data };
 }
+async function wipeData(env, user) {
+  const seq = await env.DB.prepare('UPDATE users SET seq = seq + 1 WHERE id = ? RETURNING seq').bind(user.id).first('seq'), now = Date.now();
+  await env.DB.batch(TABLES.map(t => env.DB.prepare(`UPDATE ${t} SET deleted_at = ?, updated_at = ?, seq = ? WHERE user_id = ? AND deleted_at IS NULL`).bind(now, now, seq, user.id)));
+  await audit(env, user.id, 'data_wiped'); return seq;
+}
 async function wipeAccount(env, user) {
   const stmts = TABLES.map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(user.id));
   stmts.push(env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id), env.DB.prepare('DELETE FROM subscriptions WHERE user_id = ?').bind(user.id),
@@ -169,13 +233,17 @@ export default {
     if (m === 'OPTIONS') return new Response(null, { status: 204, headers: c });
     try {
       let res;
-      if (path === '/v1/auth/request' && m === 'POST') res = await authRequest(env, req);
+      if (path === '/v1/auth/register' && m === 'POST') res = await authRegister(env, req);
+      else if (path === '/v1/auth/login' && m === 'POST') res = await authLogin(env, req);
+      else if (path === '/v1/auth/request' && m === 'POST') res = await authRequest(env, req);
       else if (path === '/v1/auth/verify' && m === 'POST') res = await authVerify(env, req);
       else if (path === '/v1/billing/webhook' && m === 'POST') res = await billingWebhook(env, req);
       else if (path === '/v1/health') res = json({ ok: true });
       else if (path.startsWith('/v1/')) {
         const user = await authenticate(env, req);
         if (path === '/v1/me' && m === 'GET') res = json({ id: user.id, email: user.email, plan: user.plan });
+        else if (path === '/v1/auth/password' && m === 'POST') res = await authPassword(env, req, user);
+        else if (path === '/v1/data/wipe' && m === 'POST') { if ((await body(req)).confirm !== 'EXCLUIR') throw bad('confirmation_required'); res = json({ ok: true, seq: await wipeData(env, user) }); }
         else if (path === '/v1/auth/logout' && m === 'POST') { await env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE id = ?').bind(Date.now(), user.sid).run(); res = json({ ok: true }); }
         else if (path === '/v1/sync' && m === 'GET') res = json(await pull(env, user, Math.max(0, parseInt(url.searchParams.get('since') || '0', 10) || 0)));
         else if (path === '/v1/sync' && m === 'POST') res = json(await applyChanges(env, user, (await body(req)).changes));

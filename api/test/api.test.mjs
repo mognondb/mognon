@@ -139,3 +139,38 @@ test('CORS só libera origens permitidas', async () => {
   const ok = await call(env, 'GET', '/v1/health', { headers: { Origin: 'https://app.exemplo.com' } }); assert.equal(ok.headers.get('Access-Control-Allow-Origin'), 'https://app.exemplo.com');
   const no = await call(env, 'GET', '/v1/health', { headers: { Origin: 'https://malicioso.com' } }); assert.equal(no.headers.get('Access-Control-Allow-Origin'), null);
 });
+
+// ---------------------------------------------------------------- login por senha
+const mkp = (extra = {}) => ({ ...mk(), PBKDF2_ITER: '1000', SIGNUP_EMAILS: 'eu@exemplo.com', PRO_EMAILS: 'eu@exemplo.com', ...extra });
+
+test('senha: só e-mail autorizado cria conta, entra, e senha errada é recusada', async () => {
+  const env = mkp();
+  assert.equal((await call(env, 'POST', '/v1/auth/register', { body: { email: 'outro@x.com', password: 'senhaforte1' } })).status, 403);
+  assert.equal((await call(env, 'POST', '/v1/auth/register', { body: { email: 'eu@exemplo.com', password: 'curta' } })).status, 400);
+  const r = await call(env, 'POST', '/v1/auth/register', { body: { email: 'Eu@Exemplo.com', password: 'senhaforte1' } });
+  assert.equal(r.status, 200); assert.equal(r.body.user.plan, 'pro');
+  assert.equal((await call(env, 'POST', '/v1/auth/register', { body: { email: 'eu@exemplo.com', password: 'senhaforte1' } })).status, 409);
+  assert.equal((await call(env, 'POST', '/v1/auth/login', { body: { email: 'eu@exemplo.com', password: 'errada123' } })).status, 401);
+  const l = await call(env, 'POST', '/v1/auth/login', { body: { email: 'eu@exemplo.com', password: 'senhaforte1' } });
+  assert.equal(l.status, 200); assert.equal((await call(env, 'GET', '/v1/me', { token: l.body.token })).body.plan, 'pro');
+});
+
+test('senha: 5 erros travam o login por 15 min; trocar senha derruba as outras sessões', async () => {
+  const env = mkp(); await call(env, 'POST', '/v1/auth/register', { body: { email: 'eu@exemplo.com', password: 'senhaforte1' } });
+  for (let i = 0; i < 5; i++) assert.equal((await call(env, 'POST', '/v1/auth/login', { body: { email: 'eu@exemplo.com', password: 'x' + i } })).status, 401);
+  assert.equal((await call(env, 'POST', '/v1/auth/login', { body: { email: 'eu@exemplo.com', password: 'senhaforte1' } })).status, 429);
+  const e2 = mkp(); const a = await call(e2, 'POST', '/v1/auth/register', { body: { email: 'eu@exemplo.com', password: 'senhaforte1' } });
+  const b = await call(e2, 'POST', '/v1/auth/login', { body: { email: 'eu@exemplo.com', password: 'senhaforte1' } });
+  assert.equal((await call(e2, 'POST', '/v1/auth/password', { token: b.body.token, body: { current: 'senhaforte1', next: 'novasenha22' } })).status, 200);
+  assert.equal((await call(e2, 'GET', '/v1/me', { token: a.body.token })).status, 401);
+  assert.equal((await call(e2, 'GET', '/v1/me', { token: b.body.token })).status, 200);
+  assert.equal((await call(e2, 'POST', '/v1/auth/login', { body: { email: 'eu@exemplo.com', password: 'novasenha22' } })).status, 200);
+});
+
+test('wipe de dados mantém a conta e propaga exclusão', async () => {
+  const env = mkp(); const r = await call(env, 'POST', '/v1/auth/register', { body: { email: 'eu@exemplo.com', password: 'senhaforte1' } }), t = r.body.token;
+  await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { accounts: [acc('a1')] } } });
+  assert.equal((await call(env, 'POST', '/v1/data/wipe', { token: t, body: {} })).status, 400);
+  assert.equal((await call(env, 'POST', '/v1/data/wipe', { token: t, body: { confirm: 'EXCLUIR' } })).status, 200);
+  const p = await call(env, 'GET', '/v1/sync?since=0', { token: t }); assert.ok(p.body.tables.accounts[0].deleted_at);
+});

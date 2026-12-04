@@ -16,18 +16,23 @@
 --  * extra: JSON com os campos raros/evolutivos do modelo do app, para o esquema
 --    não precisar mudar a cada novo atributo.
 
-PRAGMA foreign_keys = ON;
-
 -- ---------------------------------------------------------------- autenticação
 CREATE TABLE users (
   id          TEXT PRIMARY KEY,
   email       TEXT NOT NULL UNIQUE COLLATE NOCASE,
   name        TEXT,
   plan        TEXT NOT NULL DEFAULT 'free' CHECK (plan IN ('free','pro')),
+  password_hash TEXT,                              -- pbkdf2$iterações$sal$hash
   seq         INTEGER NOT NULL DEFAULT 0,          -- último seq de sync emitido
   created_at  INTEGER NOT NULL,
   deleted_at  INTEGER                              -- exclusão da conta (LGPD)
 );
+
+CREATE TABLE auth_failures (                       -- tentativas de login erradas (trava por e-mail)
+  email       TEXT NOT NULL COLLATE NOCASE,
+  at          INTEGER NOT NULL
+);
+CREATE INDEX idx_auth_failures ON auth_failures (email, at);
 
 CREATE TABLE login_codes (                         -- login sem senha (código por e-mail)
   email       TEXT NOT NULL COLLATE NOCASE,
