@@ -1,6 +1,6 @@
 /* CM Finanças — protótipo navegável. Dados fictícios em localStorage. */
 (() => {
-const KEY = 'cm-financas-proto-v1';
+const KEY = 'cm-financas-proto-v2';
 const $ = s => document.querySelector(s);
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -25,6 +25,7 @@ const ICON = {
   bank: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 21h18"/></svg>',
   bill: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
   chat: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
+  sliders: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 6h8M18 6h2M4 12h2M12 12h8M4 18h10M20 18h0"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>',
   lock: '<svg viewBox="0 0 24 24" width="20" height="20"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
   reset: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>',
 };
@@ -51,10 +52,43 @@ const REGRAS = [
   ['cinema|show|ingresso|viagem|hotel', 'lazer'], ['salario|salário|folha', 'salario'], ['rendimento|cdb|tesouro|dividendo', 'rendim'],
   ['amazon|shopee|mercado livre|magalu|zara|renner', 'compras'],
 ];
-const catOf = id => CATS.find(c => c.id === id) || CATS[CATS.length - 1];
+const catOf = id => { const c = CATS.find(x => x.id === id) || CATS[CATS.length - 1]; const o = db && db.prefs && db.prefs.catColors && db.prefs.catColors[c.id]; return o ? { ...c, cor: o } : c; };
 const sugere = desc => { const d = desc.toLowerCase(); for (const [re, id] of REGRAS) if (new RegExp(re).test(d)) return id; return null; };
 
-function seed() {
+const WIDGETS = [
+  { id: 'saldo', nome: 'Saldo total' },
+  { id: 'resumo', nome: 'Receitas, despesas e resultado do mês' },
+  { id: 'evolucao', nome: 'Evolução (receitas × despesas)' },
+  { id: 'gastos', nome: 'Gastos por categoria' },
+  { id: 'orcamento', nome: 'Resumo do orçamento' },
+  { id: 'ultimos', nome: 'Últimos lançamentos' },
+  { id: 'contas', nome: 'Próximas contas a pagar' },
+  { id: 'metas', nome: 'Progresso das metas' },
+  { id: 'saldos', nome: 'Contas e cartões' },
+  { id: 'cm', nome: 'Convite da CM (diagnóstico)' },
+];
+const DEF_HIDDEN = ['orcamento', 'ultimos', 'metas', 'saldos'];
+const PRESETS = [
+  { id: 'oliva', nome: 'Oliva CM', p: '#3f4c39', a: '#b18a52', bg: '#f8f6f1' },
+  { id: 'oceano', nome: 'Oceano', p: '#1f4e5f', a: '#d08c3c', bg: '#f4f7f8' },
+  { id: 'vinho', nome: 'Vinho', p: '#6b2d3c', a: '#b8935a', bg: '#faf6f4' },
+  { id: 'violeta', nome: 'Violeta', p: '#4b3f72', a: '#d29a5c', bg: '#f7f5fa' },
+  { id: 'grafite', nome: 'Grafite', p: '#2e3440', a: '#c28b4a', bg: '#f5f5f4' },
+];
+const themeOf = t => ({ preset: t.id || t.preset, p: t.p, a: t.a, bg: t.bg });
+function normPrefs(p) {
+  p = p || {}; const ids = WIDGETS.map(w => w.id);
+  const order = (p.order || []).filter(i => ids.includes(i)); ids.forEach(i => { if (!order.includes(i)) order.push(i); });
+  return { order, hidden: (p.hidden || DEF_HIDDEN).filter(i => ids.includes(i)), theme: { ...themeOf(PRESETS[0]), ...(p.theme || {}) }, catColors: p.catColors || {} };
+}
+function applyTheme() {
+  const t = db.prefs.theme, r = document.documentElement.style;
+  r.setProperty('--olive-dark', t.p); r.setProperty('--olive', `color-mix(in srgb, ${t.p} 78%, #ffffff)`); r.setProperty('--gold', t.a);
+  r.setProperty('--bg', t.bg); r.setProperty('--bg-alt', `color-mix(in srgb, ${t.bg} 93%, #000000)`); r.setProperty('--border', `color-mix(in srgb, ${t.bg} 88%, #000000)`);
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = t.p;
+}
+
+function seed(days = 400) {
   let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   const accounts = [
     { id: 'a1', nome: 'Conta Corrente', banco: 'Banco Verde', tipo: 'conta', inicial: 3200 },
@@ -64,7 +98,7 @@ function seed() {
   ];
   const tx = []; let n = 0;
   const add = (data, desc, valor, cat, conta) => tx.push({ id: 't' + (n++), data, desc, valor, cat, conta });
-  for (let k = 5; k >= 0; k--) {
+  for (let k = 13; k >= 0; k--) {
     const d0 = new Date(today.getFullYear(), today.getMonth() - k, 1);
     const y = d0.getFullYear(), m = d0.getMonth();
     const last = k === 0 ? today.getDate() : new Date(y, m + 1, 0).getDate();
@@ -94,11 +128,14 @@ function seed() {
     { id: 'g2', nome: 'Viagem de férias', alvo: 8000, atual: 3100, prazo: 'jul/2027' },
     { id: 'g3', nome: 'Entrada do carro', alvo: 25000, atual: 4800, prazo: 'dez/2028' },
   ];
-  return { accounts, tx, bills, goals, budgets: Object.fromEntries(CATS.filter(c => c.limite).map(c => [c.id, c.limite])), paid: {} };
+  const cut = new Date(today.getTime() - days * 864e5), cutoff = iso(cut.getFullYear(), cut.getMonth(), cut.getDate());
+  return { accounts, tx: tx.filter(t => t.data >= cutoff), bills, goals, budgets: Object.fromEntries(CATS.filter(c => c.limite).map(c => [c.id, c.limite])), paid: {}, prefs: normPrefs() };
 }
 let db; try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!db || !db.tx) db = seed();
-const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+db.prefs = normPrefs(db.prefs);
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
+applyTheme();
 
 /* ---------- Estado de UI ---------- */
 let tab = 'home', sub = null, ym = { y: today.getFullYear(), m: today.getMonth() };
@@ -118,39 +155,78 @@ const txItem = t => { const c = catOf(t.cat); const a = db.accounts.find(x => x.
 function donut(data, total) {
   const R = 52, C = 2 * Math.PI * R; let off = 0;
   const segs = data.map(([id, v]) => { const len = (v / total) * C; const s = `<circle r="${R}" cx="70" cy="70" fill="none" stroke="${catOf(id).cor}" stroke-width="20" stroke-dasharray="${len} ${C - len}" stroke-dashoffset="${-off}" transform="rotate(-90 70 70)"/>`; off += len; return s; }).join('');
-  return `<svg viewBox="0 0 140 140" width="132" height="132" style="stroke-width:20;stroke-linecap:butt;flex:none">${segs}<text x="70" y="66" text-anchor="middle" style="fill:#6b6b63;stroke:none;font:11px Inter">Gastos</text><text x="70" y="84" text-anchor="middle" style="fill:#3f4c39;stroke:none;font:600 14px Inter">${brl(total).replace(/\s/g, ' ')}</text></svg>`;
+  return `<svg viewBox="0 0 140 140" width="132" height="132" style="stroke-width:20;stroke-linecap:butt;flex:none">${segs}<text x="70" y="66" text-anchor="middle" style="fill:#6b6b63;stroke:none;font:11px Inter">Gastos</text><text x="70" y="84" text-anchor="middle" style="fill:var(--olive-dark);stroke:none;font:600 14px Inter">${brl(total).replace(/\s/g, ' ')}</text></svg>`;
+}
+const D1 = 864e5;
+const noon = d => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12);
+const isoD = d => iso(d.getFullYear(), d.getMonth(), d.getDate());
+const ddmm = d => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}`;
+function periodo() {
+  if (!db.tx.length) return null;
+  const first = db.tx.reduce((m, t) => t.data < m ? t.data : m, '9999-99-99'), start = new Date(first + 'T12:00:00');
+  const eom = new Date(ym.y, ym.m + 1, 0, 12), end = eom > noon(today) ? noon(today) : eom;
+  const span = Math.round((end - start) / D1) + 1; if (span < 1) return null;
+  const b = []; let titulo;
+  if (span >= 60) {
+    const meses = (end.getFullYear() - start.getFullYear()) * 12 + end.getMonth() - start.getMonth() + 1, n = Math.min(6, meses);
+    for (let i = n - 1; i >= 0; i--) { const d = new Date(end.getFullYear(), end.getMonth() - i, 1), y = d.getFullYear(), m = d.getMonth();
+      b.push({ label: MESES[m].slice(0, 3), de: iso(y, m, 1), ate: iso(y, m, new Date(y, m + 1, 0).getDate()) }); }
+    titulo = `Últimos ${n} meses`;
+  } else if (span >= 21) {
+    const n = Math.min(4, Math.floor(span / 7));
+    for (let i = n - 1; i >= 0; i--) { const to = new Date(end.getTime() - i * 7 * D1), from = new Date(to.getTime() - 6 * D1); b.push({ label: ddmm(from), de: isoD(from), ate: isoD(to) }); }
+    titulo = `Últimas ${n} semanas`;
+  } else if (span >= 8) {
+    for (let i = 1; i >= 0; i--) { const to = new Date(end.getTime() - i * 7 * D1), from = new Date(to.getTime() - 6 * D1); b.push({ label: i ? 'Semana anterior' : 'Últimos 7 dias', de: isoD(from), ate: isoD(to) }); }
+    titulo = 'Últimos 7 dias × semana anterior';
+  } else {
+    const n = Math.min(span, 7);
+    for (let i = n - 1; i >= 0; i--) { const d = new Date(end.getTime() - i * D1); b.push({ label: DIAS[d.getDay()].slice(0, 3), de: isoD(d), ate: isoD(d) }); }
+    titulo = n === 1 ? 'Hoje' : `Últimos ${n} dias`;
+  }
+  b.forEach(x => { x.parcial = x.ate > isoD(end); const l = db.tx.filter(t => t.data >= x.de && t.data <= x.ate); x.r = sum(l.filter(t => t.valor > 0)); x.d = -sum(l.filter(t => t.valor < 0)); });
+  return { b, titulo, span };
 }
 function bars() {
-  const ms = []; for (let k = 5; k >= 0; k--) { const d = new Date(ym.y, ym.m - k, 1); ms.push({ y: d.getFullYear(), m: d.getMonth() }); }
-  const data = ms.map(({ y, m }) => { const l = db.tx.filter(t => t.data.slice(0, 7) === `${y}-${pad(m + 1)}`); return { m, r: sum(l.filter(t => t.valor > 0)), d: -sum(l.filter(t => t.valor < 0)) }; });
-  const max = Math.max(...data.map(d => Math.max(d.r, d.d)), 1), H = 110;
-  return `<svg viewBox="0 0 320 140" width="100%" style="stroke:none">${data.map((d, i) => { const x = 14 + i * 52;
-    return `<rect x="${x}" y="${H - d.r / max * H + 4}" width="16" height="${d.r / max * H}" rx="4" fill="#5f6f52"/><rect x="${x + 19}" y="${H - d.d / max * H + 4}" width="16" height="${d.d / max * H}" rx="4" fill="#b18a52"/><text x="${x + 17}" y="132" text-anchor="middle" style="fill:#6b6b63;font:11px Inter;text-transform:capitalize">${MESES[d.m].slice(0, 3)}</text>`; }).join('')}</svg>
-    <div class="small muted" style="display:flex;gap:14px;margin-top:2px"><span><span style="color:#5f6f52">●</span> Receitas</span><span><span style="color:#b18a52">●</span> Despesas</span></div>`;
+  const P = periodo(); if (!P) return { titulo: 'Evolução', html: '<div class="empty">Sem dados neste período.</div>' };
+  const { b } = P, n = b.length, max = Math.max(...b.map(x => Math.max(x.r, x.d)), 1), H = 105, slot = 320 / n, bw = Math.min(18, slot / 3);
+  const svg = b.map((x, i) => { const cx = slot * (i + .5);
+    return `<rect x="${cx - bw - 1}" y="${H - x.r / max * H + 4}" width="${bw}" height="${x.r / max * H}" rx="4" style="fill:var(--olive)"/><rect x="${cx + 1}" y="${H - x.d / max * H + 4}" width="${bw}" height="${x.d / max * H}" rx="4" style="fill:var(--gold)"/><text x="${cx}" y="128" text-anchor="middle" style="fill:#6b6b63;font:11px Inter;text-transform:capitalize">${esc(x.label)}</text>`; }).join('');
+  let delta = b[n - 1].parcial ? '<span>último período em andamento</span>' : ''; if (n >= 2 && b[n - 2].d > 0 && !b[n - 1].parcial) { const pc = Math.round((b[n - 1].d - b[n - 2].d) / b[n - 2].d * 100); delta = `<span class="${pc > 0 ? 'neg' : 'pos'}">Despesas ${pc > 0 ? '+' : ''}${pc}% vs. anterior</span>`; }
+  return { titulo: P.titulo, html: `<svg viewBox="0 0 320 136" width="100%" style="stroke:none">${svg}</svg>
+    <div class="small muted" style="display:flex;gap:14px;flex-wrap:wrap;margin-top:2px"><span><span style="color:var(--olive)">●</span> Receitas</span><span><span style="color:var(--gold)">●</span> Despesas</span><span style="margin-left:auto">${delta}</span></div>
+    <div class="small muted" style="margin-top:6px">Base: ${P.span} ${P.span === 1 ? 'dia' : 'dias'} de histórico</div>` };
 }
 
 /* ---------- Telas ---------- */
 function header() {
   const titles = { home: 'Painel', tx: 'Lançamentos', bud: 'Orçamento', goals: 'Metas', more: sub ? '' : 'Mais' };
   const showM = ['home', 'tx', 'bud'].includes(tab);
-  $('#top').innerHTML = `<h2>${titles[tab]}</h2>${showM ? `<div class="month"><button data-act="mprev" aria-label="Mês anterior">${ICON.left}</button><span>${MESES[ym.m].slice(0, 3)} ${ym.y}</span><button data-act="mnext" aria-label="Próximo mês">${ICON.right}</button></div>` : ''}`;
+  $('#top').innerHTML = `<h2>${titles[tab]}</h2><div class="hr">${tab === 'home' ? `<button class="iconbtn" data-act="custom" aria-label="Personalizar painel">${ICON.sliders}</button>` : ''}${showM ? `<div class="month"><button data-act="mprev" aria-label="Mês anterior">${ICON.left}</button><span>${MESES[ym.m].slice(0, 3)} ${ym.y}</span><button data-act="mnext" aria-label="Próximo mês">${ICON.right}</button></div>` : ''}</div>`;
   $('#tabs').innerHTML = [['home', 'Painel', 'home'], ['tx', 'Lançamentos', 'list'], ['bud', 'Orçamento', 'pie'], ['goals', 'Metas', 'target'], ['more', 'Mais', 'more']]
     .map(([k, l, i]) => `<button class="${tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${ICON[i]}${l}</button>`).join('');
 }
 
+const card = (titulo, small, body) => `<div class="card"><h3>${titulo}${small ? `<small>${small}</small>` : ''}</h3>${body}</div>`;
+const WR = {
+  saldo: () => `<div class="card hero"><div class="lbl">Saldo total</div><div class="big">${brl(db.accounts.reduce((s, a) => s + saldo(a), 0))}</div><div class="lbl">${db.accounts.length} contas e cartões</div></div>`,
+  resumo: l => { const r = sum(l.filter(t => t.valor > 0)), d = -sum(l.filter(t => t.valor < 0));
+    return card('Resumo do mês', MESES[ym.m], `<div class="tiles"><div><span>Receitas</span><b class="pos">${brl(r)}</b></div><div><span>Despesas</span><b>${brl(d)}</b></div><div><span>Resultado</span><b class="${r - d < 0 ? 'neg' : 'pos'}">${brl(r - d)}</b></div></div>`); },
+  evolucao: () => { const c = bars(); return card(c.titulo, '', c.html); },
+  gastos: l => { const des = -sum(l.filter(t => t.valor < 0)), g = Object.entries(gastosPorCat(l)).sort((a, b) => b[1] - a[1]), top = g.slice(0, 5), resto = g.slice(5).reduce((s, x) => s + x[1], 0); if (resto) top.push(['outros', resto]);
+    return card('Para onde foi o dinheiro', MESES[ym.m], des ? `<div class="donut-wrap">${donut(top, g.reduce((s, x) => s + x[1], 0))}<div class="legend">${top.map(([id, v]) => `<div><i style="background:${catOf(id).cor}"></i>${esc(catOf(id).nome)}<em>${Math.round(v / des * 100)}%</em></div>`).join('')}</div></div>` : '<div class="empty">Sem despesas neste mês.</div>'); },
+  orcamento: l => { const gp = gastosPorCat(l), cats = CATS.filter(c => c.tipo === 'out' && db.budgets[c.id] != null), lim = cats.reduce((s, c) => s + db.budgets[c.id], 0), gas = cats.reduce((s, c) => s + (gp[c.id] || 0), 0), p = Math.min(100, gas / lim * 100);
+    const top = cats.map(c => ({ c, pc: (gp[c.id] || 0) / db.budgets[c.id] * 100 })).sort((a, b) => b.pc - a.pc).slice(0, 3);
+    return card('Orçamento', `<span data-act="tab" data-tab="bud" style="cursor:pointer;color:var(--olive-dark)">detalhes</span>`, `<div class="small muted">${brl(gas)} de ${brl(lim)}</div><div class="bar" style="margin:6px 0 10px"><i class="${gas > lim ? 'over' : p > 85 ? 'warn' : ''}" style="width:${p}%"></i></div>${top.map(({ c, pc }) => `<div class="mini"><span>${esc(c.nome)}</span><div class="bar"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div><em>${Math.round(pc)}%</em></div>`).join('')}`); },
+  ultimos: l => card('Últimos lançamentos', `<span data-act="tab" data-tab="tx" style="cursor:pointer;color:var(--olive-dark)">ver todos</span>`, l.slice().sort((a, b) => b.data.localeCompare(a.data) || b.id.localeCompare(a.id)).slice(0, 5).map(txItem).join('') || '<div class="empty">Nenhum lançamento.</div>'),
+  contas: () => card('Próximas contas', `<span data-act="goto" data-to="bills" style="cursor:pointer;color:var(--olive-dark)">ver todas</span>`, db.bills.filter(b => !db.paid[b.id + ym.y + ym.m]).slice(0, 3).map(billRow).join('') || '<div class="empty">Tudo pago por aqui.</div>'),
+  metas: () => card('Metas', `<span data-act="tab" data-tab="goals" style="cursor:pointer;color:var(--olive-dark)">ver todas</span>`, db.goals.map(g => { const p = Math.min(100, g.atual / g.alvo * 100); return `<div class="mini wide"><span>${esc(g.nome)}</span><div class="bar"><i style="width:${p}%"></i></div><em>${Math.round(p)}%</em></div>`; }).join('')),
+  saldos: () => card('Contas e cartões', '', db.accounts.map(a => { const s = saldo(a); return `<div class="item" style="cursor:default"><div class="mid"><b>${esc(a.nome)}</b><span>${esc(a.banco)}${a.tipo === 'cartao' ? ' · fatura em aberto' : ''}</span></div><div class="val ${s < 0 ? 'neg' : ''}">${brl(s)}</div></div>`; }).join('')),
+  cm: () => `<div class="card cm"><h3>Quer ajuda de quem entende?</h3><p>A CM Soluções Financeiras pode analisar seus números e montar um plano sob medida.</p><button class="btn gold" data-act="diag">Pedir diagnóstico financeiro</button></div>`,
+};
 function vHome() {
-  const l = txMonth(), rec = sum(l.filter(t => t.valor > 0)), des = -sum(l.filter(t => t.valor < 0));
-  const total = db.accounts.reduce((s, a) => s + saldo(a), 0);
-  const g = Object.entries(gastosPorCat(l)).sort((a, b) => b[1] - a[1]); const top = g.slice(0, 5), resto = g.slice(5).reduce((s, x) => s + x[1], 0);
-  if (resto) top.push(['outros', resto]);
-  const prox = db.bills.filter(b => !db.paid[b.id + ym.y + ym.m]).slice(0, 3);
-  return `<div class="card hero"><div class="lbl">Saldo total</div><div class="big">${brl(total)}</div>
-      <div class="row"><div class="pill"><span>Receitas do mês</span><b>${brl(rec)}</b></div><div class="pill"><span>Despesas do mês</span><b>${brl(des)}</b></div></div></div>
-    <div class="card"><h3>Para onde foi o dinheiro <small>${MESES[ym.m]}</small></h3>${des ? `<div class="donut-wrap">${donut(top, g.reduce((s, x) => s + x[1], 0))}<div class="legend">${top.map(([id, v]) => `<div><i style="background:${catOf(id).cor}"></i>${esc(catOf(id).nome)}<em>${Math.round(v / des * 100)}%</em></div>`).join('')}</div></div>` : '<div class="empty">Sem despesas neste mês.</div>'}</div>
-    <div class="card"><h3>Últimos 6 meses</h3>${bars()}</div>
-    <div class="card"><h3>Próximas contas <small data-act="goto" data-to="bills" style="cursor:pointer;color:#3f4c39">ver todas</small></h3>${prox.map(billRow).join('') || '<div class="empty">Tudo pago por aqui.</div>'}</div>
-    <div class="card promo"><div class="ic">${ICON.link}</div><div><b>Sincronização automática <span class="tag">Premium</span></b><p>Conecte seus bancos pelo Open Finance e pare de lançar à mão. Em breve.</p></div></div>
-    <div class="card cm"><h3>Quer ajuda de quem entende?</h3><p>A CM Soluções Financeiras pode analisar seus números e montar um plano sob medida.</p><button class="btn gold" data-act="diag">Pedir diagnóstico financeiro</button></div>`;
+  const l = txMonth(), P = db.prefs;
+  return P.order.filter(id => !P.hidden.includes(id)).map(id => WR[id](l)).join('') || `<div class="empty">Nenhum card ativo no painel.<br><br><button class="btn" data-act="custom">Personalizar painel</button></div>`;
 }
 
 function vTx() {
@@ -168,7 +244,7 @@ function vTx() {
 function vBud() {
   const gp = gastosPorCat(txMonth()), cats = CATS.filter(c => c.tipo === 'out' && db.budgets[c.id] != null);
   const lim = cats.reduce((s, c) => s + db.budgets[c.id], 0), gas = cats.reduce((s, c) => s + (gp[c.id] || 0), 0), p = Math.min(100, gas / lim * 100);
-  return `<div class="card"><div class="small muted">Gasto no mês</div><div style="font-family:Fraunces,serif;font-size:1.8rem;color:#3f4c39">${brl(gas)} <span class="small muted" style="font-family:Inter">de ${brl(lim)}</span></div>
+  return `<div class="card"><div class="small muted">Gasto no mês</div><div style="font-family:Fraunces,serif;font-size:1.8rem;color:var(--olive-dark)">${brl(gas)} <span class="small muted" style="font-family:Inter">de ${brl(lim)}</span></div>
       <div class="bar" style="margin:10px 0 6px"><i class="${gas > lim ? 'over' : p > 85 ? 'warn' : ''}" style="width:${p}%"></i></div>
       <div class="small ${lim - gas < 0 ? 'neg' : 'muted'}">${lim - gas >= 0 ? `Ainda disponível: ${brl(lim - gas)}` : `Estourou ${brl(gas - lim)}`}</div></div>
     <div class="card" style="padding:4px 16px"><div class="small muted" style="padding:10px 0 0">Toque em uma categoria para ajustar o limite.</div>${cats.map(c => { const v = gp[c.id] || 0, L = db.budgets[c.id], pc = v / L * 100;
@@ -184,20 +260,20 @@ function vGoals() {
 }
 
 const billRow = b => { const key = b.id + ym.y + ym.m, paid = db.paid[key];
-  return `<div class="item" style="cursor:default"><div class="dot" style="background:${paid ? '#7d9a6b' : '#b18a52'}">${pad(b.dia)}</div><div class="mid"><b>${esc(b.nome)}</b><span>${paid ? 'Paga' : 'Vence dia ' + pad(b.dia)}</span></div><div class="val">${brl(b.valor)}</div>${paid ? '' : `<button class="btn sm" data-act="pay" data-id="${b.id}">Pagar</button>`}</div>`; };
+  return `<div class="item" style="cursor:default"><div class="dot" style="background:${paid ? '#7d9a6b' : 'var(--gold)'}">${pad(b.dia)}</div><div class="mid"><b>${esc(b.nome)}</b><span>${paid ? 'Paga' : 'Vence dia ' + pad(b.dia)}</span></div><div class="val">${brl(b.valor)}</div>${paid ? '' : `<button class="btn sm" data-act="pay" data-id="${b.id}">Pagar</button>`}</div>`; };
 
 function vMore() {
   if (sub === 'accounts') return `<button class="back" data-act="back">${ICON.left} Voltar</button><div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Contas e cartões</h3>${db.accounts.map(a => { const s = saldo(a);
-    return `<div class="item" style="cursor:default"><div class="dot" style="background:#5f6f52">${ICON.bank.replace('width="20" height="20"', 'width="18" height="18"').replace('<svg', '<svg style="stroke:#fff"')}</div><div class="mid"><b>${esc(a.nome)}</b><span>${esc(a.banco)}${a.tipo === 'cartao' ? ' · fatura em aberto' : ''}</span></div><div class="val ${s < 0 ? 'neg' : ''}">${brl(s)}</div></div>`; }).join('')}</div>`;
+    return `<div class="item" style="cursor:default"><div class="dot" style="background:var(--olive)">${ICON.bank.replace('width="20" height="20"', 'width="18" height="18"').replace('<svg', '<svg style="stroke:#fff"')}</div><div class="mid"><b>${esc(a.nome)}</b><span>${esc(a.banco)}${a.tipo === 'cartao' ? ' · fatura em aberto' : ''}</span></div><div class="val ${s < 0 ? 'neg' : ''}">${brl(s)}</div></div>`; }).join('')}</div>`;
   if (sub === 'bills') return `<button class="back" data-act="back">${ICON.left} Voltar</button><div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Contas a pagar <small>${MESES[ym.m]}</small></h3>${db.bills.map(billRow).join('')}</div>`;
   if (sub === 'import') return `<button class="back" data-act="back">${ICON.left} Voltar</button><h3 style="margin-bottom:6px">Importar extrato</h3><p class="muted small">Envie o arquivo OFX ou CSV exportado do seu banco. Detectamos duplicados e sugerimos categorias.</p>
     <div class="drop">${ICON.upload}<div style="margin:6px 0 10px">Arraste um arquivo ou escolha abaixo</div><input type="file" id="file" accept=".ofx,.csv,.txt"></div>
     <button class="btn ghost" style="width:100%" data-act="demo">Usar extrato de exemplo</button><p class="muted small" style="margin-top:14px">CSV aceito: <code>data;descrição;valor</code> (ex.: 03/12/2026;Uber;-24,90).</p>`;
   const it = (act, ic, t, s, cls = '') => `<button class="menu-item ${cls}" data-act="${act}"><div class="ic">${ICON[ic]}</div><div><b>${t}</b><span>${s}</span></div></button>`;
   return it('goto" data-to="accounts', 'bank', 'Contas e cartões', 'Saldos e faturas') + it('goto" data-to="bills', 'bill', 'Contas a pagar', 'Vencimentos e recorrências')
-    + it('goto" data-to="import', 'upload', 'Importar extrato', 'OFX ou CSV, sem custo')
+    + it('goto" data-to="import', 'upload', 'Importar extrato', 'OFX ou CSV')
     + it('diag', 'chat', 'Diagnóstico com a CM', 'Fale com a CM Soluções Financeiras')
-    + it('premium', 'lock', 'Open Finance <span class="tag">Premium</span>', 'Conexão automática com seus bancos', 'lock')
+    + it('histsim', 'bank', 'Tamanho do histórico (demo)', 'Veja como o painel se adapta')
     + it('reset', 'reset', 'Restaurar dados de exemplo', 'Apaga suas alterações neste protótipo');
 }
 
@@ -258,10 +334,26 @@ function diag() {
     <div class="actions"><button class="btn gold" id="d-ok">Enviar pedido</button></div>`);
   $('#d-ok').onclick = () => { closeSheet(); toast('Pedido enviado (simulação)'); };
 }
-function premium() {
-  sheet(`<h3>Open Finance <span class="tag">Premium</span><button data-act="close">×</button></h3><p class="muted">Conecte suas contas e cartões com autorização do Banco Central, e os lançamentos chegam sozinhos.</p>
-    <ul class="muted" style="padding-left:18px"><li>Sincronização automática de extratos e faturas</li><li>Consentimento por banco, revogável a qualquer momento</li><li>Alertas inteligentes de gasto fora do padrão</li></ul>
-    <p class="small muted">Disponível em uma próxima fase. Enquanto isso, use a importação de extrato, que é gratuita.</p><div class="actions"><button class="btn" data-act="close">Entendi</button></div>`);
+function customSheet(aba = 'cards') {
+  const P = db.prefs, t = P.theme;
+  const seg = `<div class="seg"><button class="${aba === 'cards' ? 'on' : ''}" data-act="ctab" data-t="cards">Cards</button><button class="${aba === 'cores' ? 'on' : ''}" data-act="ctab" data-t="cores">Cores</button></div>`;
+  let body;
+  if (aba === 'cards') {
+    body = `<p class="muted small">Ative, desative e mude a ordem do que aparece no Painel.</p>` + P.order.map((id, i) => { const w = WIDGETS.find(x => x.id === id), on = !P.hidden.includes(id);
+      return `<div class="wrow"><label class="sw"><input type="checkbox" data-act="wtoggle" data-id="${id}" ${on ? 'checked' : ''}><span></span></label><div class="wn ${on ? '' : 'off'}">${w.nome}</div><button class="mv" data-act="wup" data-id="${id}" ${i === 0 ? 'disabled' : ''} aria-label="Subir">▲</button><button class="mv" data-act="wdown" data-id="${id}" ${i === P.order.length - 1 ? 'disabled' : ''} aria-label="Descer">▼</button></div>`; }).join('')
+      + `<div class="actions"><button class="btn ghost" data-act="wreset">Restaurar padrão</button><button class="btn" data-act="close">Concluir</button></div>`;
+  } else {
+    body = `<p class="muted small">Escolha um tema pronto ou ajuste cada cor.</p><div class="presets">${PRESETS.map(p => `<button class="preset ${t.preset === p.id ? 'on' : ''}" data-act="preset" data-id="${p.id}"><span style="background:${p.p}"></span><span style="background:${p.a}"></span><span style="background:${p.bg};border:1px solid #d8d2c8"></span><em>${p.nome}</em></button>`).join('')}</div>
+      <div class="colors"><div class="field"><label>Principal</label><input type="color" id="c-p" value="${t.p}"></div><div class="field"><label>Destaque</label><input type="color" id="c-a" value="${t.a}"></div><div class="field"><label>Fundo</label><input type="color" id="c-bg" value="${t.bg}"></div></div>
+      <p class="small muted">Dica: use um tom escuro como cor principal e um tom claro como fundo, para o texto continuar legível. As cores das categorias mudam em Orçamento, tocando na categoria.</p>
+      <div class="actions"><button class="btn ghost" data-act="preset" data-id="oliva">Padrão da CM</button><button class="btn" data-act="close">Concluir</button></div>`;
+  }
+  sheet(`<h3>Personalizar<button data-act="close">×</button></h3>${seg}${body}`);
+  if (aba === 'cores') [['c-p', 'p'], ['c-a', 'a'], ['c-bg', 'bg']].forEach(([id, k]) => { $('#' + id).oninput = e => { P.theme[k] = e.target.value; P.theme.preset = 'custom'; applyTheme(); save(); document.querySelectorAll('.preset').forEach(x => x.classList.remove('on')); }; });
+}
+function histSheet() {
+  sheet(`<h3>Tamanho do histórico<button data-act="close">×</button></h3><p class="muted small">Recria os dados de exemplo com períodos diferentes, para você ver como o painel se adapta: meses, semanas ou dias.</p>
+    ${[[400, 'Mais de 1 ano', 'últimos 6 meses'], [90, '3 meses', 'meses disponíveis'], [30, '1 mês', 'últimas semanas'], [14, '2 semanas', '7 dias × semana anterior'], [5, '5 dias', 'dia a dia']].map(([d, n, s]) => `<button class="menu-item" data-act="sim" data-d="${d}"><div><b>${n}</b><span>Gráfico: ${s}</span></div></button>`).join('')}`);
 }
 
 /* ---------- Importação ---------- */
@@ -297,15 +389,25 @@ document.addEventListener('click', e => {
   else if (a === 'new') return txSheet();
   else if (a === 'edit') return txSheet(id);
   else if (a === 'close') return closeSheet();
-  else if (a === 'limit') { const c = catOf(id); return valueSheet(c.nome, 'Limite mensal', String(db.budgets[id]).replace('.', ','), v => db.budgets[id] = v, ''); }
+  else if (a === 'limit') { const c = catOf(id); return valueSheet(c.nome, 'Limite mensal', String(db.budgets[id]).replace('.', ','), v => { db.budgets[id] = v; db.prefs.catColors[id] = $('#v-cor').value; },
+    `<div class="field"><label>Cor da categoria</label><input type="color" id="v-cor" value="${c.cor}"></div>`); }
   else if (a === 'aporte') { const g = db.goals.find(x => x.id === id); return valueSheet('Aportar em ' + g.nome, 'Valor do aporte', '', v => { g.atual += v; toast('Aporte registrado'); }); }
   else if (a === 'newgoal') return newGoal();
   else if (a === 'pay') { const bl = db.bills.find(x => x.id === id); db.paid[id + ym.y + ym.m] = true;
     db.tx.push({ id: 't' + Date.now(), data: TODAY, desc: bl.nome, valor: -bl.valor, cat: bl.cat, conta: 'a1' }); save(); toast('Conta paga e lançada'); }
+  else if (a === 'custom') return customSheet();
+  else if (a === 'ctab') return customSheet(b.dataset.t);
+  else if (a === 'wtoggle' || a === 'wup' || a === 'wdown' || a === 'wreset') { const P = db.prefs;
+    if (a === 'wtoggle') P.hidden = P.hidden.includes(id) ? P.hidden.filter(x => x !== id) : [...P.hidden, id];
+    else if (a === 'wreset') { P.order = WIDGETS.map(w => w.id); P.hidden = DEF_HIDDEN.slice(); }
+    else { const i = P.order.indexOf(id), j = i + (a === 'wup' ? -1 : 1); if (j >= 0 && j < P.order.length) [P.order[i], P.order[j]] = [P.order[j], P.order[i]]; }
+    save(); customSheet('cards'); render(); return; }
+  else if (a === 'preset') { const pr = PRESETS.find(x => x.id === id); db.prefs.theme = themeOf(pr); applyTheme(); save(); customSheet('cores'); render(); return; }
+  else if (a === 'histsim') return histSheet();
+  else if (a === 'sim') { db = { ...seed(+b.dataset.d), prefs: db.prefs }; save(); closeSheet(); sub = null; tab = 'home'; ym = { y: today.getFullYear(), m: today.getMonth() }; toast('Histórico recriado'); }
   else if (a === 'diag') return diag();
-  else if (a === 'premium') return premium();
   else if (a === 'demo') return demo();
-  else if (a === 'reset') { if (confirm('Restaurar os dados de exemplo?')) { db = seed(); save(); sub = null; toast('Dados restaurados'); } else return; }
+  else if (a === 'reset') { db = { ...seed(), prefs: db.prefs }; save(); sub = null; toast('Dados restaurados'); }
   render();
 });
 render();
