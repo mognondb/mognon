@@ -1755,7 +1755,7 @@ SUBS.cats = () => {
 MORE.push([55, 'goto', 'data-to="cats"', 'sliders', 'Categorias', 'Escolha e edite suas categorias']);
 
 /* Orçamento (grupos expansíveis) */
-const grupoAberto = (g, total) => { const m = db.prefs.orcAberto || {}; return g in m ? !!m[g] : total <= 8; };
+const grupoAberto = (g, total) => { const m = db.prefs.orcAberto || {}; return g in m ? !!m[g] : total <= 5; };
 ACT.orcgrp = (b, d) => { db.prefs.orcAberto = db.prefs.orcAberto || {}; const outs = catsAtivas('out').length; db.prefs.orcAberto[d.g] = !grupoAberto(d.g, outs); save(); render(); };
 ACT.orcall = (b, d) => { db.prefs.orcAberto = {}; gruposOut().forEach(g => { db.prefs.orcAberto[g] = d.v === '1'; }); save(); render(); };
 function vBud() {
@@ -1767,16 +1767,17 @@ function vBud() {
     : `<div class="card"><h3>Monte seu orçamento</h3><p class="small muted" style="margin:4px 0 0">Defina um teto mensal para as categorias em que você quer controlar os gastos. Abra um grupo e toque em uma categoria para colocar o limite.</p></div>`;
   const grupos = []; outs.forEach(c => { const g = c.g || grupoBase(c.id); let o = grupos.find(x => x.g === g); if (!o) grupos.push(o = { g, cats: [] }); o.cats.push(c); });
   const total = outs.length;
-  const linhaCat = c => { const v = gp[c.id] || 0, L = db.budgets[c.id], cc = catOf(c.id);
-    if (!(L > 0)) return `<div class="bud sub" data-act="limit" data-id="${c.id}"><div class="top"><b style="font-weight:400"><i class="catdot" style="background:${cc.cor}"></i>${esc(c.nome)}</b><span>${v ? brl(v) + ' · ' : ''}<u>definir limite</u></span></div></div>`;
-    const pc = v / L * 100; return `<div class="bud sub" data-act="limit" data-id="${c.id}"><div class="top"><b style="font-weight:400"><i class="catdot" style="background:${cc.cor}"></i>${esc(c.nome)}</b><span class="${pc > 100 ? 'neg' : ''}">${brl(v)} / ${brl(L)}</span></div><div class="bar"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%;${pc <= 85 ? 'background:' + cc.cor : ''}"></i></div></div>`; };
-  const bloco = o => { const aberto = grupoAberto(o.g, total), cl = o.cats.filter(c => db.budgets[c.id] > 0), L = cl.reduce((s, c) => s + db.budgets[c.id], 0), Gl = cl.reduce((s, c) => s + (gp[c.id] || 0), 0), G = o.cats.reduce((s, c) => s + (gp[c.id] || 0), 0), pc = L ? Gl / L * 100 : 0, estoura = cl.some(c => (gp[c.id] || 0) > db.budgets[c.id]);
-    return `<div class="orcg ${aberto ? 'open' : ''}"><div class="orcg-h" data-act="orcgrp" data-g="${esc(o.g)}" role="button" aria-expanded="${aberto}"><span class="chev">${ICON.chev || '›'}</span><div class="mid"><b>${esc(o.g)}</b><span class="small muted">${o.cats.length} categoria${o.cats.length > 1 ? 's' : ''}${estoura ? ' · <b class="neg">acima do limite</b>' : ''}</span></div><div class="val"><b>${brl(G)}</b>${L ? `<span class="small muted"> / ${brl(L)}</span>` : ''}</div></div>
+  const linhaCat = c => { const v = gp[c.id] || 0, L = db.budgets[c.id], cc = catOf(c.id), pc = v / L * 100;
+    return `<div class="orc-r" data-act="limit" data-id="${c.id}"><div class="orc-t"><span>${esc(c.nome)}</span><em class="${pc > 100 ? 'neg' : v ? '' : 'muted'}">${brl(v)} <small>/ ${brl(L)}</small></em></div><div class="bar thin"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%;${pc <= 85 ? 'background:' + cc.cor : ''}"></i></div></div>`; };
+  const bloco = o => { const aberto = grupoAberto(o.g, total), cl = o.cats.filter(c => db.budgets[c.id] > 0), sl = o.cats.filter(c => !(db.budgets[c.id] > 0));
+    const L = cl.reduce((s, c) => s + db.budgets[c.id], 0), Gl = cl.reduce((s, c) => s + (gp[c.id] || 0), 0), G = o.cats.reduce((s, c) => s + (gp[c.id] || 0), 0), pc = L ? Gl / L * 100 : 0, estoura = cl.some(c => (gp[c.id] || 0) > db.budgets[c.id]);
+    const cor = catOf(o.cats[0].id).cor;
+    return `<div class="orcg ${aberto ? 'open' : ''}"><div class="orcg-h" data-act="orcgrp" data-g="${esc(o.g)}" role="button" aria-expanded="${aberto}"><i class="orcg-ic" style="background:${cor}">${esc(o.g.slice(0, 1))}</i><div class="mid"><b>${esc(o.g)}</b><span class="small muted">${o.cats.length} categoria${o.cats.length > 1 ? 's' : ''}${estoura ? ' · <b class="neg">acima do limite</b>' : ''}</span></div><div class="val"><b class="${estoura ? 'neg' : ''}">${brl(G)}</b>${L ? `<span class="small muted">de ${brl(L)}</span>` : ''}</div><span class="chev">›</span></div>
       ${L ? `<div class="bar orcg-bar"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div>` : ''}
-      ${aberto ? `<div class="orcg-b">${o.cats.map(linhaCat).join('')}</div>` : ''}</div>`; };
+      ${aberto ? `<div class="orcg-b">${cl.map(linhaCat).join('')}${sl.length ? `<div class="orc-sem"><span class="small muted">Sem limite</span>${sl.map(c => `<button class="chipb" data-act="limit" data-id="${c.id}">${esc(c.nome)}${(gp[c.id] || 0) ? ` · ${brl(gp[c.id])}` : ''}</button>`).join('')}</div>` : ''}</div>` : ''}</div>`; };
   return `${topo}
-    ${grupos.length > 1 ? `<div class="actions" style="margin:0 0 8px;justify-content:flex-end"><button class="btn sm ghost" data-act="orcall" data-v="1">Expandir tudo</button><button class="btn sm ghost" data-act="orcall" data-v="0">Recolher tudo</button></div>` : ''}
-    <div class="card" style="padding:6px 14px">${grupos.map(bloco).join('') || '<div class="empty">Nenhuma categoria de despesa ativa.</div>'}</div>
+    ${grupos.length > 1 ? `<div class="orc-tools"><button class="chipb" data-act="orcall" data-v="1">Expandir tudo</button><button class="chipb" data-act="orcall" data-v="0">Recolher tudo</button></div>` : ''}
+    ${grupos.map(bloco).join('') || '<div class="empty">Nenhuma categoria de despesa ativa.</div>'}
     <div class="actions"><button class="btn ghost" data-act="goto" data-to="cats">Escolher categorias</button><button class="btn" data-act="catnew" data-t="out">+ Nova categoria</button></div>`;
 }
 ACT.limitx = (b, d) => catSheet(d.id);
