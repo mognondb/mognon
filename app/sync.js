@@ -22,6 +22,7 @@
     async function req(method, path, body, auth = true) {
       const h = { 'Content-Type': 'application/json' }, tok = store.getItem(K.tok);
       if (auth && tok) h.Authorization = 'Bearer ' + tok;
+      if (o.actingAs && auth) h['X-Acting-As'] = o.actingAs;
       let res; try { res = await f(api + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined }); } catch (e) { const er = new Error('offline'); er.code = 'offline'; throw er; }
       let j = {}; try { j = await res.json(); } catch (e) {}
       if (!res.ok) { const er = new Error(j.error || 'http_' + res.status); er.code = j.error || 'http_' + res.status; er.status = res.status; if (res.status === 401 && auth) { store.removeItem(K.tok); setStatus('auth'); } throw er; }
@@ -112,8 +113,8 @@
     function schedule(ms) { if (timer) clearTimeout(timer); timer = setTimeout(() => { timer = null; sync(); }, ms == null ? 1200 : ms); }
 
     // ---------------------------------------------------------------- conta
-    async function enter(kind, email, password) {
-      const j = await req('POST', '/v1/auth/' + kind, { email, password, device: o.device || '' }, false);
+    async function enter(kind, email, password, tipo) {
+      const j = await req('POST', '/v1/auth/' + kind, { email, password, device: o.device || '', ...(tipo ? { kind: tipo } : {}) }, false);
       store.setItem(K.tok, j.token);
       if (state.user && state.user !== j.user.id) state = { seq: 0, snap: {}, user: null }; // outra conta neste aparelho: começa limpo
       state.user = j.user.id; user = j.user; jset(K.user, user); persist(); return j.user;
@@ -139,7 +140,7 @@
 
     return {
       sync, schedule, enter, me, logout, firstLoad, uploadAll, req,
-      login: (e, p) => enter('login', e, p), register: (e, p) => enter('register', e, p),
+      login: (e, p) => enter('login', e, p), register: (e, p, tipo) => enter('register', e, p, tipo),
       loggedIn: () => !!store.getItem(K.tok), user: () => user, status: () => status, pending: () => pending,
       onStatus: fn => listeners.push(fn), setUser: u => { user = u; jset(K.user, u); },
       wipeRemote: () => req('POST', '/v1/data/wipe', { confirm: 'EXCLUIR' }),

@@ -4,8 +4,8 @@ import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import worker from './src/index.js';
 import { createD1 } from './src/d1shim.js';
-const sql = readFileSync(new URL('./migrations/0001_init.sql', import.meta.url), 'utf8');
-export const env = { DB: createD1([sql]), AUTH_PEPPER: 'dev', ALLOWED_ORIGIN: process.env.ALLOWED_ORIGIN || 'http://localhost:8080', PBKDF2_ITER: '1000', SIGNUP_EMAILS: process.env.SIGNUP_EMAILS || 'dev@local.com', PRO_EMAILS: process.env.PRO_EMAILS || 'dev@local.com' };
+const sql = ['0001_init', '0002_account_kind'].map(n => readFileSync(new URL(`./migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
+export const env = { DB: createD1([sql]), AUTH_PEPPER: 'dev', ALLOWED_ORIGIN: process.env.ALLOWED_ORIGIN || 'http://localhost:8080', PBKDF2_ITER: '1000', SIGNUP_EMAILS: process.env.SIGNUP_EMAILS || 'dev@local.com,cm@local.com,cli@local.com', PRO_EMAILS: process.env.PRO_EMAILS || 'dev@local.com', CM_EMAILS: process.env.CM_EMAILS || 'cm@local.com' };
 const port = +process.argv[2] || 8788;
 http.createServer(async (rq, rs) => {
   const chunks = []; for await (const c of rq) chunks.push(c);

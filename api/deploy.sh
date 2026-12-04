@@ -17,5 +17,5 @@ if grep -q SUBSTITUA-PELO-ID wrangler.toml; then
 fi
 npx wrangler@3 d1 migrations apply cm-financas --remote
 if ! npx wrangler@3 secret list 2>/dev/null | grep -q AUTH_PEPPER; then openssl rand -base64 32 | npx wrangler@3 secret put AUTH_PEPPER; fi
-npx wrangler@3 deploy --var "ALLOWED_ORIGIN:$ORIGIN" --var "SIGNUP_EMAILS:$EMAIL" --var "PRO_EMAILS:$EMAIL"
+npx wrangler@3 deploy --var "ALLOWED_ORIGIN:$ORIGIN" --var "SIGNUP_EMAILS:$EMAIL" --var "PRO_EMAILS:$EMAIL" --var "CM_EMAILS:${CM_EMAILS:-$EMAIL}"
 echo; echo "Pronto. Copie o endereço https://cm-financas-api.<seu-subdominio>.workers.dev para app/config.js (campo api)."
