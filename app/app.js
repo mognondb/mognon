@@ -958,7 +958,7 @@ function reembSheet(id) {
 function payFatSheet(cid, key) {
   const c = cardOf(cid), fi = faturaInfo(c, key), i = (c.juros || 12) / 100;
   sheet(`<h3>Pagar fatura<button data-act="close">×</button></h3><p class="muted">${esc(c.nome)} · competência ${mesAno(key)} · vence ${fmtD(fi.venc)}</p>
-    <div class="field"><label>Total da fatura</label><div style="font-family:Fraunces,serif;font-size:1.5rem;color:var(--heading)">${brl(fi.total)}</div></div>
+    <div class="field"><label>Total da fatura</label><div class="numbig" style="font-size:1.35rem">${brl(fi.total)}</div></div>
     <div class="field"><label>Valor a pagar</label><input class="amount" id="pf-v" inputmode="decimal" value="${String(fi.total).replace('.', ',')}"></div><div class="prevbox" id="pf-sim" hidden></div>
     <div class="field"><label>Pagar com</label><select id="pf-conta">${accOpts(c.conta)}</select></div><div class="field"><label>Data do pagamento</label><input type="date" id="pf-data" value="${TODAY}"></div>
     <div class="actions"><button class="btn gold" id="pf-ok">Confirmar pagamento</button></div>`);
@@ -1177,10 +1177,31 @@ function mediaMensal() {
 }
 const nPagar = (S, P, r) => r > 0 ? (P <= r * S ? Infinity : Math.ceil(-Math.log(1 - r * S / P) / Math.log(1 + r))) : Math.ceil(S / P);
 const fimDiv = d => { const k = d.parcelas - divPagas(d); return k > 0 ? mesAno(keyAdd(curKey(), k - 1)) : 'quitada'; };
+/** Quanto ainda falta pagar, por categoria: parcelas de dívidas + parcelas futuras de compras no cartão. */
+function dividasPorCat() {
+  const por = {}, add = (cat, it) => { const g = (por[cat] = por[cat] || { cat, v: 0, itens: [] }); g.v += it.total; g.itens.push(it); };
+  db.dividas.forEach(d => { const rest = d.parcelas - divPagas(d); if (rest <= 0) return; add(d.cat || 'divida', { nome: d.nome, rest, parc: d.valorParcela, total: rest * d.valorParcela, fim: fimDiv(d), orig: 'Dívida', act: `data-act="editdiv" data-id="${d.id}"` }); });
+  db.cards.forEach(c => { const m = {}; cardParcelas(c).forEach(p => { if (p.sintetico || !(p.n > 1) || p.estorno || paga(c, p.fat)) return; const x = (m[p.cid] = m[p.cid] || { p, rest: 0, total: 0, fim: p.fat }); x.rest++; x.total += -p.valor; if (p.fat > x.fim) x.fim = p.fat; });
+    Object.values(m).forEach(x => add(x.p.cat || 'outros', { nome: x.p.desc.replace(/\s*\(\d+\/\d+\)$/, ''), rest: x.rest, parc: x.total / x.rest, total: x.total, fim: mesAno(x.fim), orig: 'Cartão ' + c.nome, act: `data-act="edit" data-id="${x.p.cid}"` })); });
+  return Object.values(por).sort((a, b) => b.v - a.v);
+}
+let dvSel = null;
+ACT.dvsel = (b, d) => { dvSel = dvSel === d.id ? null : d.id; };
+function dividaCatCard() {
+  const gs = dividasPorCat(), tot = gs.reduce((s, g) => s + g.v, 0); if (!tot) return '';
+  const pc = v => v / tot * 100 < 1 ? '<1%' : Math.round(v / tot * 100) + '%', mx = gs[0].v, n = gs.reduce((s, g) => s + g.itens.length, 0);
+  return `<div class="card"><h3>Dívida por categoria</h3><div class="small muted" style="margin:-4px 0 8px">Quanto ainda falta pagar em parcelas, somando dívidas e compras parceladas no cartão.</div>
+    <div class="numbig">${brl(tot)} <span class="small muted">em ${n} parcelamento${n > 1 ? 's' : ''}</span></div>
+    <div class="stackbar">${gs.map(g => `<i style="flex:${g.v};background:${catOf(g.cat).cor}" title="${esc(catOf(g.cat).nome)}"></i>`).join('')}</div>
+    ${gs.map(g => { const c = catOf(g.cat), ab = dvSel === g.cat;
+      return `<div class="gd-r ${ab ? 'on' : ''}" data-act="dvsel" data-id="${g.cat}">${catIc(c, 30)}<div class="gr-m"><div class="gr-t"><b>${esc(c.nome)}</b><span>${brl(g.v)} <em>${pc(g.v)}</em></span></div><div class="gr-b"><i style="width:${Math.max(3, g.v / mx * 100)}%;background:${c.cor}"></i></div><div class="gd-s"><span class="gd-d">${g.itens.length} parcelamento${g.itens.length > 1 ? 's' : ''}</span></div></div></div>
+      ${ab ? `<div class="gd-tx">${g.itens.sort((x, y) => y.total - x.total).map(i => `<div class="item" ${i.act}><div class="mid"><b>${esc(i.nome)}</b><span>${i.rest} parcela${i.rest > 1 ? 's' : ''} de ${brl(i.parc)} · até ${i.fim} · ${esc(i.orig)}</span></div><div class="val">${brl(i.total)}</div></div>`).join('')}</div>` : ''}`; }).join('')}</div>`;
+}
 function vDividas() {
   const ativas = db.dividas.filter(d => divPagas(d) < d.parcelas), tot = ativas.reduce((s, d) => s + divSaldo(d), 0), par = ativas.reduce((s, d) => s + d.valorParcela, 0), m = mediaMensal(), pc = m.r ? par / m.r * 100 : 0;
   return `<div class="card"><h3>Visão geral das dívidas</h3><div class="tiles"><div><span>Saldo devedor</span><b>${brl(tot)}</b></div><div><span>Parcelas por mês</span><b>${brl(par)}</b></div><div><span>Renda comprometida</span><b class="${pc > 30 ? 'neg' : 'pos'}">${m.r ? Math.round(pc) + '%' : '—'}</b></div></div>
     <div class="small muted" style="margin-top:8px">${pc > 30 ? 'Atenção: o ideal é manter as parcelas de dívidas abaixo de 30% da renda.' : 'Parcelas dentro do limite saudável de 30% da renda.'}</div></div>
+    ${dividaCatCard()}
     ${db.dividas.map(d => { const pg = divPagas(d), p = Math.min(100, pg / d.parcelas * 100);
       return `<div class="card" data-act="editdiv" data-id="${d.id}" style="cursor:pointer"><div class="inst-top"><b style="font-family:Fraunces,serif;font-size:1.05rem">${esc(d.nome)}</b><span>${brl(divSaldo(d))}</span></div><div class="small muted" style="margin-bottom:8px">${esc(d.tipo)} · ${esc(d.credor)} · juros ${String(d.taxa).replace('.', ',')}% a.m.</div>
         <div class="bar"><i style="width:${p}%"></i></div><div class="small muted" style="margin-top:6px">${Math.min(pg, d.parcelas)} de ${d.parcelas} parcelas pagas · ${d.parcelas - Math.min(pg, d.parcelas)} restantes · ${brl(d.valorParcela)}/mês · termina em ${fimDiv(d)}</div></div>`; }).join('') || '<div class="empty">Nenhuma dívida cadastrada. Cadastre financiamentos e empréstimos para acompanhar o saldo devedor e simular a quitação.</div>'}
@@ -1194,12 +1215,13 @@ function divSheet(id) {
     <div class="two"><div class="field"><label>Tipo</label><select id="d-tipo">${opts(tp, f('tipo', 'Financiamento'))}</select></div><div class="field"><label>Credor</label><input id="d-cred" placeholder="Banco" value="${d ? esc(d.credor) : ''}"></div></div>
     <div class="two"><div class="field"><label>Nº de parcelas</label><input id="d-n" type="number" min="1" value="${f('parcelas', '')}"></div><div class="field"><label>Valor da parcela</label><input id="d-p" inputmode="decimal" value="${d ? String(d.valorParcela).replace('.', ',') : ''}"></div></div>
     <div class="two"><div class="field"><label>Juros (% ao mês)</label><input id="d-t" inputmode="decimal" value="${d ? String(d.taxa).replace('.', ',') : ''}"></div><div class="field"><label>Dia do vencimento</label><select id="d-dia">${opts(Array.from({ length: 31 }, (_, i) => [i + 1, 'Dia ' + (i + 1)]), f('dia', 10))}</select></div></div>
+    <div class="field"><label>Categoria do gasto</label><select id="d-cat">${catOpts('out', d && d.cat ? d.cat : 'divida')}</select></div>
     <div class="two"><div class="field"><label>Conta que paga</label><select id="d-conta">${accOpts(d ? d.conta : db.accounts[0].id)}</select></div><div class="field"><label>Parcelas já pagas antes do app</label><input id="d-pa" type="number" min="0" value="${f('pagasAntes', 0)}"></div></div>
     ${d ? `<div class="prevbox"><b>Saldo devedor estimado: ${brl(divSaldo(d))}</b><br>${divPagas(d)} de ${d.parcelas} pagas · termina em ${fimDiv(d)}</div><div class="xrow"><button class="btn ghost sm" data-act="simdiv" data-id="${d.id}">Simular quitação</button><button class="btn ghost sm" data-act="amortdiv" data-id="${d.id}">Amortizar</button></div>` : ''}
     <div class="actions">${d ? '<button class="btn danger" id="d-del">Excluir</button>' : ''}<button class="btn" id="d-ok">Salvar</button></div>`);
   if (d) $('#d-del').onclick = () => { db.dividas = db.dividas.filter(x => x.id !== d.id); save(); closeSheet(); render(); toast('Dívida excluída'); };
   $('#d-ok').onclick = () => { const nome = $('#d-nome').value.trim(), n = +$('#d-n').value, p = num($('#d-p').value), t = num($('#d-t').value); if (!nome || !(n > 0) || !(p > 0)) return toast('Informe nome, parcelas e valor da parcela');
-    const o = { nome, tipo: $('#d-tipo').value, credor: $('#d-cred').value.trim() || '—', parcelas: n, valorParcela: p, taxa: isNaN(t) ? 0 : t, dia: +$('#d-dia').value, conta: $('#d-conta').value, pagasAntes: +$('#d-pa').value || 0 };
+    const o = { nome, tipo: $('#d-tipo').value, credor: $('#d-cred').value.trim() || '—', parcelas: n, valorParcela: p, taxa: isNaN(t) ? 0 : t, dia: +$('#d-dia').value, conta: $('#d-conta').value, pagasAntes: +$('#d-pa').value || 0, cat: $('#d-cat').value };
     if (d) Object.assign(d, o); else db.dividas.push({ id: 'd' + Date.now(), ...o }); save(); closeSheet(); render(); toast('Dívida salva'); };
 }
 function simDivSheet(id) {
@@ -2112,7 +2134,7 @@ ACT.orcall = (b, d) => { db.prefs.orcAberto = {}; gruposOut().forEach(g => { db.
 function vBud() {
   const gp = gastosPorCat(fluxMonth()), outs = catsAtivas('out'), com = outs.filter(c => db.budgets[c.id] > 0);
   const lim = com.reduce((s, c) => s + db.budgets[c.id], 0), gas = com.reduce((s, c) => s + (gp[c.id] || 0), 0), p = lim ? Math.min(100, gas / lim * 100) : 0;
-  const topo = com.length ? `<div class="card"><div class="small muted">Gasto no mês nas categorias com limite</div><div style="font-family:Fraunces,serif;font-size:1.8rem;color:var(--olive-dark)">${brl(gas)} <span class="small muted" style="font-family:Inter">de ${brl(lim)}</span></div>
+  const topo = com.length ? `<div class="card"><div class="small muted">Gasto no mês nas categorias com limite</div><div class="numbig">${brl(gas)} <span class="small muted">de ${brl(lim)}</span></div>
       <div class="bar" style="margin:10px 0 6px"><i class="${gas > lim ? 'over' : p > 85 ? 'warn' : ''}" style="width:${p}%"></i></div>
       <div class="small ${lim - gas < 0 ? 'neg' : 'muted'}">${lim - gas >= 0 ? `Ainda disponível: ${brl(lim - gas)}` : `Estourou ${brl(gas - lim)}`}</div></div>`
     : `<div class="card"><h3>Monte seu orçamento</h3><p class="small muted" style="margin:4px 0 0">Defina um teto mensal para as categorias em que você quer controlar os gastos. Abra um grupo e toque em uma categoria para colocar o limite.</p></div>`;
