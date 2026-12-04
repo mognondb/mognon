@@ -310,13 +310,20 @@ svg.bklogo,svg.bklogo *{stroke:none}svg.bklogo path{stroke:#fff;stroke-width:2;f
 .mini[data-act]{border-radius:8px}
 
 /* ---------- Orçamento em grupos ---------- */
-.orcg{border-bottom:1px solid var(--border);padding:2px 0}.orcg:last-child{border-bottom:0}
-.orcg-h{display:flex;align-items:center;gap:10px;padding:12px 0;cursor:pointer;-webkit-user-select:none;user-select:none}
-.orcg-h .chev{width:18px;text-align:center;font-size:1.3rem;line-height:1;color:var(--muted);transition:transform .18s}
+.orcg{background:var(--card);border:1px solid var(--border);border-radius:16px;margin-bottom:10px;padding:12px 14px;box-shadow:var(--shadow)}
+.orcg-h{display:flex;align-items:center;gap:12px;cursor:pointer;-webkit-user-select:none;user-select:none}
+.orcg-ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;color:#fff;font-style:normal;font-weight:600;font-size:.95rem;flex:none}
+.orcg-h .mid{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.25}.orcg-h .mid b{font-weight:600;font-size:.98rem}
+.orcg-h .val{text-align:right;white-space:nowrap;display:flex;flex-direction:column;line-height:1.25}.orcg-h .val b{font-size:.98rem}
+.orcg-h .chev{font-size:1.4rem;line-height:1;color:var(--muted);transition:transform .18s;width:14px;text-align:center}
 .orcg.open .orcg-h .chev{transform:rotate(90deg)}
-.orcg-h .mid{flex:1;min-width:0;display:flex;flex-direction:column}.orcg-h .mid b{font-weight:600}
-.orcg-h .val{text-align:right;white-space:nowrap}
-.orcg-bar{margin:-4px 0 8px 28px}
-.orcg-b{margin:0 0 8px 28px;border-left:2px solid var(--border);padding-left:10px}
-.bud.sub{padding:9px 0}
-.bud.sub .top{gap:10px}.bud.sub .top b{min-width:0}.bud.sub .top span{white-space:nowrap}
+.orcg-bar{margin:10px 0 0}
+.bar.thin{height:5px}
+.orcg-b{margin-top:10px;padding-top:4px;border-top:1px solid var(--border)}
+.orc-r{padding:8px 0;cursor:pointer}
+.orc-t{display:flex;justify-content:space-between;gap:10px;font-size:.9rem;margin-bottom:5px}
+.orc-t em{font-style:normal;white-space:nowrap}.orc-t small{color:var(--muted);font-size:.78rem}
+.orc-sem{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:8px}
+.chipb{border:1px dashed var(--border);background:transparent;border-radius:999px;padding:5px 11px;font-size:.8rem;color:var(--olive-dark)}
+.chipb:active{background:var(--bg-alt)}
+.orc-tools{display:flex;gap:8px;justify-content:flex-end;margin:0 0 10px}.orc-tools .chipb{border-style:solid;background:var(--card)}
