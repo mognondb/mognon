@@ -347,3 +347,5 @@ body{font-variant-numeric:tabular-nums lining-nums}
 .qrow .two:last-of-type{grid-template-columns:1fr}
 .qrow input[type=month],.qrow input[type=date]{width:100%}
 .qseg{display:flex}.qseg button{flex:1;font-size:.82rem;padding:9px 4px}
+.rcbox{margin:2px 0 14px;padding:10px 12px;border:1px solid var(--line,#e6e1d6);border-radius:12px;background:var(--card)}
+.rcbox .chk{margin:0 0 6px}.rcbox .field{margin:6px 0}
