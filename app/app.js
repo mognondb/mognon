@@ -496,7 +496,8 @@ function header() {
   const eye = `<button class="iconbtn" data-act="eye" aria-label="${HIDE ? 'Mostrar valores' : 'Ocultar valores'}">${HIDE ? ICON.eyeoff : ICON.eye}</button>`;
   $('#top').innerHTML = `<h2>${titles[tab]}</h2><div class="hr">${tab === 'home' || tab === 'acc' ? eye : ''}${tab === 'home' ? `<button class="iconbtn" data-act="bell" aria-label="Alertas" style="position:relative">${ICON.bell}${na ? `<i class="nb">${na}</i>` : ''}</button><button class="iconbtn" data-act="custom" aria-label="Personalizar painel">${ICON.sliders}</button>` : ''}${showM ? `<div class="month"><button data-act="mprev" aria-label="Mês anterior">${ICON.left}</button><span>${MESES[ym.m].slice(0, 3)} ${ym.y}</span><button data-act="mnext" aria-label="Próximo mês">${ICON.right}</button></div>` : ''}</div>`;
   const T = (k, l, i) => `<button class="${tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${ICON[i]}${l}</button>`;
-  $('#tabs').innerHTML = T('home', 'Painel', 'home') + T('tx', 'Lançamentos', 'list') + `<button class="tab-plus" data-act="quick" aria-label="Novo lançamento">${ICON.plus}</button>` + T('acc', 'Contas', 'wallet') + T('plan', 'Planejar', 'pie') + T('more', 'Mais', 'more');
+  $('#fab').innerHTML = ICON.plus;
+  $('#tabs').innerHTML = T('home', 'Painel', 'home') + T('tx', 'Lançamentos', 'list') + T('acc', 'Contas', 'wallet') + T('plan', 'Planejar', 'pie') + T('more', 'Mais', 'more');
 }
 function render() {
   header();

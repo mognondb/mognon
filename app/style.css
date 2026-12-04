@@ -70,8 +70,6 @@ svg{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-l
 .chips{display:flex;gap:8px;margin-bottom:6px}
 .chip{border:1px solid var(--border);background:var(--card);border-radius:999px;padding:6px 14px;font-size:.82rem;font-weight:500}
 .chip.on{background:var(--olive-dark);border-color:var(--olive-dark);color:#fff}
-.fab{position:absolute;right:20px;bottom:86px;width:54px;height:54px;border-radius:50%;border:0;background:var(--gold);color:#fff;display:grid;place-items:center;box-shadow:0 8px 20px rgba(177,138,82,.5);z-index:5}
-.fab svg{width:24px;height:24px;stroke:#fff;stroke-width:2.2}
 .bar{height:9px;background:var(--bg-alt);border-radius:99px;overflow:hidden}
 .bar i{display:block;height:100%;border-radius:99px;background:var(--olive)}
 .bar i.warn{background:var(--gold)}.bar i.over{background:var(--red)}
@@ -201,8 +199,8 @@ svg{stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-l
 .field textarea{width:100%;border:1px solid var(--border);border-radius:12px;padding:11px 12px;background:var(--card);font:inherit;min-height:70px}
 html[data-theme=dark] .ccard,html[data-theme=dark] .card.cm{box-shadow:none}
 html[data-theme=dark] .note p,html[data-theme=dark] .note li{color:#c9c9c0}
-.tab-plus{flex:0 0 auto!important;width:54px;height:54px;border-radius:50%!important;background:var(--gold)!important;margin:-24px 4px 0;box-shadow:0 8px 18px rgba(177,138,82,.5);justify-content:center}
-.tab-plus svg{stroke:#fff!important;width:26px!important;height:26px!important;stroke-width:2.3}
+.fab{position:absolute;right:16px;bottom:88px;z-index:20;width:56px;height:56px;border-radius:50%;border:0;background:var(--gold);box-shadow:0 8px 18px rgba(177,138,82,.5);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.fab svg{stroke:#fff;width:26px;height:26px;stroke-width:2.3}
 #tabs button{min-width:0}
 .iconbtn.sm{width:32px;height:32px}
 .nb{position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;font:600 .62rem Inter;font-style:normal;min-width:16px;height:16px;border-radius:99px;display:grid;place-items:center;padding:0 4px}
@@ -260,3 +258,5 @@ html[data-theme=dark] .note p,html[data-theme=dark] .note li{color:#c9c9c0}
 @media print{body>*:not(#printarea){display:none!important}#printarea{display:block!important;padding:20px;font-family:Inter,sans-serif;color:#000}#printarea table{width:100%;border-collapse:collapse}#printarea th,#printarea td{border-bottom:1px solid #ccc;padding:5px;text-align:left;font-size:12px}#printarea .n{text-align:right}}
 .meib{background:#2f6f8f;color:#fff;border-radius:4px;padding:0 5px;font-size:.66rem;font-weight:600;letter-spacing:.03em}
 .pro{background:var(--gold);color:#fff;border-radius:4px;padding:1px 6px;font-size:.62rem;font-weight:700;letter-spacing:.06em;vertical-align:middle}
+
+#view{padding-bottom:96px}
