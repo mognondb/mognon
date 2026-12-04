@@ -1,0 +1,14 @@
+// Servidor local de desenvolvimento: o Worker real sobre um D1 emulado (SQLite em memória).
+// Uso: node dev-server.mjs [porta]   (e-mail liberado: dev@local, senha livre com 8+ caracteres)
+import http from 'node:http';
+import { readFileSync } from 'node:fs';
+import worker from './src/index.js';
+import { createD1 } from './src/d1shim.js';
+const sql = readFileSync(new URL('./migrations/0001_init.sql', import.meta.url), 'utf8');
+export const env = { DB: createD1([sql]), AUTH_PEPPER: 'dev', ALLOWED_ORIGIN: process.env.ALLOWED_ORIGIN || 'http://localhost:8080', PBKDF2_ITER: '1000', SIGNUP_EMAILS: process.env.SIGNUP_EMAILS || 'dev@local.com', PRO_EMAILS: process.env.PRO_EMAILS || 'dev@local.com' };
+const port = +process.argv[2] || 8788;
+http.createServer(async (rq, rs) => {
+  const chunks = []; for await (const c of rq) chunks.push(c);
+  const r = await worker.fetch(new Request('http://localhost:' + port + rq.url, { method: rq.method, headers: rq.headers, body: ['GET', 'HEAD'].includes(rq.method) ? undefined : Buffer.concat(chunks) }), env);
+  rs.writeHead(r.status, Object.fromEntries(r.headers)); rs.end(Buffer.from(await r.arrayBuffer()));
+}).listen(port, () => console.log('API de desenvolvimento em http://localhost:' + port));

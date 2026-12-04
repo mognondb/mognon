@@ -1,0 +1,19 @@
+name = "cm-financas-api"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cm-financas"
+database_id = "66b9d912-156a-4e80-9da5-687b3d75c8c6"
+migrations_dir = "migrations"
+
+[vars]
+# ALLOWED_ORIGIN, SIGNUP_EMAILS e PRO_EMAILS são passados pelo deploy.sh (--var), sem ficar no repositório.
+PBKDF2_ITER = "100000"
+# Login por código de e-mail (opcional): MAIL_FROM = "CM Finanças <no-reply@SEU-DOMINIO>" + segredo RESEND_API_KEY
+
+# Segredos (não ficam neste arquivo):
+#   npx wrangler secret put AUTH_PEPPER
+#   npx wrangler secret put RESEND_API_KEY
+#   npx wrangler secret put BILLING_WEBHOOK_SECRET
