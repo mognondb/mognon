@@ -145,7 +145,22 @@ function ensureCats(d) {
 const catUsos = id => db.tx.filter(t => t.cat === id || (t.parts || []).some(p => p.cat === id)).length + db.compras.filter(c => c.cat === id).length + db.recorr.filter(r => r.cat === id).length;
 
 const catOf = id => { const c = CATS.find(x => x.id === id) || CATS.find(x => x.id === 'outros'); const o = db && db.prefs && db.prefs.catColors && db.prefs.catColors[c.id]; return o ? { ...c, cor: o } : c; };
-const sugere = desc => { const d = desc.toLowerCase(); for (const [re, id] of REGRAS) if (new RegExp(re).test(d) && CATS.some(c => c.id === id)) return id; return null; };
+const REGRAS2 = [
+  [/\b(celesc|cemig|enel|copel|cpfl|equatorial|energisa|light|neoenergia|sabesp|sanepar|copasa|casan|embasa|comgas|naturgy)\b|energia el|conta de (luz|agua)/, ['luz', 'moradia']],
+  [/\b(vivo|claro|tim|oi|net|algar)\b|telefon|fibra|banda larga/, ['internet', 'moradia']],
+  [/\bcondominio\b|\bcondom\b/, ['condom', 'moradia']], [/\baluguel\b|\blocacao\b/, ['moradia']],
+  [/\b(ipiranga|shell|petrobras|br mania|posto)\b|combustiv|gasolina/, ['combust', 'transp']],
+  [/\b(uber|99 ?pop|99app|cabify|metro|bilhete unico|onibus)\b/, ['transp']], [/sem parar|conectcar|pedagio|estacionamento|\bestapar\b/, ['estacion', 'transp']],
+  [/\b(ifood|rappi|uber eats|aiqfome)\b/, ['delivery', 'restaur']], [/\b(netflix|spotify|disney|hbo|max|prime video|youtube|deezer|globoplay|apple\.com|icloud|google (one|storage))\b/, ['streaming', 'assin']],
+  [/\b(drogasil|droga raia|raia|pacheco|pague menos|panvel|drogaria|farmac\w*)\b/, ['farmacia', 'saude']], [/\b(unimed|amil|bradesco saude|sulamerica|hapvida)\b/, ['planosaude', 'saude']],
+  [/\b(smart ?fit|bluefit|academia|gympass|totalpass)\b/, ['academia', 'saude']], [/petz|cobasi|petlove|veterinar/, ['pets']],
+  [/\b(rend pago|rendimentos?|rend\.? )\b|\b(cdb|lci|lca)\b|tesouro|dividendo|juros sobre capital/, ['rendim']],
+  [/\b(tarifa|tar\.?|anuidade|mensalidade (do )?cartao|pacote de servicos|iof)\b/, ['tarifas', 'outros']],
+  [/\b(das|darf|iptu|ipva|imposto|receita federal|gps)\b/, ['impostos']],
+  [/\b(salario|folha de pagamento|pagamento de salario|proventos|13o)\b/, ['salario']],
+];
+const sugere = desc => { const d = Extrato.norm(desc); for (const [re, ids] of REGRAS2) if (re.test(d)) { const id = ids.find(i => CATS.some(c => c.id === i)); if (id) return id; } return sugereBase(desc); };
+const sugereBase = desc => { const d = desc.toLowerCase(); for (const [re, id] of REGRAS) if (new RegExp(re).test(d) && CATS.some(c => c.id === id)) return id; return null; };
 
 /* ---------- Personalização ---------- */
 const WIDGETS = [
@@ -1495,13 +1510,32 @@ function impLoad(texto, nome, o = {}) {
   impBuild(); sub = 'import'; tab = 'more'; goTop = true; render();
 }
 function impBuild() { imp.linhas = imp.r.linhas.map((l, i) => ({ i, data: l.data, desc: l.desc, base: l.valor, id: l.id, cat: null, edited: false, sel: true })); impAnalisa(); }
+/** Histórico aprendido: lançamentos e compras já salvos (exceto os ainda sem classificação) + correções feitas nesta importação. */
+function impHistorico() {
+  const itens = [];
+  db.tx.forEach(t => { if (t.cat && t.cat !== 'outros' && t.cat !== 'extra' && t.valor && !t.previsto) itens.push({ desc: t.desc, v: t.valor, cat: t.cat }); });
+  db.compras.forEach(c => { if (c.cat && c.cat !== 'outros' && c.total) itens.push({ desc: c.desc, v: c.estorno ? c.total : -c.total, cat: c.cat }); });
+  const ind = Aprende.construir(itens); (imp.aprendido || []).forEach(x => Aprende.adicionar(ind, x)); return ind;
+}
+function impCatLinha(l, isCard) {
+  imp.ind = imp.ind || impHistorico(); l.why = null;
+  const ok = id => CATS.some(c => c.id === id), tipo = id => (CATS.find(c => c.id === id) || {}).tipo;
+  const k = impKey(l.desc), p = Aprende.prever(imp.ind, l.desc, l.valor);
+  if (l.hint === 'fatura') l.cat = 'fatura';
+  else if (p && ok(p.cat)) { l.cat = p.cat; l.why = p.why; }
+  else if (!Aprende.ehTransf(l.desc) && db.regras[k] && ok(db.regras[k])) l.cat = db.regras[k];
+  else l.cat = sugere(l.desc) || (l.valor > 0 && !isCard ? 'extra' : 'outros');
+  if (l.valor > 0 && ok(l.cat) && tipo(l.cat) === 'out' && !isCard) l.cat = 'extra'; if (l.valor < 0 && tipo(l.cat) === 'in') l.cat = 'outros';
+  if (l.cat === 'outros' || l.cat === 'extra') l.why = null;
+}
 function impAnalisa() {
+  imp.ind = null;
   const isCard = impIsCard(), id = impTargetId(); db.regras = db.regras || {};
   if (isCard && !imp.invTouched && imp.r.tipo === 'csv') { const nz = imp.linhas.filter(l => !PAG_RE.test(impNorm(l.desc))); imp.invert = nz.length > 0 && nz.filter(l => l.base > 0).length / nz.length > .6; }
   imp.linhas.forEach(l => { l.valor = imp.invert ? -l.base : l.base; l.dup = null; l.ign = null; l.hint = null;
     if (isCard && l.valor > 0 && PAG_RE.test(impNorm(l.desc))) l.ign = 'pagamento da fatura';
     if (!isCard && l.valor < 0 && db.cards.length && FAT_RE.test(impNorm(l.desc))) l.hint = 'fatura';
-    if (!l.edited) { const k = impKey(l.desc); l.cat = l.hint === 'fatura' ? 'fatura' : db.regras[k] || sugere(l.desc) || (l.valor > 0 && !isCard ? 'extra' : 'outros'); if (l.valor > 0 && CATS.find(c => c.id === l.cat) && CATS.find(c => c.id === l.cat).tipo === 'out' && !isCard) l.cat = 'extra'; if (l.valor < 0 && (CATS.find(c => c.id === l.cat) || {}).tipo === 'in') l.cat = 'outros'; } });
+    if (!l.edited) impCatLinha(l, isCard); });
   // duplicidade contra o que já existe no destino
   const ex = isCard ? db.compras.filter(c => c.cartao === id && c.n === 1).map(c => ({ data: c.data, cents: impCents(-c.total), desc: c.desc, fitid: c.fitid })) : db.tx.filter(t => t.conta === id && !t.previsto).map(t => ({ data: t.data, cents: impCents(t.valor), desc: t.desc, fitid: t.fitid }));
   const fit = new Set(ex.filter(e => e.fitid).map(e => e.fitid)), cnt = {}; ex.forEach(e => { const k = `${e.data}|${e.cents}|${impNorm(e.desc)}`; cnt[k] = (cnt[k] || 0) + 1; });
@@ -1530,7 +1564,7 @@ function impPreview() {
     ${isCard ? `<label class="chk"><input type="checkbox" id="imp-inv" ${imp.invert ? 'checked' : ''}> Os gastos aparecem como valores positivos neste arquivo (inverter sinais)</label><div class="small muted">Cada linha do extrato do cartão vira uma compra à vista, na fatura em que a data cai. Pagamentos da fatura são ignorados.</div>` : `<label class="chk"><input type="checkbox" id="imp-inv" ${imp.invert ? 'checked' : ''}> Inverter sinais (as saídas aparecem como valores positivos)</label>`}
     ${imp.r.info && imp.r.info.saldo ? `<div class="small muted" style="margin-top:6px">Saldo informado no arquivo: <b>${brl(imp.r.info.saldo.valor)}</b> em ${fmtD(imp.r.info.saldo.data)}</div>` : ''}${faturaPaga ? `<div class="small neg" style="margin-top:6px">${faturaPaga} compra(s) caem em faturas já pagas.</div>` : ''}</div>
   ${impCsvPanel()}<div class="impbar" id="imp-sum">${impSummary()}</div><div class="actions" style="margin:8px 0"><button class="btn sm ghost" data-act="impall">Marcar todos</button><button class="btn sm ghost" data-act="impnone">Desmarcar todos</button><button class="btn sm ghost" data-act="impnew">Só novos</button></div>
-  <div class="card" style="padding:4px 12px">${lista.slice(0, MAX).map(l => `<div class="ir ${l.sel ? '' : 'off'}"><label class="ir-top"><input type="checkbox" class="imp-sel" data-i="${l.i}" ${l.sel ? 'checked' : ''} ${l.ign ? 'disabled' : ''}><span class="ir-d">${esc(l.desc)}</span><b class="${l.valor > 0 ? 'pos' : ''}">${l.valor > 0 ? '+' : '−'}${brl(Math.abs(l.valor)).replace('R$ ', 'R$ ')}</b></label><div class="ir-b"><span class="muted">${fmtD(l.data)}</span>${badge(l)}${l.ign ? '' : `<select class="imp-cat" data-i="${l.i}">${impCatOpts(l)}</select>`}</div></div>`).join('')}${lista.length > MAX ? `<div class="small muted" style="padding:10px 0">Mostrando os ${MAX} primeiros. Os demais seguem a seleção padrão.</div>` : ''}</div>
+  <div class="card" style="padding:4px 12px">${lista.slice(0, MAX).map(l => `<div class="ir ${l.sel ? '' : 'off'}"><label class="ir-top"><input type="checkbox" class="imp-sel" data-i="${l.i}" ${l.sel ? 'checked' : ''} ${l.ign ? 'disabled' : ''}><span class="ir-d">${esc(l.desc)}</span><b class="${l.valor > 0 ? 'pos' : ''}">${l.valor > 0 ? '+' : '−'}${brl(Math.abs(l.valor)).replace('R$ ', 'R$ ')}</b></label><div class="ir-b"><span class="muted">${fmtD(l.data)}</span>${badge(l)}${l.ign ? '' : `<select class="imp-cat" data-i="${l.i}">${impCatOpts(l)}</select>`}</div><div class="ir-why small muted" id="why-${l.i}">${l.why && !l.edited ? '✓ ' + esc(l.why) : ''}</div></div>`).join('')}${lista.length > MAX ? `<div class="small muted" style="padding:10px 0">Mostrando os ${MAX} primeiros. Os demais seguem a seleção padrão.</div>` : ''}</div>
   <button class="btn ghost" style="width:100%;margin-top:10px" data-act="impcancel">Escolher outro arquivo</button>`;
 }
 function impPick() { if (!impTargetOk(imp && imp.target)) { } const log = db.importacoes || [];
@@ -1579,7 +1613,9 @@ document.addEventListener('change', e => { const t = e.target; if (!imp || !t) r
   if (t.id === 'imp-t') { imp.target = t.value; imp.invTouched = false; impAnalisa(); render(); }
   else if (t.id === 'imp-inv') { imp.invert = t.checked; imp.invTouched = true; imp.linhas.forEach(l => { l.edited = false; }); impAnalisa(); render(); }
   else if (t.classList.contains('imp-sel')) { imp.linhas[+t.dataset.i].sel = t.checked; t.closest('.ir').classList.toggle('off', !t.checked); $('#imp-sum').innerHTML = impSummary(); }
-  else if (t.classList.contains('imp-cat')) { const l = imp.linhas[+t.dataset.i]; l.cat = t.value; l.edited = true; } });
+  else if (t.classList.contains('imp-cat')) { const l = imp.linhas[+t.dataset.i]; l.cat = t.value; l.edited = true; l.why = null; $('#why-' + l.i).textContent = '';
+    (imp.aprendido = imp.aprendido || []).push({ desc: l.desc, v: l.valor, cat: l.cat, w: 3 }); imp.ind = null;
+    imp.linhas.forEach(o => { if (o === l || o.edited || o.ign) return; const antes = o.cat; impCatLinha(o, impIsCard()); if (o.cat !== antes) { const s = $('.imp-cat[data-i="' + o.i + '"]'); if (s) { s.innerHTML = impCatOpts(o); s.value = o.cat; } } const w = $('#why-' + o.i); if (w) w.textContent = o.why ? '✓ ' + o.why : ''; }); } });
 ACT.impall = () => { imp.linhas.forEach(l => { l.sel = !l.ign; }); };
 ACT.impnone = () => { imp.linhas.forEach(l => { l.sel = false; }); };
 ACT.impnew = () => { imp.linhas.forEach(l => { l.sel = !l.ign && !l.dup; }); };
