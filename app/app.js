@@ -333,6 +333,7 @@ applyTheme();
 /* ---------- Derivados ---------- */
 let pessoa = 'all', showSearch = false, tab = 'home', sub = null, ym = { y: today.getFullYear(), m: today.getMonth() };
 let filtro = 'todos', busca = '', acc = 'all', accSeg = 'contas', planSeg = 'orc', det = null, fk = null, impAcc = null, goTop = false;
+const compKey = t => t.comp || t.data.slice(0, 7);
 const monthOf = t => t.data.slice(0, 7) === ymKey(ym.y, ym.m);
 const isFlux = t => !t.transf && !t.fatura && !t.invest && !t.reemb && !t.ret && !(meiOn() && empOf(t));
 const pfContas = () => db.accounts.filter(a => !(meiOn() && a.mei));
@@ -383,7 +384,7 @@ const txItem = t => {
   else if (t.reemb) { av = `<div class="dot" style="background:#7d9a6b">${ICON.swap}</div>`; sub = `Reembolso recebido · ${org}`; cls = 'pos'; }
   else { const c = catOf(t.cat); av = dot(c); sub = `${esc(c.nome)}${t.estorno ? ' · estorno' : ''} · ${org}`; cls = t.valor > 0 ? 'pos' : ''; }
   const quem = db.prefs.familia && !t.previsto ? ` · ${esc(pessoaNome(quemOf(t)))}` : '';
-  const tg = (t.rachar > 1 ? `<u>dividido por ${t.rachar}</u>` : '') + (t.parts ? '<u>dividido em categorias</u>' : '') + (t.portador ? `<u>adicional ${esc(((cardOf(t.cartao) || { adicionais: [] }).adicionais.find(x => x.id === t.portador) || {}).nome || '')}</u>` : '') + (t.tags || []).map(x => `<u>#${esc(x)}</u>`).join('') + (t.anexo ? `<u>${ICON.clip} comprovante</u>` : '');
+  const tg = (t.rachar > 1 ? `<u>dividido por ${t.rachar}</u>` : '') + (t.parts ? '<u>dividido em categorias</u>' : '') + (t.conc ? '<u>quebrado</u>' : '') + (t.comp && t.comp !== t.data.slice(0, 7) ? `<u>competência ${mesAno(t.comp)}</u>` : '') + (t.venc ? `<u>vence ${fmtD(t.venc)}</u>` : '') + (t.portador ? `<u>adicional ${esc(((cardOf(t.cartao) || { adicionais: [] }).adicionais.find(x => x.id === t.portador) || {}).nome || '')}</u>` : '') + (t.tags || []).map(x => `<u>#${esc(x)}</u>`).join('') + (t.anexo ? `<u>${ICON.clip} comprovante</u>` : '');
   const v = t.rachar > 1 && t.valor < 0 ? `<div class="val">${sg}${brl(Math.abs(t.valor))}<small>sua parte ${brl(Math.abs(t.valor) / t.rachar)}</small></div>` : `<div class="val ${cls}">${sg}${brl(Math.abs(t.valor))}</div>`;
   return `<div class="item" ${act}>${av}<div class="mid"><b>${esc(t.desc)}</b><span>${sub}${quem}</span>${tg ? `<span class="tags">${tg}</span>` : ''}</div>${v}${extra}</div>`;
 };
@@ -711,7 +712,7 @@ function alertas() {
       if (dd < 0) push('danger', `Fatura ${c.nome} (${mesAno(k)}) vencida há ${-dd} dia${-dd > 1 ? 's' : ''}: ${brl(fi.total)}`, 'card:' + c.id);
       else if (dd <= 7) push('warn', `Fatura ${c.nome} vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'}: ${brl(fi.total)}`, 'card:' + c.id); });
     const pct = Math.round(st.usado / c.limite * 100); if (pct >= 80) push(pct >= 100 ? 'danger' : 'warn', `Limite do ${c.nome} em ${pct}% (disponível ${brl(st.disp)})`, 'card:' + c.id); });
-  const gp = gastosPorCat(allTx().filter(t => t.data.slice(0, 7) === key));
+  const gp = gastosPorCat(allTx().filter(t => compKey(t) === key));
   CATS.filter(c => c.tipo === 'out' && db.budgets[c.id]).forEach(c => { const pc = (gp[c.id] || 0) / db.budgets[c.id] * 100; if (pc >= 100) push('danger', `Orçamento de ${c.nome} estourado (${Math.round(pc)}%)`, 'orc'); else if (pc >= 85) push('warn', `Orçamento de ${c.nome} em ${Math.round(pc)}%`, 'orc'); });
   occsValidas(key).filter(o => !o.real).forEach(o => { const dd = diffDays(TODAY, o.data), t = occPseudo(o); if (t.valor > 0) return;
     if (dd < 0) push('danger', `${t.desc} venceu há ${-dd} dia${-dd > 1 ? 's' : ''} (${brl(-t.valor)})`, 'agenda'); else if (dd <= 3) push('warn', `${t.desc} vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} (${brl(-t.valor)})`, 'agenda'); });
@@ -855,7 +856,7 @@ function txSheet(o = {}) {
       <div class="field"><label>Tags (separadas por vírgula)</label><input id="f-tags" placeholder="Ex.: trabalho, viagem, família" value="${esc(S.tags)}"></div>${dividir}
       <div class="field"><label>Comprovante</label>${S.anexo ? `<div class="anx"><span>${ICON.clip} ${esc(S.anexo.nome)}</span><button type="button" class="btn sm ghost" id="an-ver">Ver</button><button type="button" class="btn sm danger" id="an-del">Remover</button></div>` : '<input type="file" id="an-file" accept="image/*,application/pdf">'}</div>`;
     }
-    const extras = !editing ? '' : [cp && cp.n > 1 && !cp.ant ? `<button class="btn ghost sm" data-act="antecip" data-id="${cp.id}">Antecipar parcelas</button>` : '', cp && !cp.estorno ? `<button class="btn ghost sm" data-act="estorno" data-id="${cp.id}">Registrar estorno</button>` : '',
+    const extras = !editing ? '' : [t && !t.transf && !t.fatura && !t.parts ? `<button class="btn ghost sm" data-act="quebrar" data-id="${t.id}">${t.conc ? 'Editar quebra' : 'Quebrar em vários'}</button>` : '', cp && cp.n > 1 && !cp.ant ? `<button class="btn ghost sm" data-act="antecip" data-id="${cp.id}">Antecipar parcelas</button>` : '', cp && !cp.estorno ? `<button class="btn ghost sm" data-act="estorno" data-id="${cp.id}">Registrar estorno</button>` : '',
       src && src.rachar > 1 && !src.reembolsado ? `<button class="btn ghost sm" data-act="reemb" data-id="${src.id}">Registrar reembolso</button>` : ''].join('');
     sheet(`<h3>${editing ? (cp ? 'Editar compra no cartão' : 'Editar lançamento') : 'Novo lançamento'}<button data-act="close">×</button></h3>
       ${editing ? '' : `<div class="seg" id="seg"><button class="out ${S.tipo === 'out' ? 'on' : ''}" data-t="out">Despesa</button><button class="in ${S.tipo === 'in' ? 'on' : ''}" data-t="in">Receita</button><button class="${S.tipo === 'transf' ? 'on' : ''}" data-t="transf">Transferir</button></div>`}
@@ -896,7 +897,7 @@ function txSheet(o = {}) {
       if (S.tipo === 'out' && S.modo === 'parts') { const ps = S.parts.map(p => ({ cat: p.cat, valor: num(p.valor) || 0 })).filter(p => p.valor > 0), tot = ps.reduce((s, p) => s + p.valor, 0); if (ps.length < 2 || Math.abs(tot - v) >= 0.01) return toast('A soma das categorias precisa ser igual ao valor total'); ex.parts = ps; }
       db.tx = db.tx.filter(x => !t || x.id !== t.id); db.compras = db.compras.filter(x => !cp || x.id !== cp.id);
       if (S.forma.startsWith('c:')) { const c = { id: cp ? cp.id : 'p' + Date.now(), cartao: S.forma.slice(2), data, desc: S.desc.trim(), total: v, n: +S.n || 1, cat: S.cat, ...ex }; if (S.portador) c.portador = S.portador; if (cp && cp.ant && c.n === cp.n) c.ant = cp.ant; if (cp && cp.estorno) c.estorno = true; db.compras.push(c); }
-      else db.tx.push({ id: t ? t.id : 't' + Date.now(), data, desc: S.desc.trim(), valor: S.tipo === 'in' ? v : -v, cat: S.cat, conta: S.forma.slice(2), ...(t && t.rec ? { rec: t.rec, recMes: t.recMes } : {}), ...(t && t.divida ? { divida: t.divida, recMes: t.recMes } : {}), ...ex }); }
+      else db.tx.push({ id: t ? t.id : 't' + Date.now(), data, desc: S.desc.trim(), valor: S.tipo === 'in' ? v : -v, cat: S.cat, conta: S.forma.slice(2), ...(t ? ['conc', 'concDesc', 'concCat', 'comp', 'venc'].reduce((m, k) => (t[k] ? { ...m, [k]: t[k] } : m), {}) : {}), ...(t && t.rec ? { rec: t.rec, recMes: t.recMes } : {}), ...(t && t.divida ? { divida: t.divida, recMes: t.recMes } : {}), ...ex }); }
     const dd = parseISO(data); ym = { y: dd.y, m: dd.m }; save(); closeSheet(); render(); toast(editing ? 'Lançamento atualizado' : S.tipo === 'transf' ? 'Transferência realizada' : 'Lançamento salvo');
   }
   draw();
@@ -976,6 +977,44 @@ function cardSheet(id) {
 }
 const porPortador = (c, fi) => { if (!c.adicionais || !c.adicionais.length) return ''; const m = {}; fi.parcelas.forEach(p => { const k = p.portador || ''; m[k] = (m[k] || 0) - p.valor; });
   return `<div class="byp"><span>Por portador:</span>${Object.entries(m).map(([k, v]) => `<b>${k ? esc((c.adicionais.find(a => a.id === k) || { nome: '?' }).nome) : 'Titular'}</b> ${brl(v)}`).join(' · ')}</div>`; };
+/** Quebra um lançamento (ex.: um PIX) em vários, cada um com categoria, competência e vencimento. Também edita uma quebra existente. */
+function quebraSheet(id) {
+  const t0 = db.tx.find(x => x.id === id); if (!t0) return;
+  const grupo = t0.conc ? db.tx.filter(x => x.conc === t0.conc) : [t0], sinal = t0.valor < 0 ? -1 : 1, want = sinal < 0 ? 'out' : 'in';
+  const total = Math.round(grupo.reduce((s, x) => s + Math.abs(x.valor), 0) * 100) / 100, desc0 = t0.conc ? (t0.concDesc || t0.desc) : t0.desc, cat0 = t0.conc ? (t0.concCat || t0.cat) : t0.cat;
+  const br = v => v ? String(v).replace('.', ',') : '', mk = t0.data.slice(0, 7);
+  let rows = t0.conc ? grupo.map(x => ({ desc: x.desc, valor: br(Math.abs(x.valor)), cat: x.cat, comp: x.comp || x.data.slice(0, 7), venc: x.venc || x.data })) : [{ desc: '', valor: '', cat: cat0, comp: mk, venc: t0.data }, { desc: '', valor: '', cat: want === 'in' ? 'extra' : 'outros', comp: mk, venc: t0.data }];
+  const ler = () => { const r = []; for (let i = 0; $('#q-d' + i); i++) r.push({ desc: $('#q-d' + i).value, valor: $('#q-v' + i).value, cat: $('#q-c' + i).value, comp: $('#q-m' + i).value, venc: $('#q-x' + i).value }); if (r.length) rows = r; };
+  const falta = () => Math.round((total - rows.reduce((s, r) => s + (num(r.valor) || 0), 0)) * 100) / 100;
+  const dif = () => { const f = falta(); return Math.abs(f) < 0.01 ? '<span class="pos">Soma confere com o valor original.</span>' : `<span class="neg">${f > 0 ? 'Faltam' : 'Sobram'} ${brl(Math.abs(f))}</span>`; };
+  const draw = () => {
+    sheet(`<h3>${t0.conc ? 'Editar quebra' : 'Quebrar lançamento'}<button data-act="close">×</button></h3>
+      <div class="card" style="padding:10px 14px;margin-bottom:10px"><b>${esc(desc0)}</b><div class="small muted">${fmtD(t0.data)} · ${accOf(t0.conta).nome}</div><div style="font-weight:600;margin-top:2px">${sinal < 0 ? '−' : '+'}${brl(total)}</div></div>
+      <p class="small muted">Divida em quantos lançamentos precisar. O saldo da conta não muda: só a identificação. Escolha para cada um a categoria, o mês de competência e o vencimento.</p>
+      ${rows.map((r, i) => `<div class="card qrow" style="padding:10px 12px;margin-bottom:8px">
+        <div class="field" style="margin-bottom:8px"><input id="q-d${i}" placeholder="Descrição (ex.: Aluguel, Condomínio)" value="${esc(r.desc)}"></div>
+        <div class="two"><div class="field"><label>Valor</label><input id="q-v${i}" inputmode="decimal" placeholder="0,00" value="${esc(r.valor)}"></div><div class="field"><label>Categoria</label><select id="q-c${i}">${catOpts(want, r.cat)}</select></div></div>
+        <div class="two"><div class="field"><label>Competência</label><input type="month" id="q-m${i}" value="${esc(r.comp)}"></div><div class="field"><label>Vencimento</label><input type="date" id="q-x${i}" value="${esc(r.venc)}"></div></div>
+        ${rows.length > 2 ? `<button type="button" class="btn ghost sm" data-qdel="${i}">Remover este</button>` : ''}</div>`).join('')}
+      <button type="button" class="btn ghost" id="q-add" style="width:100%;margin-bottom:8px">+ Adicionar lançamento</button>
+      <div class="small" id="q-dif" style="margin-bottom:10px">${dif()}</div>
+      <div class="actions">${t0.conc ? '<button class="btn ghost" id="q-un">Desfazer quebra</button>' : ''}<button class="btn" id="q-ok">Salvar quebra</button></div>`);
+    document.querySelectorAll('[id^=q-v]').forEach(e => e.oninput = () => { rows = (ler(), rows); $('#q-dif').innerHTML = dif(); });
+    $('#q-add').onclick = () => { ler(); const f = falta(); rows.push({ desc: '', valor: f > 0 ? br(f) : '', cat: rows[rows.length - 1].cat, comp: mk, venc: t0.data }); draw(); };
+    document.querySelectorAll('[data-qdel]').forEach(b => b.onclick = () => { ler(); rows.splice(+b.dataset.qdel, 1); draw(); });
+    const un = $('#q-un'); if (un) un.onclick = () => { const ids = new Set(grupo.map(x => x.id)); db.tx = db.tx.filter(x => !ids.has(x.id)); db.tx.push({ id: 't' + Date.now(), data: t0.data, desc: desc0, valor: sinal * total, cat: cat0, conta: t0.conta }); save(); closeSheet(); render(); toast('Quebra desfeita'); };
+    $('#q-ok').onclick = () => { ler();
+      const ps = rows.map(r => ({ ...r, v: num(r.valor) || 0 }));
+      if (ps.some(p => !(p.v > 0))) return toast('Preencha o valor de todos os lançamentos'); if (ps.some(p => !p.desc.trim())) return toast('Dê uma descrição a cada lançamento');
+      if (Math.abs(falta()) >= 0.01) return toast('A soma precisa ser igual ao valor original');
+      const g = 'q' + Date.now().toString(36), ids = new Set(grupo.map(x => x.id)), base = {}; if (t0.rec) { base.rec = t0.rec; base.recMes = t0.recMes; } if (t0.imp) base.imp = t0.imp;
+      const fit = (grupo.find(x => x.fitid) || {}).fitid; db.tx = db.tx.filter(x => !ids.has(x.id));
+      ps.forEach((p, i) => db.tx.push({ id: 't' + Date.now() + 'q' + i, data: t0.data, desc: p.desc.trim(), valor: sinal * p.v, cat: p.cat, conta: t0.conta, conc: g, concDesc: desc0, concCat: cat0, ...(i === 0 && fit ? { fitid: fit } : {}), ...(p.comp ? { comp: p.comp } : {}), ...(p.venc ? { venc: p.venc } : {}), ...base }));
+      save(); closeSheet(); render(); toast(`Lançamento quebrado em ${ps.length}`); };
+  };
+  draw();
+}
+ACT.quebrar = (b, d) => quebraSheet(d.id);
 ACT.antecip = (b, d) => antecipSheet(d.id); ACT.estorno = (b, d) => estornoSheet(d.id); ACT.reemb = (b, d) => reembSheet(d.id);
 
 /* ---------- Dívidas, investimentos e patrimônio ---------- */
@@ -1141,7 +1180,7 @@ function saude() {
   ind.push({ id: 'res', nome: 'Reserva de emergência', peso: 25, score: clamp(meses / 6), valor: meses.toFixed(1).replace('.', ',') + ' meses de gastos', meta: 'meta: 6 meses ou mais', dica: 'Monte uma reserva em aplicação com liquidez diária até cobrir 6 meses de despesas.' });
   const L = pfCards().reduce((s, c) => s + c.limite, 0), U = pfCards().reduce((s, c) => s + cardStats(c).usado, 0), uso = L ? U / L : 0;
   ind.push({ id: 'lim', nome: 'Uso do limite dos cartões', peso: 15, score: L ? lin(uso, .30, .80) : 1, valor: L ? Math.round(uso * 100) + '% do limite' : 'sem cartões', meta: 'meta: até 30%', dica: 'Evite concentrar parcelas no cartão: antecipe parcelas com desconto e mantenha folga de limite.' });
-  const gp = gastosPorCat(allTx().filter(t => t.data.slice(0, 7) === key)), cs = CATS.filter(c => c.tipo === 'out' && db.budgets[c.id] && (gp[c.id] || 0) > 0), ok = cs.filter(c => gp[c.id] <= db.budgets[c.id]).length;
+  const gp = gastosPorCat(allTx().filter(t => compKey(t) === key)), cs = CATS.filter(c => c.tipo === 'out' && db.budgets[c.id] && (gp[c.id] || 0) > 0), ok = cs.filter(c => gp[c.id] <= db.budgets[c.id]).length;
   ind.push({ id: 'orc', nome: 'Orçamento do mês', peso: 10, score: cs.length ? ok / cs.length : 1, valor: cs.length ? `${ok} de ${cs.length} categorias dentro do limite` : 'sem gastos no mês', meta: 'meta: todas dentro do limite', dica: 'Ajuste os limites à realidade e acompanhe as categorias que mais estouram.' });
   const atr = alertas().filter(a => a.sev === 'danger' && /venc/.test(a.txt)).length;
   ind.push({ id: 'dia', nome: 'Contas em dia', peso: 5, score: clamp(1 - atr / 3), valor: atr ? `${atr} conta(s) atrasada(s)` : 'nenhuma atrasada', meta: 'meta: nenhuma atrasada', dica: 'Cadastre as contas fixas como recorrentes e use a agenda para não esquecer vencimentos.' });
