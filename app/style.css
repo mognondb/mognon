@@ -327,3 +327,9 @@ svg.bklogo,svg.bklogo *{stroke:none}svg.bklogo path{stroke:#fff;stroke-width:2;f
 .chipb{border:1px dashed var(--border);background:transparent;border-radius:999px;padding:5px 11px;font-size:.8rem;color:var(--olive-dark)}
 .chipb:active{background:var(--bg-alt)}
 .orc-tools{display:flex;gap:8px;justify-content:flex-end;margin:0 0 10px}.orc-tools .chipb{border-style:solid;background:var(--card)}
+.cic{display:inline-grid;place-items:center;border-radius:11px;flex:none;color:var(--c);background:color-mix(in srgb,var(--c) 15%,var(--card,#fff))}
+.cic .cic-s{display:block}
+.orc-n{display:flex;align-items:center;gap:9px;min-width:0}
+.icgrid{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.icb{height:40px;border:1.5px solid var(--border);border-radius:11px;background:var(--card);display:grid;place-items:center;color:var(--olive-dark);padding:0}
+.icb.on{border-color:var(--olive-dark);background:color-mix(in srgb,var(--olive-dark) 10%,var(--card))}
