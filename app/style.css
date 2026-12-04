@@ -259,3 +259,4 @@ html[data-theme=dark] .note p,html[data-theme=dark] .note li{color:#c9c9c0}
 #printarea{display:none}
 @media print{body>*:not(#printarea){display:none!important}#printarea{display:block!important;padding:20px;font-family:Inter,sans-serif;color:#000}#printarea table{width:100%;border-collapse:collapse}#printarea th,#printarea td{border-bottom:1px solid #ccc;padding:5px;text-align:left;font-size:12px}#printarea .n{text-align:right}}
 .meib{background:#2f6f8f;color:#fff;border-radius:4px;padding:0 5px;font-size:.66rem;font-weight:600;letter-spacing:.03em}
+.pro{background:var(--gold);color:#fff;border-radius:4px;padding:1px 6px;font-size:.62rem;font-weight:700;letter-spacing:.06em;vertical-align:middle}

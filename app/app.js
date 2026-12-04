@@ -39,6 +39,10 @@ const ICON = {
 /* ---------- Categorias ---------- */
 const MEI0 = () => ({ ativo: false, nome: '', cnpj: '', atividade: '', tipo: 'servicos', abertura: '', das: null, clientes: [], cobr: [], dasPago: {}, dasn: {} });
 const normMei = d => { d.mei = Object.assign(MEI0(), d.mei || {}); };
+const PKEY = 'cm-financas-plano';
+const isPro = () => { try { return localStorage.getItem(PKEY) === 'pro'; } catch (e) { return false; } };
+const setPro = b => { try { b ? localStorage.setItem(PKEY, 'pro') : localStorage.removeItem(PKEY); } catch (e) {} };
+const meiOn = () => isPro() && !!(db && db.mei && db.mei.ativo);
 const CATS = [
   { id: 'salario', nome: 'Salário', cor: '#4f7a4a', tipo: 'in' },
   { id: 'rendim', nome: 'Rendimentos', cor: '#7d9a6b', tipo: 'in' },
@@ -94,7 +98,7 @@ const WIDGETS = [
   { id: 'metas', nome: 'Progresso das metas' },
   { id: 'saude', nome: 'Saúde financeira' },
   { id: 'patrimonio', nome: 'Patrimônio líquido' },
-  { id: 'mei', nome: 'Meu MEI: faturamento e DAS' },
+  { id: 'mei', nome: 'Meu MEI: faturamento e DAS (Pro)' },
   { id: 'cm', nome: 'CM: diagnóstico e consultoria' },
 ];
 const DEF_HIDDEN = ['saldos', 'gastos', 'orcamento', 'ultimos', 'contas', 'metas', 'saude', 'patrimonio'];
@@ -249,9 +253,10 @@ applyTheme();
 let pessoa = 'all', showSearch = false, tab = 'home', sub = null, ym = { y: today.getFullYear(), m: today.getMonth() };
 let filtro = 'todos', busca = '', acc = 'all', accSeg = 'contas', planSeg = 'orc', det = null, fk = null, impAcc = null, goTop = false;
 const monthOf = t => t.data.slice(0, 7) === ymKey(ym.y, ym.m);
-const isFlux = t => !t.transf && !t.fatura && !t.invest && !t.reemb && !t.ret && !(db.mei && db.mei.ativo && empOf(t));
-const pfContas = () => db.accounts.filter(a => !(db.mei && db.mei.ativo && a.mei));
-function empOf(t) { if (t.emp !== undefined) return !!t.emp; const a = t.conta ? accOf(t.conta) : null; return !!(a && a.mei); }
+const isFlux = t => !t.transf && !t.fatura && !t.invest && !t.reemb && !t.ret && !(meiOn() && empOf(t));
+const pfContas = () => db.accounts.filter(a => !(meiOn() && a.mei));
+const pfCards = () => db.cards.filter(c => !(meiOn() && c.corp));
+function empOf(t) { if (t.emp !== undefined) return !!t.emp; if (t.cartao) { const k = cardOf(t.cartao); return !!(k && k.corp); } const a = t.conta ? accOf(t.conta) : null; return !!(a && a.mei); }
 const quemOf = t => t.quem || (origemOf(t) || {}).dono || 'comum';
 const pessoaNome = id => id === 'comum' ? 'Compartilhado' : ((db.pessoas.find(p => p.id === id)) || {}).nome || '';
 /* valor efetivo: considera rateio (só a minha parte) e estorno (reduz despesa) */
@@ -289,7 +294,7 @@ const TIPOS = { corrente: 'Conta corrente', poupanca: 'Poupança', carteira: 'Ca
 const fmtDay = d => { const dt = new Date(d + 'T12:00:00'); return d === TODAY ? 'Hoje' : `${DIAS[dt.getDay()]}, ${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}`; };
 const origemOf = t => t.cartao ? cardOf(t.cartao) : accOf(t.conta);
 const txItem = t => {
-  const o = origemOf(t), org = (o ? `${dotc(o.cor)}${esc(o.nome)}` : '') + (db.mei && db.mei.ativo && empOf(t) ? ' · <b class="meib">MEI</b>' : ''), sg = t.valor > 0 ? '+' : '−'; let av, sub, cls = '', act = `data-act="edit" data-id="${t.id}"`, extra = '';
+  const o = origemOf(t), org = (o ? `${dotc(o.cor)}${esc(o.nome)}` : '') + (meiOn() && empOf(t) ? ' · <b class="meib">MEI</b>' : ''), sg = t.valor > 0 ? '+' : '−'; let av, sub, cls = '', act = `data-act="edit" data-id="${t.id}"`, extra = '';
   if (t.previsto) { const c = catOf(t.cat), atras = t.data < TODAY; av = `<div class="dot ghost" style="border-color:${c.cor};color:${c.cor}">${esc(c.nome.slice(0, 2))}</div>`; sub = `<b class="pv ${atras ? 'late' : ''}">Previsto</b> · ${atras ? 'venceu' : 'vence'} ${fmtD(t.data)}${org ? ' · ' + org : ''}`; act = `data-act="confirmrec" data-id="${t.id}"`; extra = `<button class="btn sm" data-act="confirmrec" data-id="${t.id}">${t.valor > 0 ? 'Receber' : 'Pagar'}</button>`; }
   else if (t.transf) { av = `<div class="dot" style="background:#6b7d8a">${ICON.swap}</div>`; sub = `Transferência · ${org}`; cls = 'muted'; }
   else if (t.fatura) { av = `<div class="dot" style="background:#9c8f7a">${ICON.card}</div>`; sub = `Pagamento de fatura · ${org}`; cls = 'muted'; }
@@ -419,7 +424,7 @@ function vContas() {
 function cardTile(c, click) {
   const st = cardStats(c), fi = faturaInfo(c, st.atual), pct = Math.round(st.usado / c.limite * 100);
   return `<div class="ccard" style="--c:${c.cor}" ${click ? `data-act="opencard" data-id="${c.id}"` : ''}>
-    <div class="cc-top"><b>${esc(c.nome)}</b><span>${esc(c.bandeira)}</span></div><div class="cc-num">•••• •••• •••• ${esc(c.final)}<em>${esc(c.banco)}</em></div>
+    <div class="cc-top"><b>${esc(c.nome)}</b><span>${c.corp ? 'Corporativo · ' : ''}${esc(c.bandeira)}</span></div><div class="cc-num">•••• •••• •••• ${esc(c.final)}<em>${esc(c.banco)}</em></div>
     <div class="cc-bar"><i style="width:${Math.min(100, pct)}%"></i></div>
     <div class="cc-row"><div><span>Usado (${pct}%)</span><b>${brl(st.usado)}</b></div><div><span>Disponível</span><b>${brl(st.disp)}</b></div><div><span>Fatura atual</span><b>${brl(st.aberta)}</b></div></div>
     <div class="cc-foot">Fecha ${fmtD(fi.fecha)} · Vence ${fmtD(fi.venc)}</div></div>`;
@@ -520,13 +525,13 @@ function accountSheet(id) {
     <div class="field"><label>Tipo</label><select id="a-tipo">${opts(Object.entries(TIPOS), a ? a.tipo : 'corrente')}</select></div>
     <div class="field"><label>Saldo inicial</label><input id="a-ini" inputmode="decimal" placeholder="0,00" value="${a ? String(a.inicial).replace('.', ',') : ''}"></div>
     ${db.prefs.familia ? `<div class="field"><label>Titular</label><select id="a-dono">${opts([...db.pessoas.map(p => [p.id, p.nome]), ['comum', 'Compartilhado']], a ? a.dono : 'p1')}</select></div>` : ''}
-    <div class="field"><label>Uso da conta</label><select id="a-mei">${opts([['0', 'Pessoal'], ['1', 'MEI (empresa)']], a && a.mei ? '1' : '0')}</select></div>
+    ${meiOn() || (a && a.mei) ? `<div class="field"><label>Uso da conta</label><select id="a-mei">${opts([['0', 'Pessoal'], ['1', 'MEI (empresa)']], a && a.mei ? '1' : '0')}</select></div>` : ''}
     <div class="field"><label>Cor de identificação</label>${swatches(cor)}</div>
     <div class="actions">${a ? '<button class="btn danger" id="a-del">Excluir</button>' : ''}<button class="btn" id="a-ok">Salvar</button></div>`);
   wireSw(c => cor = c);
   if (a) $('#a-del').onclick = () => { if (db.tx.some(t => t.conta === a.id) || db.cards.some(c => c.conta === a.id)) return toast('Conta com lançamentos ou cartões vinculados não pode ser excluída'); db.accounts = db.accounts.filter(x => x.id !== a.id); det = null; save(); closeSheet(); render(); toast('Conta excluída'); };
   $('#a-ok').onclick = () => { const nome = $('#a-nome').value.trim(), banco = $('#a-banco').value.trim(); if (!nome || !banco) return toast('Informe nome e banco');
-    const ini0 = num($('#a-ini').value), o = { nome, banco, tipo: $('#a-tipo').value, inicial: isNaN(ini0) ? 0 : ini0, cor, dono: $('#a-dono') ? $('#a-dono').value : (a ? a.dono : 'p1'), mei: $('#a-mei').value === '1' };
+    const ini0 = num($('#a-ini').value), o = { nome, banco, tipo: $('#a-tipo').value, inicial: isNaN(ini0) ? 0 : ini0, cor, dono: $('#a-dono') ? $('#a-dono').value : (a ? a.dono : 'p1'), mei: $('#a-mei') ? $('#a-mei').value === '1' : !!(a && a.mei) };
     if (a) Object.assign(a, o); else db.accounts.push({ id: 'a' + Date.now(), ...o });
     save(); closeSheet(); render(); toast(a ? 'Conta atualizada' : 'Conta adicionada'); };
 }
@@ -608,7 +613,7 @@ ACT.pessoa = (b, d) => { pessoa = d.v; };
 const diffDays = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
 const curKey = () => ymKey(today.getFullYear(), today.getMonth());
 const monthsBetween = (a, b) => { const x = keyParts(a), y = keyParts(b); return (y.y - x.y) * 12 + y.m - x.m; };
-const firstDate = () => db.tx.filter(t => !(db.mei && db.mei.ativo && empOf(t))).reduce((m, t) => t.data < m ? t.data : m, '9999-99-99');
+const firstDate = () => db.tx.filter(t => !(meiOn() && empOf(t))).reduce((m, t) => t.data < m ? t.data : m, '9999-99-99');
 const divPagas = d => (d.pagasAntes || 0) + db.tx.filter(t => t.divida === d.id).length;
 const divSaldo = d => { const k = d.parcelas - divPagas(d), r = d.taxa / 100; if (k <= 0) return 0; return r ? d.valorParcela * (1 - Math.pow(1 + r, -k)) / r : d.valorParcela * k; };
 function ocorrencias(key) {
@@ -769,6 +774,7 @@ function txSheet(o = {}) {
     const want = S.tipo === 'in' ? 'in' : 'out', ci = CATS.find(c => c.id === S.cat); if (!ci || ci.tipo !== want) S.cat = S.tipo === 'in' ? 'salario' : 'outros';
     if (S.para === S.de || !accOf(S.para)) S.para = (db.accounts.find(a => a.id !== S.de) || {}).id || '';
     const isCard = S.forma.startsWith('c:'), card = isCard ? cardOf(S.forma.slice(2)) : null, fam = db.prefs.familia;
+    if (card && card.corp && meiOn() && !(CATS.find(c => c.id === S.cat) || {}).mei) S.cat = 'mei_desp';
     const formaOpts = `<optgroup label="Contas">${db.accounts.map(a => `<option value="a:${a.id}" ${S.forma === 'a:' + a.id ? 'selected' : ''}>${esc(a.nome)} — ${esc(a.banco)}</option>`).join('')}</optgroup>${S.tipo === 'out' && db.cards.length ? `<optgroup label="Cartões de crédito">${db.cards.map(c => `<option value="c:${c.id}" ${S.forma === 'c:' + c.id ? 'selected' : ''}>${esc(c.nome)} •• ${esc(c.final)}</option>`).join('')}</optgroup>` : ''}`;
     const valor = `<div class="field"><label>${isCard ? 'Valor total da compra' : 'Valor'}</label><input class="amount" id="f-val" inputmode="decimal" placeholder="0,00" value="${esc(S.val)}"></div>`;
     let body;
@@ -795,7 +801,7 @@ function txSheet(o = {}) {
       ${extras ? `<div class="xrow">${extras}</div>` : ''}<div class="actions">${editing ? '<button class="btn danger" id="f-del">Excluir</button>' : ''}<button class="btn" id="f-ok">${S.tipo === 'transf' ? 'Transferir' : 'Salvar'}</button></div>`);
     const seg = $('#seg'); if (seg) seg.onclick = e => { const b = e.target.closest('button'); if (!b) return; capture(); S.tipo = b.dataset.t; draw(); };
     ['f-forma', 'f-de', 'f-modo'].forEach(i => { const e = $('#' + i); if (e) e.onchange = () => { capture(); if (i === 'f-modo' && S.modo === 'parts' && S.parts.length < 2) S.parts = [{ cat: S.cat, valor: S.val }, { cat: 'outros', valor: '' }]; draw(); }; });
-    const dsc = $('#f-desc'); if (dsc) dsc.oninput = e => { const c = sugere(e.target.value), cat = CATS.find(x => x.id === c); if (cat && cat.tipo === want) $('#f-cat').value = c; };
+    const dsc = $('#f-desc'); if (dsc) dsc.oninput = e => { const c = sugere(e.target.value), cat = CATS.find(x => x.id === c); if (cat && cat.tipo === want && !(card && card.corp && meiOn())) $('#f-cat').value = c; };
     ['f-val', 'f-data', 'f-nr'].forEach(i => { const e = $('#' + i); if (e) e.oninput = prev; }); const nn = $('#f-n'); if (nn) nn.onchange = prev; const pc = $('#f-portador');
     document.querySelectorAll('[id^=pt-v]').forEach(e => e.oninput = prev);
     const add = $('#pt-add'); if (add) add.onclick = () => { capture(); S.parts.push({ cat: 'outros', valor: '' }); draw(); };
@@ -891,6 +897,7 @@ function cardSheet(id) {
     <div class="two"><div class="field"><label>Anuidade (valor por ano)</label><input id="k-anu" inputmode="decimal" placeholder="0,00" value="${c && c.anuidade ? String(c.anuidade.valor).replace('.', ',') : ''}"></div><div class="field"><label>Anuidade começa em</label><input type="month" id="k-anud" value="${c && c.anuidade ? c.anuidade.desde : curKey()}"></div></div>
     <div class="field"><label>Juros do rotativo (% ao mês)</label><input id="k-juros" inputmode="decimal" value="${c ? String(c.juros || 12).replace('.', ',') : '12'}"></div>
     <div class="field"><label>Cartões adicionais (um por linha: nome;final)</label><textarea id="k-ad" placeholder="Ex.: Maria;7710">${c ? (c.adicionais || []).map(a => `${esc(a.nome)};${esc(a.final)}`).join('\n') : ''}</textarea></div>
+    ${meiOn() || (c && c.corp) ? `<div class="field"><label>Uso do cartão</label><select id="k-corp">${opts([['0', 'Pessoal'], ['1', 'Corporativo (MEI)']], c && c.corp ? '1' : '0')}</select><div class="small muted">No cartão corporativo, as compras entram como despesas do MEI e saem do seu orçamento pessoal.</div></div>` : ''}
     <div class="field"><label>Cor do cartão</label>${swatches(cor)}</div>
     <div class="actions">${c ? '<button class="btn danger" id="k-del">Excluir</button>' : ''}<button class="btn" id="k-ok">Salvar</button></div>`);
   wireSw(x => cor = x);
@@ -898,7 +905,7 @@ function cardSheet(id) {
   $('#k-ok').onclick = () => { const nome = $('#k-nome').value.trim(), lim = num($('#k-lim').value), fin = $('#k-final').value.trim();
     if (!nome || !(lim > 0)) return toast('Informe apelido e limite'); if (fin && !/^\d{4}$/.test(fin)) return toast('O final deve ter 4 dígitos'); if (!db.accounts.length) return toast('Cadastre uma conta primeiro');
     const anu = num($('#k-anu').value), ad = $('#k-ad').value.split('\n').map(l => l.trim()).filter(Boolean).map((l, i) => { const [n, f] = l.split(/[;,]/).map(x => x.trim()); const ex = c && (c.adicionais || []).find(a => a.nome === n); return { id: ex ? ex.id : 'ad' + Date.now() + i, nome: n, final: (f || '').slice(0, 4) }; });
-    const o = { nome, banco: $('#k-banco').value.trim() || 'Banco', bandeira: $('#k-band').value, final: fin || '0000', limite: lim, fecha: +$('#k-fecha').value, vence: +$('#k-vence').value, conta: $('#k-conta').value, cor, juros: num($('#k-juros').value) || 12, anuidade: anu > 0 ? { valor: anu, desde: $('#k-anud').value || curKey() } : null, adicionais: ad, dono: $('#k-dono') ? $('#k-dono').value : (c ? c.dono : 'p1') };
+    const o = { nome, banco: $('#k-banco').value.trim() || 'Banco', bandeira: $('#k-band').value, final: fin || '0000', limite: lim, fecha: +$('#k-fecha').value, vence: +$('#k-vence').value, conta: $('#k-conta').value, corp: $('#k-corp') ? $('#k-corp').value === '1' : !!(c && c.corp), cor, juros: num($('#k-juros').value) || 12, anuidade: anu > 0 ? { valor: anu, desde: $('#k-anud').value || curKey() } : null, adicionais: ad, dono: $('#k-dono') ? $('#k-dono').value : (c ? c.dono : 'p1') };
     if (c) Object.assign(c, o); else { const n = { id: 'c' + Date.now(), ...o }; db.cards.push(n); accSeg = 'cartoes'; tab = 'acc'; det = { tipo: 'card', id: n.id }; fk = null; goTop = true; }
     save(); closeSheet(); render(); toast(c ? 'Cartão atualizado' : 'Cartão adicionado'); };
 }
@@ -1067,7 +1074,7 @@ function saude() {
   ind.push({ id: 'div', nome: 'Dívidas sobre a renda', peso: 20, score: comp == null ? (par ? 0 : 1) : lin(comp, .15, .40), valor: comp == null ? (par ? 'sem renda registrada' : 'sem dívidas') : Math.round(comp * 100) + '% da renda', meta: 'meta: até 30%', dica: 'Priorize quitar as dívidas de maior juro e simule amortizações na aba Planejar > Dívidas.' });
   const reserva = db.accounts.filter(a => a.tipo === 'poupanca').reduce((s, a) => s + saldo(a), 0) + db.invest.filter(i => i.tipo === 'Renda fixa' || i.tipo === 'Fundos').reduce((s, i) => s + i.atual, 0), meses = m.d > 0 ? reserva / m.d : (reserva > 0 ? 12 : 0);
   ind.push({ id: 'res', nome: 'Reserva de emergência', peso: 25, score: clamp(meses / 6), valor: meses.toFixed(1).replace('.', ',') + ' meses de gastos', meta: 'meta: 6 meses ou mais', dica: 'Monte uma reserva em aplicação com liquidez diária até cobrir 6 meses de despesas.' });
-  const L = db.cards.reduce((s, c) => s + c.limite, 0), U = db.cards.reduce((s, c) => s + cardStats(c).usado, 0), uso = L ? U / L : 0;
+  const L = pfCards().reduce((s, c) => s + c.limite, 0), U = pfCards().reduce((s, c) => s + cardStats(c).usado, 0), uso = L ? U / L : 0;
   ind.push({ id: 'lim', nome: 'Uso do limite dos cartões', peso: 15, score: L ? lin(uso, .30, .80) : 1, valor: L ? Math.round(uso * 100) + '% do limite' : 'sem cartões', meta: 'meta: até 30%', dica: 'Evite concentrar parcelas no cartão: antecipe parcelas com desconto e mantenha folga de limite.' });
   const gp = gastosPorCat(allTx().filter(t => t.data.slice(0, 7) === key)), cs = CATS.filter(c => c.tipo === 'out' && db.budgets[c.id] && (gp[c.id] || 0) > 0), ok = cs.filter(c => gp[c.id] <= db.budgets[c.id]).length;
   ind.push({ id: 'orc', nome: 'Orçamento do mês', peso: 10, score: cs.length ? ok / cs.length : 1, valor: cs.length ? `${ok} de ${cs.length} categorias dentro do limite` : 'sem gastos no mês', meta: 'meta: todas dentro do limite', dica: 'Ajuste os limites à realidade e acompanhe as categorias que mais estouram.' });
@@ -1200,12 +1207,12 @@ function obDraw() {
   else if (st === 2) h = `<h2>Cartão de crédito</h2><p class="muted small">Opcional. Com o fechamento e o vencimento, o app calcula a fatura de cada compra e o limite disponível.</p><div class="field"><label>Apelido</label><input id="o-n" placeholder="Ex.: Platinum"></div><div class="field"><label>Limite</label><input class="amount" id="o-l" inputmode="decimal" placeholder="0,00"></div><div class="two"><div class="field"><label>Fechamento</label><select id="o-f">${opts(dias, 20)}</select></div><div class="field"><label>Vencimento</label><select id="o-v">${opts(dias, 27)}</select></div></div>${nav('Continuar', true)}`;
   else if (st === 3) h = `<h2>Sua renda</h2><p class="muted small">Opcional. Cadastramos como recorrente para prever o saldo do mês.</p><div class="field"><label>Renda mensal</label><input class="amount" id="o-r" inputmode="decimal" placeholder="0,00"></div><div class="field"><label>Dia do recebimento</label><select id="o-d">${opts(dias, 5)}</select></div>${nav('Continuar', true)}`;
   else if (st === 4) h = `<h2>Uma meta</h2><p class="muted small">Opcional. Pode ser uma reserva de emergência, uma viagem ou a quitação de uma dívida.</p><div class="field"><label>Nome da meta</label><input id="o-n" placeholder="Ex.: Reserva de emergência"></div><div class="field"><label>Valor alvo</label><input class="amount" id="o-a" inputmode="decimal" placeholder="0,00"></div><div class="field"><label>Prazo</label><input id="o-p" placeholder="Ex.: dez/2027"></div>${nav('Continuar', true)}`;
-  else h = `<h2>Tudo pronto</h2><p class="muted">Seu painel está configurado. Dica: use o botão <b>+</b> para lançar gastos rápido e personalize os cards no ícone de ajustes do Painel.</p><label class="chk"><input type="checkbox" id="o-mei"> Sou MEI ou autônomo e quero controlar meu negócio</label><label class="chk"><input type="checkbox" id="o-pin"> Proteger o app com PIN (você define a seguir)</label><div class="actions"><button class="btn" id="ob-fim">Ir para o painel</button></div>`;
+  else h = `<h2>Tudo pronto</h2><p class="muted">Seu painel está configurado. Dica: use o botão <b>+</b> para lançar gastos rápido e personalize os cards no ícone de ajustes do Painel.</p><label class="chk"><input type="checkbox" id="o-mei"> Sou MEI ou autônomo (recurso do plano Pro)</label><label class="chk"><input type="checkbox" id="o-pin"> Proteger o app com PIN (você define a seguir)</label><div class="actions"><button class="btn" id="ob-fim">Ir para o painel</button></div>`;
   ov.innerHTML = `<div class="obi">${st ? prog : ''}${h}</div>`;
   const q = id => $('#' + id), go = () => { ob.step++; obDraw(); };
   if (st === 0) { q('ob-zero').onclick = () => { db = emptyDb(db.prefs); db.onboarded = false; go(); }; q('ob-demo').onclick = () => { db = { ...seed(), prefs: db.prefs }; db.onboarded = true; save(); ov.remove(); ob = null; render(); toast('Dados de exemplo carregados'); }; return; }
   if (q('ob-b')) q('ob-b').onclick = () => { ob.step--; obDraw(); }; if (q('ob-s')) q('ob-s').onclick = go;
-  if (st === 5) { q('ob-fim').onclick = () => { const mei = q('o-mei').checked; db.onboarded = true; save(); ov.remove(); ob = null; tab = mei ? 'more' : 'home'; sub = mei ? 'mei' : null; render(); if (mei) meiSetup(); else toast('Tudo pronto!'); }; q('o-pin').onchange = e => { if (e.target.checked) { db.onboarded = true; save(); ov.remove(); ob = null; render(); pinSheet(); } }; return; }
+  if (st === 5) { q('ob-fim').onclick = () => { const mei = q('o-mei').checked; db.onboarded = true; save(); ov.remove(); ob = null; tab = mei ? 'more' : 'home'; sub = mei ? 'mei' : null; render(); if (mei && isPro()) meiSetup(); else if (!mei) toast('Tudo pronto!'); }; q('o-pin').onchange = e => { if (e.target.checked) { db.onboarded = true; save(); ov.remove(); ob = null; render(); pinSheet(); } }; return; }
   q('ob-n').onclick = () => {
     if (st === 1) { const n = q('o-n').value.trim(), b = q('o-b').value.trim(), s = num(q('o-s').value); if (!n || !b) return toast('Informe nome e banco'); db.accounts.push({ id: 'a' + Date.now(), nome: n, banco: b, tipo: 'corrente', cor: COLORS[0], inicial: isNaN(s) ? 0 : s, dono: 'p1' }); }
     if (st === 2) { const n = q('o-n').value.trim(), l = num(q('o-l').value); if (!n && !(l > 0)) return go(); if (!n || !(l > 0)) return toast('Informe apelido e limite, ou toque em Pular'); db.cards.push({ id: 'c' + Date.now(), nome: n, banco: db.accounts[0].banco, bandeira: 'Visa', final: '0000', limite: l, fecha: +q('o-f').value, vence: +q('o-v').value, conta: db.accounts[0].id, cor: COLORS[3], dono: 'p1', juros: 12, anuidade: null, adicionais: [] }); }
@@ -1224,10 +1231,9 @@ try { if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) na
 
 /* ---------- MEI: controle da empresa para quem presta serviço autônomo ---------- */
 const MEI_LIMITE_MES = 6750, MEI_SM = 1621, MK = () => curKey();
-const meiOn = () => !!(db.mei && db.mei.ativo);
 const meiRev = t => empOf(t) && t.valor > 0 && !t.ret && !t.transf && !t.invest && !t.reemb && !t.fatura;
 const meiDesp = t => empOf(t) && t.valor < 0 && !t.ret && !t.transf && !t.invest && !t.fatura;
-const meiTx = () => db.tx.filter(t => empOf(t));
+const meiTx = () => allTx().filter(t => empOf(t));
 const meiContas = () => db.accounts.filter(a => a.mei);
 const cliNome = id => { const c = (db.mei.clientes || []).find(x => x.id === id); return c ? c.nome : ''; };
 const MEI_CATS_OUT = [['mei_insumos', 'Materiais e insumos'], ['mei_equip', 'Equipamentos e ferramentas'], ['mei_mkt', 'Marketing e divulgação'], ['mei_serv', 'Software, contador e serviços'], ['mei_ops', 'Internet, telefone e transporte'], ['mei_desp', 'Outras despesas do negócio']];
@@ -1252,6 +1258,20 @@ function meiAlertas(push) {
 }
 let meiSeg = 'res', meiAno = today.getFullYear();
 const meiTiles = a => `<div class="tiles">${a.map(([l, v, c]) => `<div><span>${l}</span><b class="${c || ''}">${v}</b></div>`).join('')}</div>`;
+const PRO_ITENS = ['Controle do MEI: faturamento contra o limite anual e projeção', 'DAS mensal com vencimento, pagamento e alertas', 'Cobranças a receber e ranking de clientes', 'Separação entre contas e cartões pessoais e da empresa', 'Cartão corporativo: compras viram despesa do MEI', 'Retirada de pró-labore e relatório de receitas (Excel e PDF)', 'Lembrete da declaração anual (DASN-SIMEI)'];
+function meiPaywall() { const tem = db.mei && (db.mei.ativo || db.tx.some(t => t.emp) || db.accounts.some(a => a.mei) || db.cards.some(c => c.corp));
+  return `<h3 style="margin-bottom:10px">Meu MEI <small class="pro">PRO</small></h3><div class="card cm"><h3>Recurso do plano Pro</h3><p>Controle completo do seu negócio como MEI, separado das finanças pessoais.</p></div>
+  <div class="card"><h3>O que o plano Pro inclui</h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0">${PRO_ITENS.map(i => `<li>${i}</li>`).join('')}</ul></div>${tem ? '<p class="small muted">Seus dados de MEI continuam guardados e voltam assim que o plano for reativado. Enquanto isso, contas e cartões do MEI contam como pessoais.</p>' : ''}
+  <div class="actions"><button class="btn gold" data-act="goplano">Conhecer o plano Pro</button></div>`; }
+function planoSheetInfo() {}
+SUBS.plano = () => `<h3 style="margin-bottom:10px">Meu plano</h3><div class="card"><div class="small muted">Plano atual</div><div class="proj-big" style="font-size:1.6rem">${isPro() ? 'Pro' : 'Gratuito'}</div></div>
+  <div class="card"><h3>Gratuito</h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0"><li>Contas, cartões, parcelas e orçamento</li><li>Metas, dívidas, investimentos e patrimônio</li><li>Agenda, alertas e saúde financeira</li><li>Relatórios, backup e diagnóstico com a CM</li></ul></div>
+  <div class="card ${isPro() ? '' : 'cm'}"><h3>Pro <small class="pro">PRO</small></h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0">${PRO_ITENS.map(i => `<li>${i}</li>`).join('')}</ul><div class="small ${isPro() ? 'muted' : ''}">Valor do plano: a definir.</div>
+  <div class="actions" style="margin-top:10px">${isPro() ? '<button class="btn ghost" data-act="prooff">Voltar ao gratuito</button>' : '<button class="btn gold" data-act="proon">Ativar Pro (demonstração)</button>'}</div></div>
+  <p class="small muted">Nesta demonstração não há cobrança: o botão só liga e desliga o plano neste aparelho. Ao desligar, seus dados do MEI ficam guardados.</p>`;
+ACT.goplano = () => { sub = 'plano'; goTop = true; };
+ACT.proon = () => { setPro(true); toast('Plano Pro ativado (demonstração)'); };
+ACT.prooff = () => { setPro(false); toast('Plano gratuito. Dados do MEI preservados.'); };
 function meiIntro() { return `<h3 style="margin-bottom:10px">Meu MEI</h3><div class="card"><h3>Controle do seu negócio, separado da vida pessoal</h3><p class="small muted">Para quem presta serviço como autônomo e tem CNPJ de MEI. Seus recebimentos e gastos do negócio ficam fora das contas pessoais, e o app acompanha:</p>
   <ul class="small" style="padding-left:18px;line-height:1.7;margin:8px 0 12px"><li>faturamento do ano contra o limite do MEI</li><li>DAS mensal, com vencimento e pagamento</li><li>cobranças a receber e clientes</li><li>despesas, lucro e retirada (pró-labore)</li><li>relatório de receitas e lembrete da declaração anual</li></ul>
   <div class="actions"><button class="btn gold" data-act="meisetup">Ativar meu MEI</button><button class="btn ghost" data-act="meiexemplo">Ver com exemplo</button></div></div>
@@ -1268,7 +1288,8 @@ function meiRes() {
   <div class="card"><h3>${MESES[today.getMonth()]} <small>mês atual</small></h3>${meiTiles([['Receitas', brl(rec), 'pos'], ['Despesas e DAS', brl(des)], ['Lucro', brl(rec - des), rec - des < 0 ? 'neg' : 'pos']])}
     <div class="small muted" style="margin-top:8px">Retirado para você neste mês: <b>${brl(ret)}</b> · A receber de clientes: <b>${brl(aReceber)}</b></div></div>
   <div class="card"><h3>Conta do MEI</h3><div class="proj-big" style="font-size:1.6rem">${brl(saldoM)}</div><div class="small muted">Reservando o DAS em aberto (${brl(dasPend)}), você pode retirar até <b>${brl(livre)}</b> sem desfalcar o negócio.</div><div class="actions" style="margin-top:8px"><button class="btn ghost" data-act="meiret" ${meiContas().length ? '' : 'disabled'}>Retirar para minha conta pessoal</button></div></div>
-  <div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Últimos lançamentos do MEI</h3>${meiTx().sort((a, b) => b.data.localeCompare(a.data)).slice(0, 6).map(txItem).join('') || '<div class="empty">Nenhum lançamento ainda. Registre o primeiro recebimento.</div>'}</div>
+  <div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Últimos lançamentos do MEI</h3>${meiTx().filter(t => t.data <= TODAY).sort((a, b) => b.data.localeCompare(a.data)).slice(0, 6).map(txItem).join('') || '<div class="empty">Nenhum lançamento ainda. Registre o primeiro recebimento.</div>'}</div>
+  ${db.cards.some(c => c.corp) ? `<div class="card"><h3>Cartão corporativo</h3>${db.cards.filter(c => c.corp).map(c => { const st = cardStats(c), fi = faturaInfo(c, st.atual); return `<div class="item" data-act="opencard" data-id="${c.id}"><div class="dot" style="background:${c.cor}">${ICON.card}</div><div class="mid"><b>${esc(c.nome)}</b><span>Fatura atual ${brl(st.aberta)} · vence ${fmtD(fi.venc)} · limite livre ${brl(st.disp)}</span></div></div>`; }).join('')}</div>` : ''}
   <button class="btn ghost" style="width:100%" data-act="meisetup">Dados do MEI e configurações</button>`;
 }
 function meiRec() {
@@ -1300,11 +1321,12 @@ function relMei(y) {
 const meiRel = () => `<div class="month" style="margin:0 auto 10px;width:max-content"><button data-act="meiano" data-v="-1" aria-label="Ano anterior">${ICON.left}</button><span>${meiAno}</span><button data-act="meiano" data-v="1" aria-label="Próximo ano">${ICON.right}</button></div>
   <div class="card" style="padding:12px 8px"><div class="rtw">${tabelaH(relMei(meiAno))}</div></div><div class="actions"><button class="btn" data-act="meicsv">Exportar receitas (CSV)</button><button class="btn ghost" data-act="meipdf">Gerar PDF</button></div>
   <p class="small muted" style="margin-top:10px">O relatório de receita bruta mensal lista cada recebimento com data, cliente e nota fiscal, e serve de apoio à declaração anual. Guarde também as notas fiscais emitidas.</p>`;
-SUBS.mei = () => { if (!meiOn()) return meiIntro(); meiSync();
+SUBS.mei = () => { if (!isPro()) return meiPaywall(); if (!meiOn()) return meiIntro(); meiSync();
   return `<h3 style="margin-bottom:2px">Meu MEI</h3><div class="small muted" style="margin-bottom:10px">${esc(db.mei.nome)}${db.mei.cnpj ? ' · CNPJ ' + esc(db.mei.cnpj) : ''}</div>${segv(meiSeg, [['res', 'Resumo'], ['rec', 'Receber'], ['cli', 'Clientes'], ['das', 'DAS'], ['rel', 'Relatório']], 'meiseg')}${({ res: meiRes, rec: meiRec, cli: meiCli, das: meiDas, rel: meiRel })[meiSeg]()}`; };
 WR.mei = () => { if (!meiOn()) return ''; const y = today.getFullYear(), lim = meiLimite(y), fat = meiFat(y), pct = lim ? fat / lim : 0, z = meiZona(pct), nx = dasKeys(y).find(k => dasSt(k) !== 'pago');
   return card('Meu MEI', link('goto', 'data-to="mei"', 'abrir'), `<div class="small muted">Faturamento ${y} · limite ${brl(lim)}</div><div class="proj-big" style="font-size:1.5rem">${brl(fat)}</div><div class="bar" style="margin:8px 0 6px"><i class="${z[0] === 'ok' ? '' : z[0] === 'warn' ? 'warn' : 'over'}" style="width:${Math.min(100, pct * 100)}%"></i></div><div class="small muted">${Math.round(pct * 100)}% usado · ${z[1].toLowerCase()}${nx ? `<br>Próximo DAS: ${mesAno(nx)}, vence ${fmtD(dasVenc(nx))} (${dasSt(nx) === 'vencido' ? 'vencido' : brl(dasVal())})` : ''}</div>`); };
-MORE.push([15, 'goto', 'data-to="mei"', 'bill', 'Meu MEI', 'Faturamento, DAS, clientes e cobranças']);
+MORE.push([15, 'goto', 'data-to="mei"', 'bill', 'Meu MEI', (isPro() ? '' : 'Plano Pro · ') + 'Faturamento, DAS, clientes e cobranças']);
+MORE.push([5, 'goto', 'data-to="plano"', 'chat', 'Meu plano', isPro() ? 'Pro · MEI e cartão corporativo liberados' : 'Gratuito · conheça o plano Pro']);
 ACT.meiseg = (b, d) => { meiSeg = d.v; }; ACT.meiano = (b, d) => { meiAno += +d.v; };
 ACT.dasntoggle = (b, d) => { db.mei.dasn[d.y] = b.checked; save(); };
 ACT.meisetup = () => meiSetup(); ACT.meirec = () => meiRecSheet(); ACT.meidesp = () => meiDespSheet(); ACT.meiret = () => meiRetSheet();
