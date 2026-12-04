@@ -827,9 +827,13 @@ function txSheet(o = {}) {
   const S = { tipo: t ? (t.valor > 0 ? 'in' : 'out') : cp ? 'out' : (o.tipo || 'out'), val: t ? br(Math.abs(t.valor)) : cp ? br(cp.total) : '', desc: src ? src.desc : '', cat: src ? src.cat : null,
     forma: cp ? 'c:' + cp.cartao : t ? 'a:' + t.conta : (o.forma || 'a:' + a0), n: cp ? cp.n : 1, data: src ? src.data : TODAY, de: o.de || a0, para: '',
     tags: src && src.tags ? src.tags.join(', ') : '', quem: src && src.quem ? src.quem : '', portador: cp && cp.portador ? cp.portador : '', anexo: src && src.anexo ? src.anexo : null,
-    modo: src && src.parts ? 'parts' : src && src.rachar > 1 ? 'rachar' : 'nao', nr: src && src.rachar > 1 ? src.rachar : 2, parts: src && src.parts ? src.parts.map(p => ({ cat: p.cat, valor: br(p.valor) })) : [] };
+    rc: t ? rcDeTx(t) : RC0(), modo: src && src.parts ? 'parts' : src && src.rachar > 1 ? 'rachar' : 'nao', nr: src && src.rachar > 1 ? src.rachar : 2, parts: src && src.parts ? src.parts.map(p => ({ cat: p.cat, valor: br(p.valor) })) : [] };
+  const rcAtivo = () => !S.forma.startsWith('c:') && S.tipo !== 'transf' && !(t && ((t.rec && !t.recq) || (t.divida && !t.parc)));
+  let rcFut = 0;
+  const pushTx = obj => { if (rcAtivo()) { if (t) { quebraLimpaDiv([t]); delete obj.parc; delete obj.recq; if (t.recq) { delete obj.rec; delete obj.recMes; } if (t.parc) { delete obj.divida; delete obj.recMes; obj.desc = obj.desc.replace(/\s*\(\d+\/\d+\)$/, ''); } }
+      if (S.rc.parc || S.rc.rep) { const r = rcCriar(S.rc, { desc: obj.desc, v: Math.abs(obj.valor), cat: obj.cat, conta: obj.conta, tipo: obj.valor > 0 ? 'in' : 'out', data: obj.data, origem: obj.id }); Object.assign(obj, r.f); rcFut = r.futuras; if (S.rc.parc) obj.desc = `${obj.desc} (${S.rc.pn}/${S.rc.pm})`; } } db.tx.push(obj); };
   const capture0 = () => { const e = $('#f-cat'); const keep = S.cat; capture(); S.cat = keep; };
-  const capture = () => { ['val', 'desc', 'cat', 'forma', 'n', 'data', 'de', 'para', 'tags', 'quem', 'portador', 'modo', 'nr'].forEach(k => { const e = $('#f-' + k); if (e) S[k] = e.value; });
+  const capture = () => { if ($('#rc-h')) rcLer('rc', S.rc); ['val', 'desc', 'cat', 'forma', 'n', 'data', 'de', 'para', 'tags', 'quem', 'portador', 'modo', 'nr'].forEach(k => { const e = $('#f-' + k); if (e) S[k] = e.value; });
     if (S.modo === 'parts') { const r = []; for (let i = 0; $('#pt-c' + i); i++) r.push({ cat: $('#pt-c' + i).value, valor: $('#pt-v' + i).value }); if (r.length) S.parts = r; } };
   const catsOut = CATS.filter(c => c.tipo === 'out' && (!c.mei || meiOn())).map(c => [c.id, c.nome]);
   const draw = () => {
@@ -838,6 +842,7 @@ function txSheet(o = {}) {
     if (S.para === S.de || !accOf(S.para)) S.para = (db.accounts.find(a => a.id !== S.de) || {}).id || '';
     const isCard = S.forma.startsWith('c:'), card = isCard ? cardOf(S.forma.slice(2)) : null, fam = db.prefs.familia;
     if (card && card.corp && meiOn() && !(CATS.find(c => c.id === S.cat) || {}).mei) S.cat = 'mei_desp';
+    const rcOn = rcAtivo(); if (S.tipo === 'in') S.rc.parc = false;
     const formaOpts = `<optgroup label="Contas">${db.accounts.map(a => `<option value="a:${a.id}" ${S.forma === 'a:' + a.id ? 'selected' : ''}>${esc(a.nome)} — ${esc(a.banco)}</option>`).join('')}</optgroup>${S.tipo === 'out' && db.cards.length ? `<optgroup label="Cartões de crédito">${db.cards.map(c => `<option value="c:${c.id}" ${S.forma === 'c:' + c.id ? 'selected' : ''}>${esc(c.nome)} •• ${esc(c.final)}</option>`).join('')}</optgroup>` : ''}`;
     const valor = `<div class="field"><label>${isCard ? 'Valor total da compra' : 'Valor'}</label><input class="amount" id="f-val" inputmode="decimal" placeholder="0,00" value="${esc(S.val)}"></div>`;
     let body;
@@ -853,7 +858,7 @@ function txSheet(o = {}) {
       ${isCard && card && card.adicionais && card.adicionais.length ? `<div class="field"><label>Quem usou o cartão</label><select id="f-portador">${opts([['', 'Titular'], ...card.adicionais.map(a => [a.id, 'Adicional — ' + a.nome])], S.portador)}</select></div>` : ''}
       ${fam ? `<div class="field"><label>Quem ${S.tipo === 'in' ? 'recebeu' : 'gastou'}</label><select id="f-quem">${opts([['', 'Automático (titular da conta)'], ...db.pessoas.map(p => [p.id, p.nome]), ['comum', 'Compartilhado']], S.quem)}</select></div>` : ''}
       <div class="field"><label>${isCard ? 'Data da compra' : 'Data'}</label><input type="date" id="f-data" value="${S.data}"></div>${isCard ? '<div class="prevbox" id="prev"></div>' : ''}
-      <div class="field"><label>Tags (separadas por vírgula)</label><input id="f-tags" placeholder="Ex.: trabalho, viagem, família" value="${esc(S.tags)}"></div>${dividir}
+      ${rcOn ? rcHtml('rc', S.rc, S.tipo === 'out', S.data, num(S.val)) : ''}<div class="field"><label>Tags (separadas por vírgula)</label><input id="f-tags" placeholder="Ex.: trabalho, viagem, família" value="${esc(S.tags)}"></div>${dividir}
       <div class="field"><label>Comprovante</label>${S.anexo ? `<div class="anx"><span>${ICON.clip} ${esc(S.anexo.nome)}</span><button type="button" class="btn sm ghost" id="an-ver">Ver</button><button type="button" class="btn sm danger" id="an-del">Remover</button></div>` : '<input type="file" id="an-file" accept="image/*,application/pdf">'}</div>`;
     }
     const extras = !editing ? '' : [t && !t.transf && !t.fatura && !t.parts ? `<button class="btn ghost sm" data-act="quebrar" data-id="${t.id}">${t.conc ? 'Editar quebra' : 'Quebrar em vários'}</button>` : '', cp && cp.n > 1 && !cp.ant ? `<button class="btn ghost sm" data-act="antecip" data-id="${cp.id}">Antecipar parcelas</button>` : '', cp && !cp.estorno ? `<button class="btn ghost sm" data-act="estorno" data-id="${cp.id}">Registrar estorno</button>` : '',
@@ -864,6 +869,7 @@ function txSheet(o = {}) {
       ${extras ? `<div class="xrow">${extras}</div>` : ''}<div class="actions">${editing ? '<button class="btn danger" id="f-del">Excluir</button>' : ''}<button class="btn" id="f-ok">${S.tipo === 'transf' ? 'Transferir' : 'Salvar'}</button></div>`);
     const fc = $('#f-cat'); if (fc) fc.onchange = () => { if (fc.value === '__sub' || fc.value === '__cat') { const k = fc.value === '__sub' ? 'sub' : 'cat'; capture0(); S.nova = { k, nome: '', g: '', gn: '', sub: '' }; draw(); const n = $('#nc-nome'); if (n) n.focus(); } };
     const ncok = $('#nc-ok'); if (ncok) { ncok.onclick = () => { const id = criarCatDoForm(S, want); if (id) { S.cat = id; S.nova = null; draw(); toast('Categoria criada'); } }; $('#nc-x').onclick = () => { S.nova = null; draw(); }; ['nc-nome', 'nc-gn', 'nc-sub'].forEach(i => { const e = $('#' + i); if (e) e.oninput = () => lerNova(S); }); const g = $('#nc-g'); if (g) g.onchange = () => { lerNova(S); draw(); }; }
+    if ($('#rc-h')) rcBind('rc', S.rc, () => { capture(); draw(); }, () => num(S.val));
     const seg = $('#seg'); if (seg) seg.onclick = e => { const b = e.target.closest('button'); if (!b) return; capture(); S.tipo = b.dataset.t; draw(); };
     ['f-forma', 'f-de', 'f-modo'].forEach(i => { const e = $('#' + i); if (e) e.onchange = () => { capture(); if (i === 'f-modo' && S.modo === 'parts' && S.parts.length < 2) S.parts = [{ cat: S.cat, valor: S.val }, { cat: 'outros', valor: '' }]; draw(); }; });
     const dsc = $('#f-desc'); if (dsc) dsc.oninput = e => { const c = sugere(e.target.value), cat = CATS.find(x => x.id === c); if (cat && cat.tipo === want && !(card && card.corp && meiOn())) $('#f-cat').value = c; };
@@ -895,10 +901,11 @@ function txSheet(o = {}) {
       const ex = {}; const tg = parseTags(S.tags); if (tg.length) ex.tags = tg; if (S.anexo) ex.anexo = S.anexo; if (S.quem) ex.quem = S.quem; if (src && src.reembolsado) ex.reembolsado = true; if (src) ['emp', 'cliente', 'nf', 'dasMes', 'retg'].forEach(k => { if (src[k] !== undefined) ex[k] = src[k]; });
       if (S.tipo === 'out' && S.modo === 'rachar' && +S.nr >= 2) ex.rachar = +S.nr;
       if (S.tipo === 'out' && S.modo === 'parts') { const ps = S.parts.map(p => ({ cat: p.cat, valor: num(p.valor) || 0 })).filter(p => p.valor > 0), tot = ps.reduce((s, p) => s + p.valor, 0); if (ps.length < 2 || Math.abs(tot - v) >= 0.01) return toast('A soma das categorias precisa ser igual ao valor total'); ex.parts = ps; }
+      if (rcAtivo()) { const er = rcErro(S.rc); if (er) return toast(er); }
       db.tx = db.tx.filter(x => !t || x.id !== t.id); db.compras = db.compras.filter(x => !cp || x.id !== cp.id);
       if (S.forma.startsWith('c:')) { const c = { id: cp ? cp.id : 'p' + Date.now(), cartao: S.forma.slice(2), data, desc: S.desc.trim(), total: v, n: +S.n || 1, cat: S.cat, ...ex }; if (S.portador) c.portador = S.portador; if (cp && cp.ant && c.n === cp.n) c.ant = cp.ant; if (cp && cp.estorno) c.estorno = true; db.compras.push(c); }
-      else db.tx.push({ id: t ? t.id : 't' + Date.now(), data, desc: S.desc.trim(), valor: S.tipo === 'in' ? v : -v, cat: S.cat, conta: S.forma.slice(2), ...(t ? ['conc', 'concDesc', 'concCat', 'comp', 'venc', 'parc', 'recq'].reduce((m, k) => (t[k] ? { ...m, [k]: t[k] } : m), {}) : {}), ...(t && t.rec ? { rec: t.rec, recMes: t.recMes } : {}), ...(t && t.divida ? { divida: t.divida, recMes: t.recMes } : {}), ...ex }); }
-    const dd = parseISO(data); ym = { y: dd.y, m: dd.m }; save(); closeSheet(); render(); toast(editing ? 'Lançamento atualizado' : S.tipo === 'transf' ? 'Transferência realizada' : 'Lançamento salvo');
+      else pushTx({ id: t ? t.id : 't' + Date.now(), data, desc: S.desc.trim(), valor: S.tipo === 'in' ? v : -v, cat: S.cat, conta: S.forma.slice(2), ...(t ? ['conc', 'concDesc', 'concCat', 'comp', 'venc', 'parc', 'recq'].reduce((m, k) => (t[k] ? { ...m, [k]: t[k] } : m), {}) : {}), ...(t && t.rec ? { rec: t.rec, recMes: t.recMes } : {}), ...(t && t.divida ? { divida: t.divida, recMes: t.recMes } : {}), ...ex }); }
+    const dd = parseISO(data); ym = { y: dd.y, m: dd.m }; save(); closeSheet(); render(); toast((editing ? 'Lançamento atualizado' : S.tipo === 'transf' ? 'Transferência realizada' : 'Lançamento salvo') + (rcFut ? ` · ${rcFut} parcela${rcFut > 1 ? 's futuras previstas' : ' futura prevista'}` : (rcAtivo() && S.rc.rep ? ' · repete todo mês' : '')));
   }
   draw();
 }
@@ -977,21 +984,54 @@ function cardSheet(id) {
 }
 const porPortador = (c, fi) => { if (!c.adicionais || !c.adicionais.length) return ''; const m = {}; fi.parcelas.forEach(p => { const k = p.portador || ''; m[k] = (m[k] || 0) - p.valor; });
   return `<div class="byp"><span>Por portador:</span>${Object.entries(m).map(([k, v]) => `<b>${k ? esc((c.adicionais.find(a => a.id === k) || { nome: '?' }).nome) : 'Titular'}</b> ${brl(v)}`).join(' · ')}</div>`; };
-const dicaParc = r => +r.pm > +r.pn && +r.pn >= 1 ? `As ${+r.pm - +r.pn} parcelas restantes (${+r.pn + 1}/${+r.pm} a ${+r.pm}/${+r.pm}) serão lançadas como pagamentos futuros de ${brl(num(r.valor) || 0)}, mês a mês.` : (+r.pm && +r.pm === +r.pn ? 'Última parcela: não há parcelas futuras.' : 'Informe a parcela atual e o total.');
-/** Remove os parcelamentos criados por uma quebra (se nada mais foi pago neles), antes de refazê-la ou desfazê-la. */
+/* ---------- Parcelado / recorrente (usado no lançamento normal e na quebra) ---------- */
+const RC0 = () => ({ parc: false, pn: '', pm: '', rep: false, fixo: true, dia: '' });
+const rcDeTx = t => { const c = RC0(); if (t.parc) { c.parc = true; c.pn = t.parc.n; c.pm = t.parc.m; } if (t.recq) { c.rep = true; c.fixo = t.recq === 'fixo'; }
+  const src = (t.divida && db.dividas.find(d => d.id === t.divida)) || (t.rec && db.recorr.find(r => r.id === t.rec)); if (src && src.dia) c.dia = src.dia; return c; };
+const rcDica = (c, v) => c.parc ? (+c.pm > +c.pn && +c.pn >= 1 ? `As ${+c.pm - +c.pn} parcelas restantes (${+c.pn + 1}/${+c.pm} a ${+c.pm}/${+c.pm}) serão lançadas como pagamentos futuros de ${brl(v || 0)}, mês a mês.` : (+c.pm && +c.pm === +c.pn ? 'Última parcela: não há parcelas futuras.' : 'Informe a parcela atual e o total.'))
+  : c.rep ? (c.fixo ? 'Os próximos meses ficam previstos com este mesmo valor.' : 'Os próximos meses ficam previstos com este valor como estimativa; ao pagar, você informa o valor real.') : '';
+function rcHtml(p, c, out, dataIso, v) {
+  const dia = +c.dia || parseISO(dataIso || TODAY).d, tem = c.parc || c.rep;
+  return `<div class="rcbox">${out ? `<label class="chk"><input type="checkbox" id="${p}-parc" ${c.parc ? 'checked' : ''}> Parcelado (este valor é uma parcela)</label>` : ''}
+    ${c.parc ? `<div class="two"><div class="field"><label>Parcela atual</label><input id="${p}-n" type="number" min="1" inputmode="numeric" value="${esc(c.pn)}" placeholder="4"></div><div class="field"><label>Total de parcelas</label><input id="${p}-t" type="number" min="1" inputmode="numeric" value="${esc(c.pm)}" placeholder="16"></div></div>` : `<label class="chk"><input type="checkbox" id="${p}-rep" ${c.rep ? 'checked' : ''}> Repete todo mês</label>${c.rep ? `<label class="chk"><input type="checkbox" id="${p}-fixo" ${c.fixo ? 'checked' : ''}> Valor fixo (o mesmo todo mês)</label>` : ''}`}
+    ${tem ? `<div class="field"><label>Dia do vencimento nos meses seguintes</label><select id="${p}-dia">${opts(Array.from({ length: 31 }, (_, i) => [i + 1, 'Dia ' + (i + 1)]), dia)}</select></div>` : ''}
+    <div class="small muted" id="${p}-h">${rcDica(c, v)}</div></div>`;
+}
+function rcLer(p, c) {
+  const g = id => $('#' + p + '-' + id), ck = id => { const e = g(id); return e ? e.checked : undefined; };
+  if (g('parc')) c.parc = g('parc').checked; if (g('rep')) c.rep = g('rep').checked; else if (c.parc) c.rep = false; if (g('fixo')) c.fixo = g('fixo').checked;
+  if (g('n')) c.pn = g('n').value; if (g('t')) c.pm = g('t').value; if (g('dia')) c.dia = +g('dia').value; return c;
+}
+/** redraw: refaz a tela quando uma caixa muda; dica: atualiza só o texto de ajuda. */
+function rcBind(p, c, redraw, valor) {
+  ['parc', 'rep'].forEach(k => { const e = $('#' + p + '-' + k); if (e) e.onchange = () => { rcLer(p, c); if (k === 'rep' && c.rep && !c.fixo && !c._tocou) c.fixo = true; redraw(); }; });
+  const fx = $('#' + p + '-fixo'); if (fx) fx.onchange = () => { c._tocou = true; rcLer(p, c); const h = $('#' + p + '-h'); if (h) h.textContent = rcDica(c, valor()); };
+  ['n', 't'].forEach(k => { const e = $('#' + p + '-' + k); if (e) e.oninput = () => { rcLer(p, c); const h = $('#' + p + '-h'); if (h) h.textContent = rcDica(c, valor()); }; });
+  const d = $('#' + p + '-dia'); if (d) d.onchange = () => rcLer(p, c);
+}
+const rcErro = c => c.parc && !(+c.pn >= 1 && +c.pm >= +c.pn && +c.pm <= 480) ? 'Parcelamento: informe a parcela atual e o total (atual não pode passar do total)' : null;
+/** Cria a dívida (parcelamento) ou a recorrência pedida e devolve os campos a gravar no lançamento. */
+function rcCriar(c, o) {
+  const f = {}; let futuras = 0; const venc = o.venc || o.data, dia = +c.dia || parseISO(venc).d, n = +c.pn, m = +c.pm, uid = Date.now().toString(36) + (o.i || 0);
+  if (c.parc) { f.parc = { n, m };
+    if (m > n) { const dv = { id: 'dq' + uid, nome: o.desc, tipo: 'Outra', credor: '—', parcelas: m, valorParcela: o.v, taxa: 0, dia, conta: o.conta, pagasAntes: n - 1, cat: o.cat, origem: o.origem }; db.dividas.push(dv); f.divida = dv.id; f.recMes = venc.slice(0, 7); futuras = m - n; } }
+  else if (c.rep) { const rc = { id: 'rq' + uid, nome: o.desc, tipo: o.tipo, valor: o.v, dia, cat: o.cat, conta: o.conta, inicio: o.comp || venc.slice(0, 7), fim: null, variavel: !c.fixo, origem: o.origem }; db.recorr.push(rc); f.rec = rc.id; f.recMes = rc.inicio; f.recq = c.fixo ? 'fixo' : 'variavel'; }
+  return { f, futuras };
+}
+/** Remove os parcelamentos/recorrências criados antes por estes lançamentos (se nada mais foi lançado neles). */
 function quebraLimpaDiv(grupo) {
   const ids = new Set(grupo.map(x => x.id));
   new Set(grupo.filter(x => x.recq).map(x => x.rec)).forEach(rid => { if (!db.tx.some(x => x.rec === rid && !ids.has(x.id))) db.recorr = db.recorr.filter(r => r.id !== rid); });
-  new Set(grupo.map(x => x.divida).filter(Boolean)).forEach(did => { if (!db.tx.some(x => x.divida === did && !ids.has(x.id))) db.dividas = db.dividas.filter(d => d.id !== did); });
+  new Set(grupo.filter(x => x.parc).map(x => x.divida).filter(Boolean)).forEach(did => { if (!db.tx.some(x => x.divida === did && !ids.has(x.id))) db.dividas = db.dividas.filter(d => d.id !== did); });
 }
 /** Quebra um lançamento (ex.: um PIX) em vários, cada um com categoria, competência e vencimento. Também edita uma quebra existente. */
 function quebraSheet(id) {
   const t0 = db.tx.find(x => x.id === id); if (!t0) return;
   const grupo = t0.conc ? db.tx.filter(x => x.conc === t0.conc) : [t0], sinal = t0.valor < 0 ? -1 : 1, want = sinal < 0 ? 'out' : 'in';
   const total = Math.round(grupo.reduce((s, x) => s + Math.abs(x.valor), 0) * 100) / 100, desc0 = t0.conc ? (t0.concDesc || t0.desc) : t0.desc, cat0 = t0.conc ? (t0.concCat || t0.cat) : t0.cat;
-  const br = v => v ? String(v).replace('.', ',') : '', mk = t0.data.slice(0, 7);
-  let rows = t0.conc ? grupo.map(x => ({ desc: x.parc ? x.desc.replace(/\s*\(\d+\/\d+\)$/, '') : x.desc, valor: br(Math.abs(x.valor)), cat: x.cat, comp: x.comp || x.data.slice(0, 7), venc: x.venc || x.data, parc: !!x.parc, pn: x.parc ? x.parc.n : '', pm: x.parc ? x.parc.m : '', rep: x.recq || 'nao' })) : [{ desc: '', valor: '', cat: cat0, comp: mk, venc: t0.data, parc: false, pn: '', pm: '', rep: 'nao' }, { desc: '', valor: '', cat: want === 'in' ? 'extra' : 'outros', comp: mk, venc: t0.data, parc: false, pn: '', pm: '', rep: 'nao' }];
-  const ler = () => { const r = []; for (let i = 0; $('#q-d' + i); i++) r.push({ desc: $('#q-d' + i).value, valor: $('#q-v' + i).value, cat: $('#q-c' + i).value, comp: $('#q-m' + i).value, venc: $('#q-x' + i).value, parc: !!($('#q-p' + i) && $('#q-p' + i).checked), pn: $('#q-n' + i) ? $('#q-n' + i).value : '', pm: $('#q-t' + i) ? $('#q-t' + i).value : '', rep: $('#q-r' + i) ? $('#q-r' + i).value : 'nao' }); if (r.length) rows = r; };
+  const br = v => v ? String(v).replace('.', ',') : '', mk = t0.data.slice(0, 7), nova = (cat, valor) => ({ desc: '', valor, cat, comp: mk, venc: t0.data, rc: RC0() });
+  let rows = t0.conc ? grupo.map(x => ({ desc: x.parc ? x.desc.replace(/\s*\(\d+\/\d+\)$/, '') : x.desc, valor: br(Math.abs(x.valor)), cat: x.cat, comp: x.comp || x.data.slice(0, 7), venc: x.venc || x.data, rc: rcDeTx(x) })) : [nova(cat0, ''), nova(want === 'in' ? 'extra' : 'outros', '')];
+  const ler = () => { const r = []; for (let i = 0; $('#q-d' + i); i++) { const o = rows[i] || nova('outros', ''); o.desc = $('#q-d' + i).value; o.valor = $('#q-v' + i).value; o.cat = $('#q-c' + i).value; o.comp = $('#q-m' + i).value; o.venc = $('#q-x' + i).value; rcLer('q' + i, o.rc); r.push(o); } if (r.length) rows = r; };
   const falta = () => Math.round((total - rows.reduce((s, r) => s + (num(r.valor) || 0), 0)) * 100) / 100;
   const dif = () => { const f = falta(); return Math.abs(f) < 0.01 ? '<span class="pos">Soma confere com o valor original.</span>' : `<span class="neg">${f > 0 ? 'Faltam' : 'Sobram'} ${brl(Math.abs(f))}</span>`; };
   const draw = () => {
@@ -1002,29 +1042,25 @@ function quebraSheet(id) {
         <div class="field" style="margin-bottom:8px"><input id="q-d${i}" placeholder="Descrição (ex.: Aluguel, Condomínio)" value="${esc(r.desc)}"></div>
         <div class="two"><div class="field"><label>Valor</label><input id="q-v${i}" inputmode="decimal" placeholder="0,00" value="${esc(r.valor)}"></div><div class="field"><label>Categoria</label><select id="q-c${i}">${catOpts(want, r.cat)}</select></div></div>
         <div class="two"><div class="field"><label>Competência</label><input type="month" id="q-m${i}" value="${esc(r.comp)}"></div><div class="field"><label>Vencimento</label><input type="date" id="q-x${i}" value="${esc(r.venc)}"></div></div>
-        ${!r.parc ? `<div class="field"><label>Este lançamento é…</label><input type="hidden" id="q-r${i}" value="${r.rep || 'nao'}"><div class="seg qseg">${[['nao', 'Avulso'], ['fixo', 'Mensal fixo'], ['variavel', 'Mensal variável']].map(([k, n]) => `<button type="button" data-qr="${i}|${k}" class="${(r.rep || 'nao') === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="small muted" style="margin-top:6px">${r.rep === 'variavel' ? 'Repete todo mês com valor que muda (energia, água): os próximos meses ficam previstos com este valor como estimativa e, ao pagar, você informa o valor real.' : r.rep === 'fixo' ? 'Repete todo mês com o mesmo valor (aluguel, condomínio): os próximos meses ficam previstos com este valor.' : 'Acontece só desta vez.'}</div></div>` : ''}
-        ${want === 'out' ? `<label class="chk"><input type="checkbox" id="q-p${i}" ${r.parc ? 'checked' : ''}> Este valor é uma parcela de um parcelamento</label>${r.parc ? `<div class="two"><div class="field"><label>Parcela atual</label><input id="q-n${i}" type="number" min="1" inputmode="numeric" value="${esc(r.pn)}" placeholder="4"></div><div class="field"><label>Total de parcelas</label><input id="q-t${i}" type="number" min="1" inputmode="numeric" value="${esc(r.pm)}" placeholder="16"></div></div><div class="small muted" id="q-h${i}">${dicaParc(r)}</div>` : ''}` : ''}
+        ${rcHtml('q' + i, r.rc, want === 'out', r.venc || t0.data, num(r.valor))}
         ${rows.length > 2 ? `<button type="button" class="btn ghost sm" data-qdel="${i}">Remover este</button>` : ''}</div>`).join('')}
       <button type="button" class="btn ghost" id="q-add" style="width:100%;margin-bottom:8px">+ Adicionar lançamento</button>
       <div class="small" id="q-dif" style="margin-bottom:10px">${dif()}</div>
       <div class="actions">${t0.conc ? '<button class="btn ghost" id="q-un">Desfazer quebra</button>' : ''}<button class="btn" id="q-ok">Salvar quebra</button></div>`);
-    document.querySelectorAll('[id^=q-v]').forEach(e => e.oninput = () => { ler(); $('#q-dif').innerHTML = dif(); rows.forEach((r, i) => { const h = $('#q-h' + i); if (h) h.textContent = dicaParc(r); }); });
-    document.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => { ler(); const [i, k] = b.dataset.qr.split('|'); rows[+i].rep = k; draw(); });
-    document.querySelectorAll('[id^=q-p]').forEach(e => e.onchange = () => { ler(); draw(); }); document.querySelectorAll('[id^=q-n],[id^=q-t]').forEach(e => e.oninput = () => { ler(); rows.forEach((r, i) => { const h = $('#q-h' + i); if (h) h.textContent = dicaParc(r); }); });
-    $('#q-add').onclick = () => { ler(); const f = falta(); rows.push({ desc: '', valor: f > 0 ? br(f) : '', cat: rows[rows.length - 1].cat, comp: mk, venc: t0.data, parc: false, pn: '', pm: '', rep: 'nao' }); draw(); };
+    rows.forEach((r, i) => rcBind('q' + i, r.rc, () => { ler(); draw(); }, () => num(r.valor)));
+    document.querySelectorAll('[id^=q-v]').forEach(e => e.oninput = () => { ler(); $('#q-dif').innerHTML = dif(); rows.forEach((r, i) => { const h = $('#q' + i + '-h'); if (h) h.textContent = rcDica(r.rc, num(r.valor)); }); });
+    $('#q-add').onclick = () => { ler(); const f = falta(); rows.push(nova(rows[rows.length - 1].cat, f > 0 ? br(f) : '')); draw(); };
     document.querySelectorAll('[data-qdel]').forEach(b => b.onclick = () => { ler(); rows.splice(+b.dataset.qdel, 1); draw(); });
     const un = $('#q-un'); if (un) un.onclick = () => { const ids = new Set(grupo.map(x => x.id)); quebraLimpaDiv(grupo); db.tx = db.tx.filter(x => !ids.has(x.id)); db.tx.push({ id: 't' + Date.now(), data: t0.data, desc: desc0, valor: sinal * total, cat: cat0, conta: t0.conta }); save(); closeSheet(); render(); toast('Quebra desfeita'); };
     $('#q-ok').onclick = () => { ler();
       const ps = rows.map(r => ({ ...r, v: num(r.valor) || 0 }));
       if (ps.some(p => !(p.v > 0))) return toast('Preencha o valor de todos os lançamentos'); if (ps.some(p => !p.desc.trim())) return toast('Dê uma descrição a cada lançamento');
       if (Math.abs(falta()) >= 0.01) return toast('A soma precisa ser igual ao valor original');
-      const bad = ps.find(p => p.parc && !(+p.pn >= 1 && +p.pm >= +p.pn && +p.pm <= 480)); if (bad) return toast('Parcelamento: informe a parcela atual e o total (atual não pode passar do total)');
-      const g = 'q' + Date.now().toString(36), ids = new Set(grupo.map(x => x.id)), base = {}; if (t0.rec) { base.rec = t0.rec; base.recMes = t0.recMes; } if (t0.imp) base.imp = t0.imp;
+      const bad = ps.map(p => rcErro(p.rc)).find(Boolean); if (bad) return toast(bad);
+      const g = 'q' + Date.now().toString(36), ids = new Set(grupo.map(x => x.id)), base = {}; if (t0.rec && !t0.recq) { base.rec = t0.rec; base.recMes = t0.recMes; } if (t0.imp) base.imp = t0.imp;
       const fit = (grupo.find(x => x.fitid) || {}).fitid; quebraLimpaDiv(grupo); db.tx = db.tx.filter(x => !ids.has(x.id)); let futuras = 0;
-      ps.forEach((p, i) => { let dv = null, rc = null; const n = +p.pn, m = +p.pm;
-        if (!p.parc && (p.rep === 'fixo' || p.rep === 'variavel')) { rc = { id: 'rq' + Date.now().toString(36) + i, nome: p.desc.trim(), tipo: want, valor: p.v, dia: parseISO(p.venc || t0.data).d, cat: p.cat, conta: t0.conta, inicio: (p.comp || (p.venc || t0.data).slice(0, 7)), fim: null, variavel: p.rep === 'variavel', origem: g }; db.recorr.push(rc); }
-        if (p.parc && m > n) { const dia = parseISO(p.venc || t0.data).d; dv = { id: 'dq' + Date.now().toString(36) + i, nome: p.desc.trim(), tipo: 'Outra', credor: '—', parcelas: m, valorParcela: p.v, taxa: 0, dia, conta: t0.conta, pagasAntes: n - 1, cat: p.cat, origem: g }; db.dividas.push(dv); futuras += m - n; }
-        db.tx.push({ id: 't' + Date.now() + 'q' + i, data: t0.data, desc: p.parc ? `${p.desc.trim()} (${n}/${m})` : p.desc.trim(), valor: sinal * p.v, cat: p.cat, conta: t0.conta, conc: g, concDesc: desc0, concCat: cat0, ...(i === 0 && fit ? { fitid: fit } : {}), ...(p.comp ? { comp: p.comp } : {}), ...(p.venc ? { venc: p.venc } : {}), ...(p.parc ? { parc: { n, m } } : {}), ...base, ...(rc ? { rec: rc.id, recMes: rc.inicio, recq: p.rep } : {}), ...(dv ? { divida: dv.id, recMes: (p.venc || t0.data).slice(0, 7) } : {}) }); });
+      ps.forEach((p, i) => { const r = rcCriar(p.rc, { desc: p.desc.trim(), v: p.v, cat: p.cat, conta: t0.conta, tipo: want, data: t0.data, venc: p.venc, comp: p.comp, origem: g, i }); futuras += r.futuras;
+        db.tx.push({ id: 't' + Date.now() + 'q' + i, data: t0.data, desc: p.rc.parc ? `${p.desc.trim()} (${p.rc.pn}/${p.rc.pm})` : p.desc.trim(), valor: sinal * p.v, cat: p.cat, conta: t0.conta, conc: g, concDesc: desc0, concCat: cat0, ...(i === 0 && fit ? { fitid: fit } : {}), ...(p.comp ? { comp: p.comp } : {}), ...(p.venc ? { venc: p.venc } : {}), ...base, ...r.f }); });
       save(); closeSheet(); render(); toast(`Lançamento quebrado em ${ps.length}` + (futuras ? ` · ${futuras} parcela${futuras > 1 ? 's futuras previstas' : ' futura prevista'}` : '')); };
   };
   draw();
