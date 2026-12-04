@@ -308,3 +308,15 @@ svg.bklogo,svg.bklogo *{stroke:none}svg.bklogo path{stroke:#fff;stroke-width:2;f
 .catrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px dashed var(--border)}.catrow:last-child{border-bottom:0}
 .catdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 8px 0 2px;flex:none;vertical-align:middle}
 .mini[data-act]{border-radius:8px}
+
+/* ---------- Orçamento em grupos ---------- */
+.orcg{border-bottom:1px solid var(--border);padding:2px 0}.orcg:last-child{border-bottom:0}
+.orcg-h{display:flex;align-items:center;gap:10px;padding:12px 0;cursor:pointer;-webkit-user-select:none;user-select:none}
+.orcg-h .chev{width:18px;text-align:center;font-size:1.3rem;line-height:1;color:var(--muted);transition:transform .18s}
+.orcg.open .orcg-h .chev{transform:rotate(90deg)}
+.orcg-h .mid{flex:1;min-width:0;display:flex;flex-direction:column}.orcg-h .mid b{font-weight:600}
+.orcg-h .val{text-align:right;white-space:nowrap}
+.orcg-bar{margin:-4px 0 8px 28px}
+.orcg-b{margin:0 0 8px 28px;border-left:2px solid var(--border);padding-left:10px}
+.bud.sub{padding:9px 0}
+.bud.sub .top{gap:10px}.bud.sub .top b{min-width:0}.bud.sub .top span{white-space:nowrap}
