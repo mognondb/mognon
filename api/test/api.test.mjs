@@ -1,0 +1,141 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import worker from '../src/index.js';
+import { createD1 } from '../src/d1shim.js';
+import { toRows, fromRows } from '../src/model.js';
+
+const sql = readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8');
+const app = JSON.parse(readFileSync(new URL('../fixtures/app-db.json', import.meta.url), 'utf8'));
+const mk = () => ({ DB: createD1([sql]), DEV: '1', AUTH_PEPPER: 'p', ALLOWED_ORIGIN: 'https://app.exemplo.com', BILLING_WEBHOOK_SECRET: 'segredo' });
+const call = async (env, method, path, { token, body, headers } = {}) => {
+  const res = await worker.fetch(new Request('https://api.test' + path, { method, headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined }), env);
+  return { status: res.status, body: await res.json(), headers: res.headers };
+};
+async function login(env, email) {
+  const r = await call(env, 'POST', '/v1/auth/request', { body: { email } });
+  const v = await call(env, 'POST', '/v1/auth/verify', { body: { email, code: r.body.dev_code, device: 'teste' } });
+  assert.equal(v.status, 200); return v.body.token;
+}
+const setPlan = (env, email, plan) => env.DB.raw.prepare('UPDATE users SET plan=? WHERE email=?').run(plan, email);
+const acc = (id, extra = {}) => ({ id, name: 'Conta ' + id, kind: 'corrente', initial_cents: 1000, updated_at: 100, ...extra });
+
+test('login por código: rejeita código errado, aceita o certo e não revela se o e-mail existe', async () => {
+  const env = mk();
+  const r = await call(env, 'POST', '/v1/auth/request', { body: { email: 'Ana@Exemplo.com' } });
+  assert.equal(r.status, 200);
+  const errado = await call(env, 'POST', '/v1/auth/verify', { body: { email: 'ana@exemplo.com', code: r.body.dev_code === '000000' ? '111111' : '000000' } });
+  assert.equal(errado.status, 401);
+  const ok = await call(env, 'POST', '/v1/auth/verify', { body: { email: 'ana@exemplo.com', code: r.body.dev_code } });
+  assert.equal(ok.status, 200); assert.ok(ok.body.token.length > 30);
+  const me = await call(env, 'GET', '/v1/me', { token: ok.body.token }); assert.equal(me.body.email, 'ana@exemplo.com'); assert.equal(me.body.plan, 'free');
+  assert.equal((await call(env, 'GET', '/v1/me')).status, 401);
+  assert.equal((await call(env, 'GET', '/v1/me', { token: 'x'.repeat(40) })).status, 401);
+  // sem DEV o código não vai na resposta
+  const prod = { ...env, DEV: '0' }; const p = await call(prod, 'POST', '/v1/auth/request', { body: { email: 'b@b.com' } }); assert.equal(p.body.dev_code, undefined);
+});
+
+test('bloqueia força bruta: 5 tentativas erradas travam o código', async () => {
+  const env = mk(); const r = await call(env, 'POST', '/v1/auth/request', { body: { email: 'x@y.com' } });
+  const certo = r.body.dev_code, errado = certo === '123456' ? '654321' : '123456';
+  for (let i = 0; i < 5; i++) assert.equal((await call(env, 'POST', '/v1/auth/verify', { body: { email: 'x@y.com', code: errado } })).status, 401);
+  assert.equal((await call(env, 'POST', '/v1/auth/verify', { body: { email: 'x@y.com', code: certo } })).status, 429);
+});
+
+test('sync: envia, recebe em outro aparelho e propaga exclusão', async () => {
+  const env = mk(), t = await login(env, 'a@a.com');
+  const push = await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { accounts: [acc('a1')], transactions: [{ id: 't1', date: '2026-01-02', description: 'Mercado', amount_cents: -5000, account_id: 'a1', updated_at: 100 }] } } });
+  assert.equal(push.status, 200); assert.equal(push.body.applied, 2); assert.equal(push.body.seq, 1);
+  const pull = await call(env, 'GET', '/v1/sync?since=0', { token: t });
+  assert.equal(pull.body.tables.accounts.length, 1); assert.equal(pull.body.tables.transactions[0].amount_cents, -5000); assert.equal(pull.body.more, false);
+  assert.equal(pull.body.tables.accounts[0].user_id, undefined);
+  const del = await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { transactions: [{ id: 't1', date: '2026-01-02', description: 'Mercado', amount_cents: -5000, account_id: 'a1', updated_at: 200, deleted_at: 200 }] } } });
+  const inc = await call(env, 'GET', `/v1/sync?since=${pull.body.seq}`, { token: t });
+  assert.equal(inc.body.tables.transactions[0].deleted_at, 200); assert.equal(inc.body.tables.accounts, undefined);
+});
+
+test('conflito: a escrita mais recente vence e a antiga é rejeitada', async () => {
+  const env = mk(), t = await login(env, 'a@a.com');
+  await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { accounts: [acc('a1', { name: 'Nova', updated_at: 500 })] } } });
+  const velho = await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { accounts: [acc('a1', { name: 'Velha', updated_at: 300 })] } } });
+  assert.deepEqual(velho.body.rejected, [{ table: 'accounts', id: 'a1' }]);
+  const pull = await call(env, 'GET', '/v1/sync', { token: t }); assert.equal(pull.body.tables.accounts[0].name, 'Nova');
+});
+
+test('isolamento: um usuário nunca vê nem altera dados de outro', async () => {
+  const env = mk(), a = await login(env, 'a@a.com'), b = await login(env, 'b@b.com');
+  await call(env, 'POST', '/v1/sync', { token: a, body: { changes: { accounts: [acc('a1', { name: 'Da Ana' })] } } });
+  assert.equal((await call(env, 'GET', '/v1/sync', { token: b })).body.tables.accounts, undefined);
+  await call(env, 'POST', '/v1/sync', { token: b, body: { changes: { accounts: [acc('a1', { name: 'Do Bruno', updated_at: 999 })] } } });
+  assert.equal((await call(env, 'GET', '/v1/sync', { token: a })).body.tables.accounts[0].name, 'Da Ana');
+  const ex = await call(env, 'GET', '/v1/export', { token: b }); assert.equal(ex.body.data.accounts.length, 1); assert.equal(ex.body.data.accounts[0].name, 'Do Bruno');
+});
+
+test('entrada inválida: tabela desconhecida, JSON extra quebrado, CHECK do banco', async () => {
+  const env = mk(), t = await login(env, 'a@a.com');
+  assert.equal((await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { users: [{ id: 'x' }] } } })).body.error, 'unknown_table');
+  assert.equal((await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { accounts: [acc('a1', { extra: '{quebrado' })] } } })).body.error, 'invalid_extra');
+  assert.equal((await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { accounts: [acc('a1', { kind: 'cripto' })] } } })).status, 409);
+  // uma linha inválida derruba o lote inteiro (atômico)
+  await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { accounts: [acc('ok'), acc('ruim', { kind: 'cripto' })] } } });
+  assert.equal((await call(env, 'GET', '/v1/export', { token: t })).body.data.accounts.length, 0);
+  // não deixa gravar user_id de outro nem colunas fora da lista
+  await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { accounts: [acc('a9', { user_id: 'outro', seq: 99999 })] } } });
+  const ex = await call(env, 'GET', '/v1/export', { token: t }); assert.equal(ex.body.data.accounts.length, 1);
+});
+
+test('plano Pro é exigido no servidor para as tabelas do MEI', async () => {
+  const env = mk(), t = await login(env, 'a@a.com');
+  const cli = { mei_clients: [{ id: 'k1', name: 'Cliente', updated_at: 1 }] };
+  assert.equal((await call(env, 'POST', '/v1/sync', { token: t, body: { changes: cli } })).status, 402);
+  setPlan(env, 'a@a.com', 'pro');
+  const me = await call(env, 'GET', '/v1/me', { token: t }); assert.equal(me.body.plan, 'pro');
+  assert.equal((await call(env, 'POST', '/v1/sync', { token: t, body: { changes: cli } })).status, 200);
+});
+
+test('webhook de cobrança: exige assinatura e muda o plano', async () => {
+  const env = mk(), t = await login(env, 'a@a.com');
+  const raw = JSON.stringify({ email: 'a@a.com', plan: 'pro', status: 'active', provider: 'hotmart', provider_ref: 'H1' });
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode('segredo'), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = [...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(raw)))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const r0 = await worker.fetch(new Request('https://api.test/v1/billing/webhook', { method: 'POST', body: raw, headers: { 'X-Signature': 'errada' } }), env); assert.equal(r0.status, 401);
+  const r1 = await worker.fetch(new Request('https://api.test/v1/billing/webhook', { method: 'POST', body: raw, headers: { 'X-Signature': sig } }), env); assert.equal(r1.status, 200);
+  assert.equal((await call(env, 'GET', '/v1/me', { token: t })).body.plan, 'pro');
+});
+
+test('import-backup: sobe o backup do app, e o pull reconstrói o mesmo app', async () => {
+  const env = mk(), t = await login(env, 'a@a.com'); setPlan(env, 'a@a.com', 'pro');
+  const r = await call(env, 'POST', '/v1/import-backup', { token: t, body: { db: app } });
+  assert.equal(r.status, 200); assert.equal(r.body.rejected.length, 0);
+  const rows = {}; let since = 0, more = true;
+  while (more) { const p = (await call(env, 'GET', `/v1/sync?since=${since}`, { token: t })).body; Object.entries(p.tables).forEach(([k, v]) => { rows[k] = (rows[k] || []).concat(v); }); since = p.seq; more = p.more; }
+  const back = fromRows(rows);
+  assert.equal(back.tx.length, app.tx.length); assert.equal(back.compras.length, app.compras.length);
+  const saldo = (d, id) => Math.round((d.accounts.find(a => a.id === id).inicial + d.tx.filter(x => x.conta === id).reduce((s, x) => s + x.valor, 0)) * 100);
+  app.accounts.forEach(a => assert.equal(saldo(back, a.id), saldo(app, a.id)));
+  // reenviar o mesmo backup é idempotente
+  const r2 = await call(env, 'POST', '/v1/import-backup', { token: t, body: { db: app } }); assert.equal(r2.status, 200);
+  assert.equal((await call(env, 'GET', '/v1/export', { token: t })).body.data.transactions.length, app.tx.length);
+});
+
+test('free: import-backup ignora as tabelas do MEI em vez de falhar', async () => {
+  const env = mk(), t = await login(env, 'a@a.com');
+  const r = await call(env, 'POST', '/v1/import-backup', { token: t, body: { db: app } }); assert.equal(r.status, 200);
+  const ex = await call(env, 'GET', '/v1/export', { token: t }); assert.equal(ex.body.data.mei_clients.length, 0); assert.ok(ex.body.data.transactions.length > 0);
+});
+
+test('LGPD: excluir a conta apaga tudo e invalida a sessão', async () => {
+  const env = mk(), t = await login(env, 'a@a.com');
+  await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { accounts: [acc('a1')] } } });
+  assert.equal((await call(env, 'DELETE', '/v1/account', { token: t, body: {} })).status, 400);
+  assert.equal((await call(env, 'DELETE', '/v1/account', { token: t, body: { confirm: 'EXCLUIR' } })).status, 200);
+  assert.equal((await call(env, 'GET', '/v1/me', { token: t })).status, 401);
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) n FROM accounts').get().n, 0);
+  assert.equal(env.DB.raw.prepare("SELECT COUNT(*) n FROM users WHERE email='a@a.com'").get().n, 0);
+});
+
+test('CORS só libera origens permitidas', async () => {
+  const env = mk();
+  const ok = await call(env, 'GET', '/v1/health', { headers: { Origin: 'https://app.exemplo.com' } }); assert.equal(ok.headers.get('Access-Control-Allow-Origin'), 'https://app.exemplo.com');
+  const no = await call(env, 'GET', '/v1/health', { headers: { Origin: 'https://malicioso.com' } }); assert.equal(no.headers.get('Access-Control-Allow-Origin'), null);
+});

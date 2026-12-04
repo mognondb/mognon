@@ -244,7 +244,7 @@ function emptyDb(prefs) { return { accounts: [], cards: [], compras: [], tx: [],
   budgets: Object.fromEntries(CATS.filter(c => c.limite).map(c => [c.id, c.limite])), prefs: normPrefs(prefs) }; }
 let db; try { db = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
 if (!db || !db.tx || !db.cards) db = seed();
-db.prefs = normPrefs(db.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda'].forEach(k => { db[k] = db[k] || []; }); db.pessoas = db.pessoas || [{ id: 'p1', nome: 'Você' }]; normMei(db);
+db.prefs = normPrefs(db.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda'].forEach(k => { db[k] = db[k] || []; }); db.pessoas = db.pessoas || [{ id: 'p1', nome: 'Você' }]; normMei(db); db.regras = db.regras || {}; db.importacoes = db.importacoes || []; db.impMap = db.impMap || {};
 HIDE = !!db.prefs.oculto;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch (e) {} };
 applyTheme();
@@ -497,6 +497,7 @@ function header() {
   $('#top').innerHTML = `<h2>${titles[tab]}</h2><div class="hr">${tab === 'home' || tab === 'acc' ? eye : ''}${tab === 'home' ? `<button class="iconbtn" data-act="bell" aria-label="Alertas" style="position:relative">${ICON.bell}${na ? `<i class="nb">${na}</i>` : ''}</button><button class="iconbtn" data-act="custom" aria-label="Personalizar painel">${ICON.sliders}</button>` : ''}${showM ? `<div class="month"><button data-act="mprev" aria-label="Mês anterior">${ICON.left}</button><span>${MESES[ym.m].slice(0, 3)} ${ym.y}</span><button data-act="mnext" aria-label="Próximo mês">${ICON.right}</button></div>` : ''}</div>`;
   const T = (k, l, i) => `<button class="${tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${ICON[i]}${l}</button>`;
   $('#fab').innerHTML = ICON.plus;
+  $('#fab').style.display = tab === 'more' && sub === 'import' && imp ? 'none' : '';
   $('#tabs').innerHTML = T('home', 'Painel', 'home') + T('tx', 'Lançamentos', 'list') + T('acc', 'Contas', 'wallet') + T('plan', 'Planejar', 'pie') + T('more', 'Mais', 'more');
 }
 function render() {
@@ -504,8 +505,7 @@ function render() {
   const v = { home: vHome, tx: vTx, acc: vAcc, plan: vPlan, more: vMore }[tab]();
   const el = $('#view'), st = el.scrollTop; el.innerHTML = v; el.scrollTop = goTop ? 0 : st; goTop = false;
   const q = $('#q'); if (q) q.oninput = e => { busca = e.target.value; const p = e.target.selectionStart; render(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); };
-  const f = $('#file'); if (f) f.onchange = e => { const file = e.target.files[0]; if (!file) return; const r = new FileReader(); r.onload = () => importar(String(r.result)); r.readAsText(file, 'latin1'); };
-  const ia = $('#imp-acc'); if (ia) ia.onchange = e => impAcc = e.target.value;
+  impBind();
 }
 
 /* ---------- Folhas (modais) ---------- */
@@ -584,26 +584,6 @@ function histSheet() {
 }
 
 /* ---------- Importação ---------- */
-function parseDate(s) { s = s.trim(); let m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/); if (m) return `${m[3]}-${m[2]}-${m[1]}`; m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return s.slice(0, 10); m = s.match(/^(\d{4})(\d{2})(\d{2})/); return m ? `${m[1]}-${m[2]}-${m[3]}` : null; }
-function parseExtrato(txt) {
-  const out = [];
-  if (/<STMTTRN>/i.test(txt)) { (txt.match(/<STMTTRN>[\s\S]*?(<\/STMTTRN>|(?=<STMTTRN>)|$)/gi) || []).forEach(b => { const g = k => (b.match(new RegExp('<' + k + '>([^<\\r\\n]+)', 'i')) || [])[1];
-    const d = parseDate(g('DTPOSTED') || ''), v = parseFloat((g('TRNAMT') || '').replace(',', '.')); if (d && !isNaN(v)) out.push({ data: d, desc: (g('MEMO') || g('NAME') || 'Lançamento').trim(), valor: v }); }); return out; }
-  txt.split(/\r?\n/).forEach(l => { const p = l.split(/;|\t|,(?=\S)/); if (p.length < 3) return; const d = parseDate(p[0]); const v = num(p[p.length - 1].replace(/[R$\s]/g, '')); if (d && !isNaN(v)) out.push({ data: d, desc: p.slice(1, -1).join(' ').replace(/"/g, '').trim(), valor: v }); });
-  return out;
-}
-function importar(txt) {
-  const lista = parseExtrato(txt); if (!lista.length) { toast('Não encontrei lançamentos no arquivo'); return; }
-  const conta = (accOf(impAcc) || db.accounts[0]).id; let novos = 0, dup = 0;
-  lista.forEach(i => { if (db.tx.some(t => t.conta === conta && t.data === i.data && t.valor === i.valor && t.desc.toLowerCase() === i.desc.toLowerCase())) { dup++; return; }
-    db.tx.push({ id: 't' + Date.now() + novos, data: i.data, desc: i.desc, valor: i.valor, cat: sugere(i.desc) || (i.valor > 0 ? 'extra' : 'outros'), conta }); novos++; });
-  save(); sub = null; tab = 'tx'; acc = 'a:' + conta; const d = parseISO(lista[0].data); ym = { y: d.y, m: d.m }; render();
-  toast(`${novos} importados, ${dup} duplicados ignorados`);
-}
-function demo() {
-  const d = n => iso(today.getFullYear(), today.getMonth(), Math.min(n, today.getDate())), fmt = s => s.split('-').reverse().join('/');
-  importar(`data;descricao;valor\n${fmt(d(1))};Uber *Viagem;-23,90\n${fmt(d(1))};Padaria Central;-18,50\n${fmt(d(2))};Pix recebido Maria;250,00\n${fmt(d(3))};Farmácia São João;-64,30\n${fmt(d(3))};Spotify;-23,90\n${fmt(d(4))};Supermercado Assaí;-212,45`);
-}
 
 ACT.quick = () => { let forma; if (tab === 'acc' && det) forma = det.tipo === 'card' ? 'c:' + det.id : 'a:' + det.id; else if (acc !== 'all' && (tab === 'home' || tab === 'tx')) forma = acc; txSheet({ forma, quick: true }); };
 ACT.eye = () => { db.prefs.oculto = !db.prefs.oculto; HIDE = db.prefs.oculto; save(); };
@@ -736,11 +716,6 @@ ACT.confirmrec = (b, d) => confirmRecSheet(d.id);
 
 /* ---------- Menu "Mais" ---------- */
 const SUBS = {}, MORE = [];
-SUBS.import = () => { if (!impAcc || !accOf(impAcc)) impAcc = db.accounts[0] && db.accounts[0].id;
-  return `<h3 style="margin-bottom:6px">Importar extrato</h3><p class="muted small">Envie o arquivo OFX ou CSV exportado do seu banco. Escolha a conta de destino: detectamos duplicados e sugerimos categorias.</p>
-    <div class="field"><label>Importar para a conta</label><select id="imp-acc">${db.accounts.map(a => `<option value="${a.id}" ${impAcc === a.id ? 'selected' : ''}>${esc(a.nome)} — ${esc(a.banco)}</option>`).join('')}</select></div>
-    <div class="drop">${ICON.upload}<div style="margin:6px 0 10px">Arraste um arquivo ou escolha abaixo</div><input type="file" id="file" accept=".ofx,.csv,.txt"></div>
-    <button class="btn ghost" style="width:100%" data-act="demo">Usar extrato de exemplo</button><p class="muted small" style="margin-top:14px">CSV aceito: <code>data;descrição;valor</code> (ex.: 03/12/2026;Uber;-24,90).</p>`; };
 function vMore() {
   if (sub && SUBS[sub]) return `<button class="back" data-act="back">${ICON.left} Voltar</button>${SUBS[sub]()}`;
   return MORE.slice().sort((a, b) => a[0] - b[0]).map(([, act, extra, icon, t, s]) => `<button class="menu-item" data-act="${act}" ${extra}><div class="ic">${ICON[icon] || ICON.more}</div><div><b>${t}</b><span>${s}</span></div></button>`).join('');
@@ -1187,7 +1162,7 @@ ACT.eyetoggle = (b) => { db.prefs.oculto = b.checked; HIDE = b.checked; save(); 
 ACT.backup = () => exportSheet('Baixar meus dados', JSON.stringify(db, null, 1), `cm-financas-backup-${TODAY}.json`, 'application/json');
 ACT.wipe = () => { sheet(`<h3>Excluir todos os dados<button data-act="close">×</button></h3><p class="muted">Isso apaga contas, cartões, lançamentos, dívidas, investimentos, metas e consentimentos deste aparelho. Não dá para desfazer.</p><div class="field"><label>Digite EXCLUIR para confirmar</label><input id="wp"></div><div class="actions"><button class="btn danger" id="wp-ok">Excluir tudo</button></div>`);
   $('#wp-ok').onclick = () => { if ($('#wp').value.trim().toUpperCase() !== 'EXCLUIR') return toast('Digite EXCLUIR para confirmar'); try { localStorage.removeItem(KEY); } catch (e) {} db = emptyDb({ theme: db.prefs.theme }); HIDE = false; save(); closeSheet(); sub = null; tab = 'home'; acc = 'all'; render(); obStart(); }; };
-document.addEventListener('change', e => { if (e.target.id === 'bk-file') { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j = JSON.parse(r.result); if (!j.accounts || !j.tx || !j.cards) throw 0; db = j; db.prefs = normPrefs(db.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda'].forEach(k => { db[k] = db[k] || []; }); db.pessoas = db.pessoas || [{ id: 'p1', nome: 'Você' }]; normMei(db); HIDE = !!db.prefs.oculto; applyTheme(); save(); render(); toast('Backup restaurado'); } catch (x) { toast('Arquivo de backup inválido'); } }; r.readAsText(f); } });
+document.addEventListener('change', e => { if (e.target.id === 'bk-file') { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { try { const j = JSON.parse(r.result); if (!j.accounts || !j.tx || !j.cards) throw 0; db = j; db.prefs = normPrefs(db.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda'].forEach(k => { db[k] = db[k] || []; }); db.pessoas = db.pessoas || [{ id: 'p1', nome: 'Você' }]; normMei(db); db.regras = db.regras || {}; db.importacoes = db.importacoes || []; db.impMap = db.impMap || {}; HIDE = !!db.prefs.oculto; applyTheme(); save(); render(); toast('Backup restaurado'); } catch (x) { toast('Arquivo de backup inválido'); } }; r.readAsText(f); } });
 let hiddenAt = 0; document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else if (db.prefs.pin && hiddenAt && Date.now() - hiddenAt > 60000 && !$('#lock')) showLock(); });
 MORE.push([70, 'goto', 'data-to="seg"', 'reset', 'Segurança e privacidade', 'PIN, backup, LGPD e consentimentos']);
 
@@ -1420,6 +1395,131 @@ function meiExemplo() {
 }
 ACT.meiexemplo = () => meiExemplo();
 
+/* ---------- Importação de extratos (OFX e CSV) ---------- */
+let imp = null;
+const PAG_RE = /pagamento (de )?(fatura|recebido|efetuado|online)|pgto (de )?fatura|pag(amento)? fatura|payment|fatura paga/;
+const FAT_RE = /fatura|cartao (de )?credito|pgto cart|pag(amento)? cart/;
+const impNorm = s => Extrato.norm(s);
+const impKey = s => impNorm(s).replace(/[0-9]+/g, ' ').replace(/[^a-z ]/g, ' ').split(/\s+/).filter(x => x.length > 1).slice(0, 3).join(' ');
+const impIsCard = () => imp && imp.target.startsWith('c:');
+const impTargetId = () => imp.target.slice(2);
+const impCents = v => Math.round(v * 100);
+function impDefaultTarget(info) {
+  db.impMap = db.impMap || {};
+  if (info && info.acct && db.impMap[info.acct] && impTargetOk(db.impMap[info.acct])) return db.impMap[info.acct];
+  if (info && info.card) { const c = db.cards.find(x => info.acct && String(info.acct).endsWith(x.final)) || db.cards[0]; if (c) return 'c:' + c.id; }
+  if (db.accounts[0]) return 'a:' + db.accounts[0].id; return db.cards[0] ? 'c:' + db.cards[0].id : null;
+}
+const impTargetOk = t => t && (t[0] === 'a' ? !!accOf(t.slice(2)) : !!cardOf(t.slice(2)));
+function impLoad(texto, nome, o = {}) {
+  if (!db.accounts.length && !db.cards.length) return toast('Cadastre uma conta antes de importar');
+  const r = Extrato.parseExtrato(texto);
+  if (!r.linhas.length && !(r.csv && r.csv.rows.length)) return toast('Não encontrei lançamentos neste arquivo');
+  imp = { nome, r, texto, target: o.target || impDefaultTarget(r.info), invert: false, invTouched: false, linhas: [] };
+  impBuild(); sub = 'import'; tab = 'more'; goTop = true; render();
+}
+function impBuild() { imp.linhas = imp.r.linhas.map((l, i) => ({ i, data: l.data, desc: l.desc, base: l.valor, id: l.id, cat: null, edited: false, sel: true })); impAnalisa(); }
+function impAnalisa() {
+  const isCard = impIsCard(), id = impTargetId(); db.regras = db.regras || {};
+  if (isCard && !imp.invTouched && imp.r.tipo === 'csv') { const nz = imp.linhas.filter(l => !PAG_RE.test(impNorm(l.desc))); imp.invert = nz.length > 0 && nz.filter(l => l.base > 0).length / nz.length > .6; }
+  imp.linhas.forEach(l => { l.valor = imp.invert ? -l.base : l.base; l.dup = null; l.ign = null; l.hint = null;
+    if (isCard && l.valor > 0 && PAG_RE.test(impNorm(l.desc))) l.ign = 'pagamento da fatura';
+    if (!isCard && l.valor < 0 && db.cards.length && FAT_RE.test(impNorm(l.desc))) l.hint = 'fatura';
+    if (!l.edited) { const k = impKey(l.desc); l.cat = l.hint === 'fatura' ? 'fatura' : db.regras[k] || sugere(l.desc) || (l.valor > 0 && !isCard ? 'extra' : 'outros'); if (l.valor > 0 && CATS.find(c => c.id === l.cat) && CATS.find(c => c.id === l.cat).tipo === 'out' && !isCard) l.cat = 'extra'; if (l.valor < 0 && (CATS.find(c => c.id === l.cat) || {}).tipo === 'in') l.cat = 'outros'; } });
+  // duplicidade contra o que já existe no destino
+  const ex = isCard ? db.compras.filter(c => c.cartao === id && c.n === 1).map(c => ({ data: c.data, cents: impCents(-c.total), desc: c.desc, fitid: c.fitid })) : db.tx.filter(t => t.conta === id && !t.previsto).map(t => ({ data: t.data, cents: impCents(t.valor), desc: t.desc, fitid: t.fitid }));
+  const fit = new Set(ex.filter(e => e.fitid).map(e => e.fitid)), cnt = {}; ex.forEach(e => { const k = `${e.data}|${e.cents}|${impNorm(e.desc)}`; cnt[k] = (cnt[k] || 0) + 1; });
+  const usados = new Set();
+  imp.linhas.forEach(l => { if (l.ign) return; const c = impCents(l.valor), k = `${l.data}|${c}|${impNorm(l.desc)}`;
+    if (l.id && fit.has(l.id)) { l.dup = 'exato'; return; } if (cnt[k] > 0) { cnt[k]--; l.dup = 'exato'; return; } });
+  imp.linhas.forEach(l => { if (l.ign || l.dup) return; const c = impCents(l.valor); const j = ex.findIndex((e, n) => !usados.has(n) && e.cents === c && !e.fitid && Math.abs(diffDays(e.data, l.data)) <= 2); if (j >= 0) { usados.add(j); l.dup = 'prov'; } });
+  imp.linhas.forEach(l => { l.sel = !l.ign && !l.dup; });
+}
+const impCatOpts = l => { const out = l.valor < 0 || impIsCard(), ok = c => !c.mei || meiOn(); let lista = CATS.filter(c => c.tipo === (out ? 'out' : 'in') && ok(c)).map(c => [c.id, c.nome]); if (!impIsCard() && l.valor < 0 && db.cards.length) lista = [['fatura', 'Pagamento de fatura (cartão)'], ...lista]; if (!lista.some(x => x[0] === l.cat)) lista.unshift([l.cat, catOf(l.cat).nome]); return opts(lista, l.cat); };
+function impStats() { const s = imp.linhas.filter(l => l.sel && !l.ign), n = imp.linhas.filter(l => l.dup).length, ig = imp.linhas.filter(l => l.ign).length;
+  return { sel: s.length, dup: n, ign: ig, ent: s.filter(l => l.valor > 0 && !(impIsCard())).reduce((a, l) => a + l.valor, 0) + (impIsCard() ? s.filter(l => l.valor > 0).reduce((a, l) => a + l.valor, 0) : 0), sai: -s.filter(l => l.valor < 0).reduce((a, l) => a + l.valor, 0) }; }
+const impSummary = () => { const s = impStats(); return `<div class="small"><b>${s.sel}</b> para importar${s.dup ? ` · ${s.dup} já existente${s.dup > 1 ? 's' : ''}` : ''}${s.ign ? ` · ${s.ign} ignorado${s.ign > 1 ? 's' : ''}` : ''}<br>${impIsCard() ? 'Compras' : 'Saídas'} <b>${brl(s.sai)}</b>${s.ent ? ` · ${impIsCard() ? 'Estornos' : 'Entradas'} <b class="pos">${brl(s.ent)}</b>` : ''}</div><button class="btn" data-act="impdo" ${s.sel ? '' : 'disabled'}>Importar ${s.sel}</button>`; };
+function impCsvPanel() { const c = imp.r.csv; if (!c) return ''; const head = c.cabecalho || (c.rows[0] || []).map((_, i) => 'Coluna ' + (i + 1)), col = (papel, vazio) => `<select id="cm-${papel}"><option value="">${vazio || '—'}</option>${head.map((h, j) => `<option value="${j}" ${c.map[papel] === j ? 'selected' : ''}>${esc(String(h).slice(0, 30) || 'Coluna ' + (j + 1))}</option>`).join('')}</select>`;
+  return `<details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">Ajustar leitura do CSV</summary><div style="margin-top:10px"><div class="two"><div class="field"><label>Data</label>${col('data')}</div><div class="field"><label>Descrição</label>${col('desc')}</div></div>
+    <div class="two"><div class="field"><label>Valor</label>${col('valor')}</div><div class="field"><label>Identificador</label>${col('id')}</div></div><div class="two"><div class="field"><label>Crédito</label>${col('credito')}</div><div class="field"><label>Débito</label>${col('debito')}</div></div>
+    <div class="two"><div class="field"><label>Separador</label><select id="cm-delim">${opts([[';', 'Ponto e vírgula'], [',', 'Vírgula'], ['\t', 'Tab'], ['|', 'Barra vertical']], c.delim)}</select></div><div class="field"><label>Formato da data</label><select id="cm-modo">${opts([['dmy', 'dia/mês/ano'], ['mdy', 'mês/dia/ano']], c.modo)}</select></div></div>
+    <button class="btn ghost" data-act="impremap" style="width:100%">Reanalisar</button></div></details>`; }
+function impPreview() {
+  const isCard = impIsCard(), lista = imp.linhas, MAX = 300, alvos = `<optgroup label="Contas">${db.accounts.map(a => `<option value="a:${a.id}" ${imp.target === 'a:' + a.id ? 'selected' : ''}>${esc(a.nome)} — ${esc(a.banco)}</option>`).join('')}</optgroup>${db.cards.length ? `<optgroup label="Cartões">${db.cards.map(c => `<option value="c:${c.id}" ${imp.target === 'c:' + c.id ? 'selected' : ''}>${esc(c.nome)} ••${esc(c.final)}</option>`).join('')}</optgroup>` : ''}`;
+  const dts = lista.map(l => l.data).sort(), per = dts.length ? `${fmtD(dts[0])}/${dts[0].slice(0, 4)} a ${fmtD(dts[dts.length - 1])}/${dts[dts.length - 1].slice(0, 4)}` : '';
+  const badge = l => l.ign ? `<b class="ib ig">${l.ign}, ignorado</b>` : l.dup === 'exato' ? '<b class="ib du">já importado</b>' : l.dup === 'prov' ? '<b class="ib pv">parece já lançado</b>' : l.hint === 'fatura' ? '<b class="ib pv">pagamento de fatura?</b>' : isCard && l.valor > 0 ? '<b class="ib es">estorno</b>' : '';
+  const faturaPaga = isCard ? lista.filter(l => l.sel && !l.ign && l.valor < 0).filter(l => paga(cardOf(impTargetId()), faturaFor(l.data, cardOf(impTargetId())))).length : 0;
+  return `<h3 style="margin-bottom:4px">Importar extrato</h3><div class="small muted" style="margin-bottom:10px">${esc(imp.nome)} · ${imp.r.tipo.toUpperCase()} · ${lista.length} lançamentos${per ? ' · ' + per : ''}</div>
+  <div class="card"><div class="field"><label>Importar para</label><select id="imp-t">${alvos}</select></div>
+    ${isCard ? `<label class="chk"><input type="checkbox" id="imp-inv" ${imp.invert ? 'checked' : ''}> Os gastos aparecem como valores positivos neste arquivo (inverter sinais)</label><div class="small muted">Cada linha do extrato do cartão vira uma compra à vista, na fatura em que a data cai. Pagamentos da fatura são ignorados.</div>` : `<label class="chk"><input type="checkbox" id="imp-inv" ${imp.invert ? 'checked' : ''}> Inverter sinais (as saídas aparecem como valores positivos)</label>`}
+    ${imp.r.info && imp.r.info.saldo ? `<div class="small muted" style="margin-top:6px">Saldo informado no arquivo: <b>${brl(imp.r.info.saldo.valor)}</b> em ${fmtD(imp.r.info.saldo.data)}</div>` : ''}${faturaPaga ? `<div class="small neg" style="margin-top:6px">${faturaPaga} compra(s) caem em faturas já pagas.</div>` : ''}</div>
+  ${impCsvPanel()}<div class="impbar" id="imp-sum">${impSummary()}</div><div class="actions" style="margin:8px 0"><button class="btn sm ghost" data-act="impall">Marcar todos</button><button class="btn sm ghost" data-act="impnone">Desmarcar todos</button><button class="btn sm ghost" data-act="impnew">Só novos</button></div>
+  <div class="card" style="padding:4px 12px">${lista.slice(0, MAX).map(l => `<div class="ir ${l.sel ? '' : 'off'}"><label class="ir-top"><input type="checkbox" class="imp-sel" data-i="${l.i}" ${l.sel ? 'checked' : ''} ${l.ign ? 'disabled' : ''}><span class="ir-d">${esc(l.desc)}</span><b class="${l.valor > 0 ? 'pos' : ''}">${l.valor > 0 ? '+' : '−'}${brl(Math.abs(l.valor)).replace('R$ ', 'R$ ')}</b></label><div class="ir-b"><span class="muted">${fmtD(l.data)}</span>${badge(l)}${l.ign ? '' : `<select class="imp-cat" data-i="${l.i}">${impCatOpts(l)}</select>`}</div></div>`).join('')}${lista.length > MAX ? `<div class="small muted" style="padding:10px 0">Mostrando os ${MAX} primeiros. Os demais seguem a seleção padrão.</div>` : ''}</div>
+  <button class="btn ghost" style="width:100%;margin-top:10px" data-act="impcancel">Escolher outro arquivo</button>`;
+}
+function impPick() { if (!impTargetOk(imp && imp.target)) { } const log = db.importacoes || [];
+  return `<h3 style="margin-bottom:6px">Importar extrato</h3><p class="muted small">Envie o arquivo OFX ou CSV exportado do seu banco ou do cartão. Você confere tudo antes de importar: detectamos duplicados, sugerimos categorias e o app aprende com as suas correções.</p>
+    <div class="drop" id="drop">${ICON.upload}<div style="margin:6px 0 10px">Arraste um arquivo ou escolha abaixo</div><input type="file" id="file" accept=".ofx,.qfx,.csv,.txt,text/csv"></div>
+    <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">Ou cole o conteúdo do extrato</summary><textarea id="imp-paste" style="margin-top:8px;min-height:110px" placeholder="Cole aqui o texto do CSV ou do OFX"></textarea><button class="btn ghost" style="width:100%;margin-top:8px" data-act="imppaste">Analisar texto</button></details>
+    <button class="btn ghost" style="width:100%" data-act="demo">Usar extrato de exemplo</button>
+    <p class="muted small" style="margin-top:14px">Formatos: OFX (conta e cartão) e CSV com colunas de data, descrição e valor (ou crédito e débito), em qualquer separador. Nada sai do seu aparelho.</p>
+    ${log.length ? `<div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Importações anteriores</h3>${log.slice(0, 8).map(b => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(b.nome)}</b><span>${fmtD(b.em)} · ${b.n} lançamento${b.n === 1 ? '' : 's'} · ${esc(b.alvoNome)}</span></div><button class="btn sm danger" data-act="impundo" data-id="${b.id}">Desfazer</button></div>`).join('')}</div>` : ''}`; }
+SUBS.import = () => imp ? impPreview() : impPick();
+
+function impBind() {
+  const f = $('#file'); if (f) f.onchange = async e => { const file = e.target.files[0]; if (!file) return; try { impLoad(Extrato.decode(await file.arrayBuffer()), file.name); } catch (x) { toast('Não consegui ler este arquivo'); } };
+  const d = $('#drop'); if (d) { d.ondragover = e => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over'); d.ondrop = async e => { e.preventDefault(); d.classList.remove('over'); const file = e.dataTransfer.files[0]; if (file) impLoad(Extrato.decode(await file.arrayBuffer()), file.name); }; }
+}
+document.addEventListener('change', e => { const t = e.target; if (!imp || !t) return;
+  if (t.id === 'imp-t') { imp.target = t.value; imp.invTouched = false; impAnalisa(); render(); }
+  else if (t.id === 'imp-inv') { imp.invert = t.checked; imp.invTouched = true; imp.linhas.forEach(l => { l.edited = false; }); impAnalisa(); render(); }
+  else if (t.classList.contains('imp-sel')) { imp.linhas[+t.dataset.i].sel = t.checked; t.closest('.ir').classList.toggle('off', !t.checked); $('#imp-sum').innerHTML = impSummary(); }
+  else if (t.classList.contains('imp-cat')) { const l = imp.linhas[+t.dataset.i]; l.cat = t.value; l.edited = true; } });
+ACT.impall = () => { imp.linhas.forEach(l => { l.sel = !l.ign; }); };
+ACT.impnone = () => { imp.linhas.forEach(l => { l.sel = false; }); };
+ACT.impnew = () => { imp.linhas.forEach(l => { l.sel = !l.ign && !l.dup; }); };
+ACT.impcancel = () => { imp = null; };
+ACT.imppaste = () => { const t = ($('#imp-paste') || {}).value || ''; if (t.trim()) impLoad(t, 'texto colado'); else toast('Cole o conteúdo do extrato'); };
+ACT.impremap = () => { const g = id => { const v = ($('#' + id) || {}).value; return v === '' || v === undefined ? undefined : +v; }, map = {}; ['data', 'desc', 'valor', 'id', 'credito', 'debito'].forEach(p => { const v = g('cm-' + p); if (v !== undefined) map[p] = v; });
+  if (map.data === undefined || (map.valor === undefined && map.credito === undefined && map.debito === undefined)) return toast('Escolha a coluna de data e a de valor (ou crédito/débito)');
+  const r = Extrato.parseCSV(imp.texto, { delim: $('#cm-delim').value, map, modo: $('#cm-modo').value, h: imp.r.csv.h }); if (!r.linhas.length) return toast('Nenhum lançamento com essas colunas');
+  imp.r = r; imp.invTouched = false; impBuild(); };
+ACT.demo = () => { const d = n => iso(today.getFullYear(), today.getMonth(), Math.min(n, today.getDate())), fmt = s => s.split('-').reverse().join('/');
+  impLoad(`Extrato;Conta corrente\nData;Lançamento;Valor (R$)\n${fmt(d(1))};Uber *Viagem;-23,90\n${fmt(d(1))};Padaria Central;-18,50\n${fmt(d(2))};Pix recebido Maria;250,00\n${fmt(d(3))};Farmácia São João;-64,30\n${fmt(d(3))};Spotify;-23,90\n${fmt(d(4))};Supermercado Assaí;-212,45`, 'extrato-exemplo.csv'); };
+
+function impFaturaAlvo(l, contaId) {
+  let best = null; db.cards.filter(c => c.conta === contaId || !db.cards.some(x => x.conta === contaId)).forEach(c => { const fk = faturaFor(l.data, c); [keyAdd(fk, -1), fk, keyAdd(fk, 1)].forEach(k => { if (paga(c, k)) return; const dd = Math.abs(diffDays(l.data, vencDe(k, c))); if (dd <= 12 && (!best || dd < best.dd)) best = { c, k, dd }; }); });
+  return best;
+}
+function impExecutar() {
+  const isCard = impIsCard(), id = impTargetId(), batch = 'ib' + Date.now(), sel = imp.linhas.filter(l => l.sel && !l.ign); if (!sel.length) return;
+  db.regras = db.regras || {}; db.importacoes = db.importacoes || []; db.impMap = db.impMap || {}; let n = 0, semFatura = 0, faturas = 0;
+  sel.forEach((l, k) => { const base = { imp: batch }; if (l.id) base.fitid = l.id; const uid = Date.now() + 'x' + k;
+    if (isCard) { const c = { id: 'p' + uid, cartao: id, data: l.data, desc: l.desc, total: Math.round(-l.valor * 100) / 100, n: 1, cat: l.cat, ...base }; if (l.valor > 0) c.estorno = true; db.compras.push(c); }
+    else if (l.cat === 'fatura' && l.valor < 0) { const f = impFaturaAlvo(l, id), t = { id: 't' + uid, data: l.data, desc: l.desc, valor: l.valor, conta: id, ...base };
+      if (f) { t.cat = 'fatura'; t.fatura = { cartao: f.c.id, key: f.k }; db.faturas[f.c.id + '|' + f.k] = { paga: true, em: l.data, conta: id, txId: t.id }; faturas++; } else { t.cat = 'outros'; semFatura++; } db.tx.push(t); }
+    else db.tx.push({ id: 't' + uid, data: l.data, desc: l.desc, valor: l.valor, cat: l.cat, conta: id, ...base });
+    n++; if (l.edited) { const kk = impKey(l.desc); if (kk) db.regras[kk] = l.cat; } });
+  if (imp.r.info && imp.r.info.acct) db.impMap[imp.r.info.acct] = imp.target;
+  const s = impStats(), dts = sel.map(l => l.data).sort(), alvoNome = isCard ? 'Cartão ' + cardOf(id).nome : accOf(id).nome;
+  db.importacoes.unshift({ id: batch, em: TODAY, nome: imp.nome, tipo: imp.r.tipo, alvo: imp.target, alvoNome, n, dup: s.dup, ign: s.ign, de: dts[0], ate: dts[dts.length - 1] });
+  let conf = ''; const sd = imp.r.info && imp.r.info.saldo;
+  if (!isCard && sd && sd.data) { const a = accOf(id), calc = Math.round((a.inicial + sum(db.tx.filter(t => t.conta === id && t.data <= sd.data))) * 100) / 100, dif = Math.round((calc - sd.valor) * 100) / 100;
+    conf = Math.abs(dif) < 0.01 ? `<p class="pos">O saldo do app em ${fmtD(sd.data)} (${brl(calc)}) confere com o do arquivo.</p>` : `<p class="small">Saldo do app em ${fmtD(sd.data)}: <b>${brl(calc)}</b>. Saldo do arquivo: <b>${brl(sd.valor)}</b>. Diferença de <b class="neg">${brl(Math.abs(dif))}</b>: pode haver lançamentos anteriores ao extrato ou o saldo inicial da conta precisa de ajuste.</p>`; }
+  save(); const alvo = imp.target, p0 = parseISO(dts[0]); imp = null;
+  sheet(`<h3>Importação concluída<button data-act="close">×</button></h3><p><b>${n}</b> lançamento${n === 1 ? '' : 's'} importado${n === 1 ? '' : 's'}${s.dup ? `, ${s.dup} já existente${s.dup > 1 ? 's' : ''} ignorado${s.dup > 1 ? 's' : ''}` : ''}.</p>${faturas ? `<p class="small muted">${faturas} pagamento${faturas > 1 ? 's' : ''} de fatura vinculado${faturas > 1 ? 's' : ''} ao cartão (a fatura ficou como paga).</p>` : ''}${semFatura ? `<p class="small neg">${semFatura} pagamento(s) de fatura sem fatura correspondente entraram como despesa. Importe o extrato do cartão e confira.</p>` : ''}${conf}<div class="actions"><button class="btn ghost" id="im-undo">Desfazer</button><button class="btn" id="im-ver">Ver lançamentos</button></div>`);
+  $('#im-undo').onclick = () => { impDesfazer(batch); closeSheet(); render(); toast('Importação desfeita'); };
+  $('#im-ver').onclick = () => { closeSheet(); sub = null; if (alvo[0] === 'a') { tab = 'tx'; acc = alvo; ym = { y: p0.y, m: p0.m }; } else { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: alvo.slice(2) }; fk = null; } goTop = true; render(); };
+  render();
+}
+function impDesfazer(batch) {
+  const ids = new Set(db.tx.filter(t => t.imp === batch).map(t => t.id));
+  Object.keys(db.faturas).forEach(k => { if (ids.has(db.faturas[k].txId)) delete db.faturas[k]; });
+  db.tx = db.tx.filter(t => t.imp !== batch); db.compras = db.compras.filter(c => c.imp !== batch); db.importacoes = (db.importacoes || []).filter(b => b.id !== batch); save();
+}
+ACT.impdo = () => impExecutar();
+ACT.impundo = (b, d) => { impDesfazer(d.id); toast('Importação desfeita'); };
+
 /* ---------- Eventos ---------- */
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]'); if (!b) return; const a = b.dataset.act, id = b.dataset.id, d = b.dataset;
@@ -1459,7 +1559,6 @@ document.addEventListener('click', e => {
   else if (a === 'histsim') return histSheet();
   else if (a === 'sim') { db = { ...seed(+d.d), prefs: db.prefs }; save(); closeSheet(); sub = null; det = null; acc = 'all'; tab = 'home'; ym = { y: today.getFullYear(), m: today.getMonth() }; toast('Histórico recriado'); }
   else if (a === 'diag') return diag();
-  else if (a === 'demo') return demo();
   else if (a === 'reset') { db = { ...seed(), prefs: db.prefs }; save(); sub = null; det = null; acc = 'all'; toast('Dados restaurados'); }
   render();
 });

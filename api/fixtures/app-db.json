@@ -1,0 +1,6211 @@
+{
+ "accounts": [
+  {
+   "id": "a1",
+   "nome": "Conta Corrente",
+   "banco": "Banco Verde",
+   "tipo": "corrente",
+   "cor": "#4f7a4a",
+   "inicial": 3000,
+   "dono": "p1"
+  },
+  {
+   "id": "a2",
+   "nome": "Conta Digital",
+   "banco": "Banco Roxo",
+   "tipo": "corrente",
+   "cor": "#6a4c93",
+   "inicial": 400,
+   "dono": "p2"
+  },
+  {
+   "id": "a3",
+   "nome": "Poupança",
+   "banco": "Banco Verde",
+   "tipo": "poupanca",
+   "cor": "#b18a52",
+   "inicial": 5000,
+   "dono": "comum"
+  },
+  {
+   "id": "a4",
+   "nome": "Carteira",
+   "banco": "Dinheiro",
+   "tipo": "carteira",
+   "cor": "#7d5a3c",
+   "inicial": 600,
+   "dono": "p1"
+  },
+  {
+   "id": "amei",
+   "nome": "Conta MEI",
+   "banco": "Banco Digital",
+   "tipo": "corrente",
+   "cor": "#2f6f8f",
+   "inicial": 2800,
+   "dono": "p1",
+   "mei": true
+  }
+ ],
+ "cards": [
+  {
+   "id": "c1",
+   "nome": "Platinum",
+   "banco": "Banco Ouro",
+   "bandeira": "Visa",
+   "final": "4821",
+   "limite": 12000,
+   "fecha": 20,
+   "vence": 27,
+   "conta": "a1",
+   "cor": "#2f3e46",
+   "dono": "p1",
+   "juros": 12,
+   "anuidade": {
+    "valor": 480,
+    "desde": "2026-06"
+   },
+   "adicionais": [
+    {
+     "id": "ad1",
+     "nome": "Cônjuge",
+     "final": "7710"
+    }
+   ]
+  },
+  {
+   "id": "c2",
+   "nome": "Roxo Gold",
+   "banco": "Banco Roxo",
+   "bandeira": "Mastercard",
+   "final": "9034",
+   "limite": 6000,
+   "fecha": 5,
+   "vence": 12,
+   "conta": "a2",
+   "cor": "#6a4c93",
+   "dono": "p2",
+   "juros": 14,
+   "anuidade": null,
+   "adicionais": []
+  }
+ ],
+ "compras": [
+  {
+   "id": "p17",
+   "cartao": "c1",
+   "data": "2025-11-08",
+   "desc": "Netflix",
+   "total": 44.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p18",
+   "cartao": "c2",
+   "data": "2025-11-08",
+   "desc": "Spotify",
+   "total": 23.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p19",
+   "cartao": "c1",
+   "data": "2025-11-03",
+   "desc": "Atacadão",
+   "total": 205,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p20",
+   "cartao": "c1",
+   "data": "2025-11-09",
+   "desc": "Carrefour",
+   "total": 236,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p21",
+   "cartao": "c1",
+   "data": "2025-11-14",
+   "desc": "Mercado do bairro",
+   "total": 291,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p22",
+   "cartao": "c1",
+   "data": "2025-11-21",
+   "desc": "Mercado do bairro",
+   "total": 362,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p23",
+   "cartao": "c1",
+   "data": "2025-11-27",
+   "desc": "Atacadão",
+   "total": 334,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p24",
+   "cartao": "c1",
+   "data": "2025-11-02",
+   "desc": "iFood",
+   "total": 100,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p25",
+   "cartao": "c1",
+   "data": "2025-11-06",
+   "desc": "Pizzaria Napoli",
+   "total": 112,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p26",
+   "cartao": "c2",
+   "data": "2025-11-11",
+   "desc": "Padaria Central",
+   "total": 123,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p27",
+   "cartao": "c2",
+   "data": "2025-11-16",
+   "desc": "Burger House",
+   "total": 90,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p28",
+   "cartao": "c1",
+   "data": "2025-11-22",
+   "desc": "Pizzaria Napoli",
+   "total": 70,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p29",
+   "cartao": "c1",
+   "data": "2025-11-26",
+   "desc": "Pizzaria Napoli",
+   "total": 67,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p30",
+   "cartao": "c1",
+   "data": "2025-11-04",
+   "desc": "99 Pop",
+   "total": 73,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p31",
+   "cartao": "c1",
+   "data": "2025-11-13",
+   "desc": "99 Pop",
+   "total": 134,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p32",
+   "cartao": "c1",
+   "data": "2025-11-19",
+   "desc": "Posto Shell",
+   "total": 110,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p33",
+   "cartao": "c1",
+   "data": "2025-11-25",
+   "desc": "Posto Ipiranga",
+   "total": 29,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p34",
+   "cartao": "c2",
+   "data": "2025-11-23",
+   "desc": "Cinema + jantar",
+   "total": 161,
+   "n": 1,
+   "cat": "lazer"
+  },
+  {
+   "id": "p35",
+   "cartao": "c2",
+   "data": "2025-11-18",
+   "desc": "Amazon",
+   "total": 110,
+   "n": 1,
+   "cat": "compras"
+  },
+  {
+   "id": "p54",
+   "cartao": "c1",
+   "data": "2025-12-08",
+   "desc": "Netflix",
+   "total": 44.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p55",
+   "cartao": "c2",
+   "data": "2025-12-08",
+   "desc": "Spotify",
+   "total": 23.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p56",
+   "cartao": "c1",
+   "data": "2025-12-03",
+   "desc": "Atacadão",
+   "total": 323,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p57",
+   "cartao": "c1",
+   "data": "2025-12-09",
+   "desc": "Carrefour",
+   "total": 193,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p58",
+   "cartao": "c1",
+   "data": "2025-12-14",
+   "desc": "Atacadão",
+   "total": 245,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p59",
+   "cartao": "c1",
+   "data": "2025-12-21",
+   "desc": "Atacadão",
+   "total": 288,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p60",
+   "cartao": "c1",
+   "data": "2025-12-27",
+   "desc": "Atacadão",
+   "total": 386,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p61",
+   "cartao": "c2",
+   "data": "2025-12-02",
+   "desc": "Pizzaria Napoli",
+   "total": 95,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p62",
+   "cartao": "c2",
+   "data": "2025-12-06",
+   "desc": "Padaria Central",
+   "total": 83,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p63",
+   "cartao": "c2",
+   "data": "2025-12-11",
+   "desc": "Pizzaria Napoli",
+   "total": 73,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p64",
+   "cartao": "c1",
+   "data": "2025-12-16",
+   "desc": "Restaurante Sabor",
+   "total": 91,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p65",
+   "cartao": "c2",
+   "data": "2025-12-22",
+   "desc": "Restaurante Sabor",
+   "total": 72,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p66",
+   "cartao": "c2",
+   "data": "2025-12-26",
+   "desc": "Pizzaria Napoli",
+   "total": 46,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p67",
+   "cartao": "c1",
+   "data": "2025-12-04",
+   "desc": "Uber",
+   "total": 71,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p68",
+   "cartao": "c1",
+   "data": "2025-12-13",
+   "desc": "Uber",
+   "total": 31,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p69",
+   "cartao": "c1",
+   "data": "2025-12-19",
+   "desc": "Posto Ipiranga",
+   "total": 48,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p70",
+   "cartao": "c1",
+   "data": "2025-12-25",
+   "desc": "Posto Shell",
+   "total": 39,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p71",
+   "cartao": "c2",
+   "data": "2025-12-17",
+   "desc": "Farmácia Drogaria",
+   "total": 111,
+   "n": 1,
+   "cat": "saude"
+  },
+  {
+   "id": "p72",
+   "cartao": "c2",
+   "data": "2025-12-18",
+   "desc": "Amazon",
+   "total": 290,
+   "n": 1,
+   "cat": "compras"
+  },
+  {
+   "id": "p90",
+   "cartao": "c1",
+   "data": "2026-01-08",
+   "desc": "Netflix",
+   "total": 44.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p91",
+   "cartao": "c2",
+   "data": "2026-01-08",
+   "desc": "Spotify",
+   "total": 23.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p92",
+   "cartao": "c1",
+   "data": "2026-01-03",
+   "desc": "Assaí",
+   "total": 348,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p93",
+   "cartao": "c1",
+   "data": "2026-01-09",
+   "desc": "Supermercado Pão de Açúcar",
+   "total": 215,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p94",
+   "cartao": "c1",
+   "data": "2026-01-14",
+   "desc": "Supermercado Pão de Açúcar",
+   "total": 310,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p95",
+   "cartao": "c1",
+   "data": "2026-01-21",
+   "desc": "Mercado do bairro",
+   "total": 277,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p96",
+   "cartao": "c1",
+   "data": "2026-01-27",
+   "desc": "Atacadão",
+   "total": 379,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p97",
+   "cartao": "c1",
+   "data": "2026-01-02",
+   "desc": "Restaurante Sabor",
+   "total": 120,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p98",
+   "cartao": "c2",
+   "data": "2026-01-06",
+   "desc": "Padaria Central",
+   "total": 35,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p99",
+   "cartao": "c1",
+   "data": "2026-01-11",
+   "desc": "Burger House",
+   "total": 123,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p100",
+   "cartao": "c2",
+   "data": "2026-01-16",
+   "desc": "Pizzaria Napoli",
+   "total": 53,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p101",
+   "cartao": "c1",
+   "data": "2026-01-22",
+   "desc": "Padaria Central",
+   "total": 100,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p102",
+   "cartao": "c1",
+   "data": "2026-01-26",
+   "desc": "Restaurante Sabor",
+   "total": 55,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p103",
+   "cartao": "c1",
+   "data": "2026-01-04",
+   "desc": "Uber",
+   "total": 114,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p104",
+   "cartao": "c1",
+   "data": "2026-01-13",
+   "desc": "Posto Shell",
+   "total": 108,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p105",
+   "cartao": "c1",
+   "data": "2026-01-19",
+   "desc": "99 Pop",
+   "total": 26,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p106",
+   "cartao": "c1",
+   "data": "2026-01-25",
+   "desc": "Uber",
+   "total": 132,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p107",
+   "cartao": "c2",
+   "data": "2026-01-23",
+   "desc": "Cinema + jantar",
+   "total": 215,
+   "n": 1,
+   "cat": "lazer"
+  },
+  {
+   "id": "p126",
+   "cartao": "c1",
+   "data": "2026-02-08",
+   "desc": "Netflix",
+   "total": 44.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p127",
+   "cartao": "c2",
+   "data": "2026-02-08",
+   "desc": "Spotify",
+   "total": 23.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p128",
+   "cartao": "c1",
+   "data": "2026-02-03",
+   "desc": "Assaí",
+   "total": 349,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p129",
+   "cartao": "c1",
+   "data": "2026-02-09",
+   "desc": "Atacadão",
+   "total": 339,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p130",
+   "cartao": "c1",
+   "data": "2026-02-14",
+   "desc": "Atacadão",
+   "total": 211,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p131",
+   "cartao": "c1",
+   "data": "2026-02-21",
+   "desc": "Assaí",
+   "total": 295,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p132",
+   "cartao": "c1",
+   "data": "2026-02-27",
+   "desc": "Mercado do bairro",
+   "total": 341,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p133",
+   "cartao": "c1",
+   "data": "2026-02-02",
+   "desc": "Burger House",
+   "total": 75,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p134",
+   "cartao": "c2",
+   "data": "2026-02-06",
+   "desc": "Restaurante Sabor",
+   "total": 129,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p135",
+   "cartao": "c2",
+   "data": "2026-02-11",
+   "desc": "Burger House",
+   "total": 118,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p136",
+   "cartao": "c1",
+   "data": "2026-02-16",
+   "desc": "iFood",
+   "total": 96,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p137",
+   "cartao": "c2",
+   "data": "2026-02-22",
+   "desc": "Padaria Central",
+   "total": 88,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p138",
+   "cartao": "c1",
+   "data": "2026-02-26",
+   "desc": "Pizzaria Napoli",
+   "total": 81,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p139",
+   "cartao": "c1",
+   "data": "2026-02-04",
+   "desc": "99 Pop",
+   "total": 42,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p140",
+   "cartao": "c1",
+   "data": "2026-02-13",
+   "desc": "Posto Shell",
+   "total": 85,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p141",
+   "cartao": "c1",
+   "data": "2026-02-19",
+   "desc": "Posto Shell",
+   "total": 83,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p142",
+   "cartao": "c1",
+   "data": "2026-02-25",
+   "desc": "Posto Ipiranga",
+   "total": 65,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p143",
+   "cartao": "c2",
+   "data": "2026-02-17",
+   "desc": "Farmácia Drogaria",
+   "total": 43,
+   "n": 1,
+   "cat": "saude"
+  },
+  {
+   "id": "p144",
+   "cartao": "c2",
+   "data": "2026-02-18",
+   "desc": "Amazon",
+   "total": 113,
+   "n": 1,
+   "cat": "compras"
+  },
+  {
+   "id": "p162",
+   "cartao": "c1",
+   "data": "2026-03-08",
+   "desc": "Netflix",
+   "total": 44.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p163",
+   "cartao": "c2",
+   "data": "2026-03-08",
+   "desc": "Spotify",
+   "total": 23.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p164",
+   "cartao": "c1",
+   "data": "2026-03-03",
+   "desc": "Atacadão",
+   "total": 321,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p165",
+   "cartao": "c1",
+   "data": "2026-03-09",
+   "desc": "Supermercado Pão de Açúcar",
+   "total": 351,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p166",
+   "cartao": "c1",
+   "data": "2026-03-14",
+   "desc": "Assaí",
+   "total": 387,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p167",
+   "cartao": "c1",
+   "data": "2026-03-21",
+   "desc": "Assaí",
+   "total": 157,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p168",
+   "cartao": "c1",
+   "data": "2026-03-27",
+   "desc": "Mercado do bairro",
+   "total": 338,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p169",
+   "cartao": "c1",
+   "data": "2026-03-02",
+   "desc": "iFood",
+   "total": 48,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p170",
+   "cartao": "c1",
+   "data": "2026-03-06",
+   "desc": "iFood",
+   "total": 43,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p171",
+   "cartao": "c1",
+   "data": "2026-03-11",
+   "desc": "Burger House",
+   "total": 125,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p172",
+   "cartao": "c2",
+   "data": "2026-03-16",
+   "desc": "iFood",
+   "total": 54,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p173",
+   "cartao": "c2",
+   "data": "2026-03-22",
+   "desc": "Restaurante Sabor",
+   "total": 78,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p174",
+   "cartao": "c2",
+   "data": "2026-03-26",
+   "desc": "Padaria Central",
+   "total": 99,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p175",
+   "cartao": "c1",
+   "data": "2026-03-04",
+   "desc": "99 Pop",
+   "total": 72,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p176",
+   "cartao": "c1",
+   "data": "2026-03-13",
+   "desc": "Uber",
+   "total": 50,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p177",
+   "cartao": "c1",
+   "data": "2026-03-19",
+   "desc": "Posto Ipiranga",
+   "total": 139,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p178",
+   "cartao": "c1",
+   "data": "2026-03-25",
+   "desc": "Uber",
+   "total": 133,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p179",
+   "cartao": "c2",
+   "data": "2026-03-17",
+   "desc": "Farmácia Drogaria",
+   "total": 55,
+   "n": 1,
+   "cat": "saude"
+  },
+  {
+   "id": "p180",
+   "cartao": "c2",
+   "data": "2026-03-18",
+   "desc": "Amazon",
+   "total": 104,
+   "n": 1,
+   "cat": "compras"
+  },
+  {
+   "id": "p199",
+   "cartao": "c1",
+   "data": "2026-04-08",
+   "desc": "Netflix",
+   "total": 44.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p200",
+   "cartao": "c2",
+   "data": "2026-04-08",
+   "desc": "Spotify",
+   "total": 23.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p201",
+   "cartao": "c1",
+   "data": "2026-04-03",
+   "desc": "Carrefour",
+   "total": 275,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p202",
+   "cartao": "c1",
+   "data": "2026-04-09",
+   "desc": "Supermercado Pão de Açúcar",
+   "total": 257,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p203",
+   "cartao": "c1",
+   "data": "2026-04-14",
+   "desc": "Supermercado Pão de Açúcar",
+   "total": 152,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p204",
+   "cartao": "c1",
+   "data": "2026-04-21",
+   "desc": "Supermercado Pão de Açúcar",
+   "total": 211,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p205",
+   "cartao": "c1",
+   "data": "2026-04-27",
+   "desc": "Mercado do bairro",
+   "total": 349,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p206",
+   "cartao": "c2",
+   "data": "2026-04-02",
+   "desc": "Pizzaria Napoli",
+   "total": 126,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p207",
+   "cartao": "c1",
+   "data": "2026-04-06",
+   "desc": "Burger House",
+   "total": 89,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p208",
+   "cartao": "c1",
+   "data": "2026-04-11",
+   "desc": "Padaria Central",
+   "total": 82,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p209",
+   "cartao": "c2",
+   "data": "2026-04-16",
+   "desc": "Padaria Central",
+   "total": 104,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p210",
+   "cartao": "c2",
+   "data": "2026-04-22",
+   "desc": "Burger House",
+   "total": 104,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p211",
+   "cartao": "c1",
+   "data": "2026-04-26",
+   "desc": "Pizzaria Napoli",
+   "total": 129,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p212",
+   "cartao": "c1",
+   "data": "2026-04-04",
+   "desc": "99 Pop",
+   "total": 137,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p213",
+   "cartao": "c1",
+   "data": "2026-04-13",
+   "desc": "Posto Ipiranga",
+   "total": 65,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p214",
+   "cartao": "c1",
+   "data": "2026-04-19",
+   "desc": "Uber",
+   "total": 63,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p215",
+   "cartao": "c1",
+   "data": "2026-04-25",
+   "desc": "Posto Ipiranga",
+   "total": 107,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p216",
+   "cartao": "c2",
+   "data": "2026-04-17",
+   "desc": "Farmácia Drogaria",
+   "total": 155,
+   "n": 1,
+   "cat": "saude"
+  },
+  {
+   "id": "p217",
+   "cartao": "c2",
+   "data": "2026-04-23",
+   "desc": "Cinema + jantar",
+   "total": 119,
+   "n": 1,
+   "cat": "lazer"
+  },
+  {
+   "id": "p236",
+   "cartao": "c1",
+   "data": "2026-05-08",
+   "desc": "Netflix",
+   "total": 44.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p237",
+   "cartao": "c2",
+   "data": "2026-05-08",
+   "desc": "Spotify",
+   "total": 23.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p238",
+   "cartao": "c1",
+   "data": "2026-05-03",
+   "desc": "Assaí",
+   "total": 358,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p239",
+   "cartao": "c1",
+   "data": "2026-05-09",
+   "desc": "Mercado do bairro",
+   "total": 289,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p240",
+   "cartao": "c1",
+   "data": "2026-05-14",
+   "desc": "Assaí",
+   "total": 296,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p241",
+   "cartao": "c1",
+   "data": "2026-05-21",
+   "desc": "Atacadão",
+   "total": 329,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p242",
+   "cartao": "c1",
+   "data": "2026-05-27",
+   "desc": "Atacadão",
+   "total": 199,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p243",
+   "cartao": "c2",
+   "data": "2026-05-02",
+   "desc": "Restaurante Sabor",
+   "total": 120,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p244",
+   "cartao": "c2",
+   "data": "2026-05-06",
+   "desc": "Restaurante Sabor",
+   "total": 100,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p245",
+   "cartao": "c2",
+   "data": "2026-05-11",
+   "desc": "iFood",
+   "total": 64,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p246",
+   "cartao": "c1",
+   "data": "2026-05-16",
+   "desc": "iFood",
+   "total": 48,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p247",
+   "cartao": "c2",
+   "data": "2026-05-22",
+   "desc": "iFood",
+   "total": 101,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p248",
+   "cartao": "c2",
+   "data": "2026-05-26",
+   "desc": "iFood",
+   "total": 55,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p249",
+   "cartao": "c1",
+   "data": "2026-05-04",
+   "desc": "Posto Shell",
+   "total": 43,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p250",
+   "cartao": "c1",
+   "data": "2026-05-13",
+   "desc": "Uber",
+   "total": 97,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p251",
+   "cartao": "c1",
+   "data": "2026-05-19",
+   "desc": "Uber",
+   "total": 119,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p252",
+   "cartao": "c1",
+   "data": "2026-05-25",
+   "desc": "Posto Shell",
+   "total": 112,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p253",
+   "cartao": "c2",
+   "data": "2026-05-18",
+   "desc": "Amazon",
+   "total": 308,
+   "n": 1,
+   "cat": "compras"
+  },
+  {
+   "id": "p272",
+   "cartao": "c1",
+   "data": "2026-06-08",
+   "desc": "Netflix",
+   "total": 44.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p273",
+   "cartao": "c2",
+   "data": "2026-06-08",
+   "desc": "Spotify",
+   "total": 23.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p274",
+   "cartao": "c1",
+   "data": "2026-06-03",
+   "desc": "Mercado do bairro",
+   "total": 341,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p275",
+   "cartao": "c1",
+   "data": "2026-06-09",
+   "desc": "Supermercado Pão de Açúcar",
+   "total": 162,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p276",
+   "cartao": "c1",
+   "data": "2026-06-14",
+   "desc": "Atacadão",
+   "total": 301,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p277",
+   "cartao": "c1",
+   "data": "2026-06-21",
+   "desc": "Atacadão",
+   "total": 311,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p278",
+   "cartao": "c1",
+   "data": "2026-06-27",
+   "desc": "Assaí",
+   "total": 212,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p279",
+   "cartao": "c1",
+   "data": "2026-06-02",
+   "desc": "iFood",
+   "total": 101,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p280",
+   "cartao": "c2",
+   "data": "2026-06-06",
+   "desc": "Burger House",
+   "total": 98,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p281",
+   "cartao": "c1",
+   "data": "2026-06-11",
+   "desc": "iFood",
+   "total": 122,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p282",
+   "cartao": "c2",
+   "data": "2026-06-16",
+   "desc": "Pizzaria Napoli",
+   "total": 75,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p283",
+   "cartao": "c2",
+   "data": "2026-06-22",
+   "desc": "Burger House",
+   "total": 104,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p284",
+   "cartao": "c2",
+   "data": "2026-06-26",
+   "desc": "Pizzaria Napoli",
+   "total": 53,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p285",
+   "cartao": "c1",
+   "data": "2026-06-04",
+   "desc": "Uber",
+   "total": 37,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p286",
+   "cartao": "c1",
+   "data": "2026-06-13",
+   "desc": "Posto Ipiranga",
+   "total": 137,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p287",
+   "cartao": "c1",
+   "data": "2026-06-19",
+   "desc": "Uber",
+   "total": 31,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p288",
+   "cartao": "c1",
+   "data": "2026-06-25",
+   "desc": "99 Pop",
+   "total": 135,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p289",
+   "cartao": "c2",
+   "data": "2026-06-17",
+   "desc": "Farmácia Drogaria",
+   "total": 155,
+   "n": 1,
+   "cat": "saude"
+  },
+  {
+   "id": "p307",
+   "cartao": "c1",
+   "data": "2026-07-08",
+   "desc": "Netflix",
+   "total": 44.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p308",
+   "cartao": "c2",
+   "data": "2026-07-08",
+   "desc": "Spotify",
+   "total": 23.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p309",
+   "cartao": "c1",
+   "data": "2026-07-03",
+   "desc": "Carrefour",
+   "total": 187,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p310",
+   "cartao": "c1",
+   "data": "2026-07-09",
+   "desc": "Carrefour",
+   "total": 209,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p311",
+   "cartao": "c1",
+   "data": "2026-07-14",
+   "desc": "Supermercado Pão de Açúcar",
+   "total": 174,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p312",
+   "cartao": "c1",
+   "data": "2026-07-21",
+   "desc": "Carrefour",
+   "total": 360,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p313",
+   "cartao": "c1",
+   "data": "2026-07-27",
+   "desc": "Carrefour",
+   "total": 332,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p314",
+   "cartao": "c2",
+   "data": "2026-07-02",
+   "desc": "Burger House",
+   "total": 127,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p315",
+   "cartao": "c2",
+   "data": "2026-07-06",
+   "desc": "Pizzaria Napoli",
+   "total": 103,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p316",
+   "cartao": "c1",
+   "data": "2026-07-11",
+   "desc": "Pizzaria Napoli",
+   "total": 51,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p317",
+   "cartao": "c1",
+   "data": "2026-07-16",
+   "desc": "Burger House",
+   "total": 96,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p318",
+   "cartao": "c1",
+   "data": "2026-07-22",
+   "desc": "Padaria Central",
+   "total": 72,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p319",
+   "cartao": "c1",
+   "data": "2026-07-26",
+   "desc": "iFood",
+   "total": 41,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p320",
+   "cartao": "c1",
+   "data": "2026-07-04",
+   "desc": "99 Pop",
+   "total": 63,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p321",
+   "cartao": "c1",
+   "data": "2026-07-13",
+   "desc": "Uber",
+   "total": 99,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p322",
+   "cartao": "c1",
+   "data": "2026-07-19",
+   "desc": "Uber",
+   "total": 28,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p323",
+   "cartao": "c1",
+   "data": "2026-07-25",
+   "desc": "Uber",
+   "total": 122,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p324",
+   "cartao": "c2",
+   "data": "2026-07-17",
+   "desc": "Farmácia Drogaria",
+   "total": 45,
+   "n": 1,
+   "cat": "saude"
+  },
+  {
+   "id": "p325",
+   "cartao": "c2",
+   "data": "2026-07-23",
+   "desc": "Cinema + jantar",
+   "total": 135,
+   "n": 1,
+   "cat": "lazer"
+  },
+  {
+   "id": "p326",
+   "cartao": "c2",
+   "data": "2026-07-18",
+   "desc": "Amazon",
+   "total": 296,
+   "n": 1,
+   "cat": "compras"
+  },
+  {
+   "id": "p345",
+   "cartao": "c1",
+   "data": "2026-08-08",
+   "desc": "Netflix",
+   "total": 44.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p346",
+   "cartao": "c2",
+   "data": "2026-08-08",
+   "desc": "Spotify",
+   "total": 23.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p347",
+   "cartao": "c1",
+   "data": "2026-08-03",
+   "desc": "Atacadão",
+   "total": 317,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p348",
+   "cartao": "c1",
+   "data": "2026-08-09",
+   "desc": "Supermercado Pão de Açúcar",
+   "total": 195,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p349",
+   "cartao": "c1",
+   "data": "2026-08-14",
+   "desc": "Mercado do bairro",
+   "total": 215,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p350",
+   "cartao": "c1",
+   "data": "2026-08-21",
+   "desc": "Assaí",
+   "total": 233,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p351",
+   "cartao": "c1",
+   "data": "2026-08-27",
+   "desc": "Atacadão",
+   "total": 216,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p352",
+   "cartao": "c1",
+   "data": "2026-08-02",
+   "desc": "Pizzaria Napoli",
+   "total": 99,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p353",
+   "cartao": "c2",
+   "data": "2026-08-06",
+   "desc": "Pizzaria Napoli",
+   "total": 113,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p354",
+   "cartao": "c2",
+   "data": "2026-08-11",
+   "desc": "Burger House",
+   "total": 127,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p355",
+   "cartao": "c1",
+   "data": "2026-08-16",
+   "desc": "Restaurante Sabor",
+   "total": 103,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p356",
+   "cartao": "c2",
+   "data": "2026-08-22",
+   "desc": "Pizzaria Napoli",
+   "total": 50,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p357",
+   "cartao": "c1",
+   "data": "2026-08-26",
+   "desc": "Burger House",
+   "total": 113,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p358",
+   "cartao": "c1",
+   "data": "2026-08-04",
+   "desc": "Posto Ipiranga",
+   "total": 121,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p359",
+   "cartao": "c1",
+   "data": "2026-08-13",
+   "desc": "Uber",
+   "total": 50,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p360",
+   "cartao": "c1",
+   "data": "2026-08-19",
+   "desc": "Uber",
+   "total": 25,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p361",
+   "cartao": "c1",
+   "data": "2026-08-25",
+   "desc": "Posto Shell",
+   "total": 119,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p362",
+   "cartao": "c2",
+   "data": "2026-08-17",
+   "desc": "Farmácia Drogaria",
+   "total": 142,
+   "n": 1,
+   "cat": "saude"
+  },
+  {
+   "id": "p363",
+   "cartao": "c2",
+   "data": "2026-08-23",
+   "desc": "Cinema + jantar",
+   "total": 204,
+   "n": 1,
+   "cat": "lazer"
+  },
+  {
+   "id": "p381",
+   "cartao": "c1",
+   "data": "2026-09-08",
+   "desc": "Netflix",
+   "total": 44.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p382",
+   "cartao": "c2",
+   "data": "2026-09-08",
+   "desc": "Spotify",
+   "total": 23.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p383",
+   "cartao": "c1",
+   "data": "2026-09-03",
+   "desc": "Atacadão",
+   "total": 290,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p384",
+   "cartao": "c1",
+   "data": "2026-09-09",
+   "desc": "Carrefour",
+   "total": 250,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p385",
+   "cartao": "c1",
+   "data": "2026-09-14",
+   "desc": "Atacadão",
+   "total": 333,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p386",
+   "cartao": "c1",
+   "data": "2026-09-21",
+   "desc": "Atacadão",
+   "total": 216,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p387",
+   "cartao": "c1",
+   "data": "2026-09-27",
+   "desc": "Carrefour",
+   "total": 394,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p388",
+   "cartao": "c1",
+   "data": "2026-09-02",
+   "desc": "Restaurante Sabor",
+   "total": 92,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p389",
+   "cartao": "c1",
+   "data": "2026-09-06",
+   "desc": "Burger House",
+   "total": 89,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p390",
+   "cartao": "c1",
+   "data": "2026-09-11",
+   "desc": "Restaurante Sabor",
+   "total": 46,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p391",
+   "cartao": "c2",
+   "data": "2026-09-16",
+   "desc": "Burger House",
+   "total": 118,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p392",
+   "cartao": "c1",
+   "data": "2026-09-22",
+   "desc": "Restaurante Sabor",
+   "total": 68,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p393",
+   "cartao": "c1",
+   "data": "2026-09-26",
+   "desc": "iFood",
+   "total": 50,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p394",
+   "cartao": "c1",
+   "data": "2026-09-04",
+   "desc": "99 Pop",
+   "total": 67,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p395",
+   "cartao": "c1",
+   "data": "2026-09-13",
+   "desc": "Uber",
+   "total": 98,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p396",
+   "cartao": "c1",
+   "data": "2026-09-19",
+   "desc": "99 Pop",
+   "total": 77,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p397",
+   "cartao": "c1",
+   "data": "2026-09-25",
+   "desc": "Uber",
+   "total": 123,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p417",
+   "cartao": "c1",
+   "data": "2026-10-08",
+   "desc": "Netflix",
+   "total": 44.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p418",
+   "cartao": "c2",
+   "data": "2026-10-08",
+   "desc": "Spotify",
+   "total": 23.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p419",
+   "cartao": "c1",
+   "data": "2026-10-03",
+   "desc": "Mercado do bairro",
+   "total": 300,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p420",
+   "cartao": "c1",
+   "data": "2026-10-09",
+   "desc": "Mercado do bairro",
+   "total": 278,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p421",
+   "cartao": "c1",
+   "data": "2026-10-14",
+   "desc": "Mercado do bairro",
+   "total": 181,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p422",
+   "cartao": "c1",
+   "data": "2026-10-21",
+   "desc": "Mercado do bairro",
+   "total": 382,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p423",
+   "cartao": "c1",
+   "data": "2026-10-27",
+   "desc": "Assaí",
+   "total": 226,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p424",
+   "cartao": "c1",
+   "data": "2026-10-02",
+   "desc": "iFood",
+   "total": 45,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p425",
+   "cartao": "c2",
+   "data": "2026-10-06",
+   "desc": "Pizzaria Napoli",
+   "total": 120,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p426",
+   "cartao": "c1",
+   "data": "2026-10-11",
+   "desc": "Padaria Central",
+   "total": 58,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p427",
+   "cartao": "c2",
+   "data": "2026-10-16",
+   "desc": "Burger House",
+   "total": 53,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p428",
+   "cartao": "c2",
+   "data": "2026-10-22",
+   "desc": "Burger House",
+   "total": 90,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p429",
+   "cartao": "c2",
+   "data": "2026-10-26",
+   "desc": "Restaurante Sabor",
+   "total": 38,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p430",
+   "cartao": "c1",
+   "data": "2026-10-04",
+   "desc": "Posto Shell",
+   "total": 96,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p431",
+   "cartao": "c1",
+   "data": "2026-10-13",
+   "desc": "Posto Shell",
+   "total": 104,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p432",
+   "cartao": "c1",
+   "data": "2026-10-19",
+   "desc": "Uber",
+   "total": 107,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p433",
+   "cartao": "c1",
+   "data": "2026-10-25",
+   "desc": "Posto Ipiranga",
+   "total": 123,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p434",
+   "cartao": "c2",
+   "data": "2026-10-17",
+   "desc": "Farmácia Drogaria",
+   "total": 108,
+   "n": 1,
+   "cat": "saude"
+  },
+  {
+   "id": "p435",
+   "cartao": "c2",
+   "data": "2026-10-18",
+   "desc": "Amazon",
+   "total": 208,
+   "n": 1,
+   "cat": "compras"
+  },
+  {
+   "id": "p453",
+   "cartao": "c1",
+   "data": "2026-11-08",
+   "desc": "Netflix",
+   "total": 44.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p454",
+   "cartao": "c2",
+   "data": "2026-11-08",
+   "desc": "Spotify",
+   "total": 23.9,
+   "n": 1,
+   "cat": "assin"
+  },
+  {
+   "id": "p455",
+   "cartao": "c1",
+   "data": "2026-11-03",
+   "desc": "Assaí",
+   "total": 320,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p456",
+   "cartao": "c1",
+   "data": "2026-11-09",
+   "desc": "Atacadão",
+   "total": 344,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p457",
+   "cartao": "c1",
+   "data": "2026-11-14",
+   "desc": "Carrefour",
+   "total": 312,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p458",
+   "cartao": "c1",
+   "data": "2026-11-21",
+   "desc": "Atacadão",
+   "total": 266,
+   "n": 1,
+   "cat": "mercado"
+  },
+  {
+   "id": "p459",
+   "cartao": "c1",
+   "data": "2026-11-27",
+   "desc": "Supermercado Pão de Açúcar",
+   "total": 298,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p460",
+   "cartao": "c1",
+   "data": "2026-11-02",
+   "desc": "Pizzaria Napoli",
+   "total": 43,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p461",
+   "cartao": "c1",
+   "data": "2026-11-06",
+   "desc": "Burger House",
+   "total": 75,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p462",
+   "cartao": "c1",
+   "data": "2026-11-11",
+   "desc": "Restaurante Sabor",
+   "total": 42,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p463",
+   "cartao": "c1",
+   "data": "2026-11-16",
+   "desc": "Padaria Central",
+   "total": 95,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p464",
+   "cartao": "c2",
+   "data": "2026-11-22",
+   "desc": "Padaria Central",
+   "total": 76,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p465",
+   "cartao": "c1",
+   "data": "2026-11-26",
+   "desc": "Pizzaria Napoli",
+   "total": 125,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p466",
+   "cartao": "c1",
+   "data": "2026-11-04",
+   "desc": "Posto Ipiranga",
+   "total": 140,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p467",
+   "cartao": "c1",
+   "data": "2026-11-13",
+   "desc": "Posto Shell",
+   "total": 71,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p468",
+   "cartao": "c1",
+   "data": "2026-11-19",
+   "desc": "Posto Shell",
+   "total": 28,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p469",
+   "cartao": "c1",
+   "data": "2026-11-25",
+   "desc": "99 Pop",
+   "total": 25,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p470",
+   "cartao": "c2",
+   "data": "2026-11-17",
+   "desc": "Farmácia Drogaria",
+   "total": 53,
+   "n": 1,
+   "cat": "saude"
+  },
+  {
+   "id": "p471",
+   "cartao": "c2",
+   "data": "2026-11-18",
+   "desc": "Amazon",
+   "total": 118,
+   "n": 1,
+   "cat": "compras"
+  },
+  {
+   "id": "p473",
+   "cartao": "c1",
+   "data": "2026-12-03",
+   "desc": "Atacadão",
+   "total": 312,
+   "n": 1,
+   "cat": "mercado",
+   "portador": "ad1"
+  },
+  {
+   "id": "p474",
+   "cartao": "c2",
+   "data": "2026-12-02",
+   "desc": "Pizzaria Napoli",
+   "total": 102,
+   "n": 1,
+   "cat": "restaur"
+  },
+  {
+   "id": "p475",
+   "cartao": "c1",
+   "data": "2026-12-04",
+   "desc": "Uber",
+   "total": 129,
+   "n": 1,
+   "cat": "transp"
+  },
+  {
+   "id": "p476",
+   "cartao": "c2",
+   "data": "2026-12-02",
+   "desc": "Show — ingresso",
+   "total": 280,
+   "n": 1,
+   "cat": "lazer"
+  },
+  {
+   "id": "p477",
+   "cartao": "c1",
+   "data": "2026-09-12",
+   "desc": "Notebook",
+   "total": 4500,
+   "n": 10,
+   "cat": "compras",
+   "tags": [
+    "trabalho"
+   ]
+  },
+  {
+   "id": "p478",
+   "cartao": "c1",
+   "data": "2026-07-08",
+   "desc": "Geladeira",
+   "total": 3600,
+   "n": 12,
+   "cat": "compras",
+   "tags": [
+    "casa"
+   ]
+  },
+  {
+   "id": "p479",
+   "cartao": "c2",
+   "data": "2026-10-15",
+   "desc": "Viagem de férias",
+   "total": 3000,
+   "n": 6,
+   "cat": "lazer",
+   "tags": [
+    "férias"
+   ]
+  },
+  {
+   "id": "p480",
+   "cartao": "c2",
+   "data": "2026-11-03",
+   "desc": "Curso de inglês",
+   "total": 1800,
+   "n": 6,
+   "cat": "educ"
+  },
+  {
+   "id": "p481",
+   "cartao": "c1",
+   "data": "2026-11-10",
+   "desc": "Mercado + produtos de limpeza",
+   "total": 360,
+   "n": 1,
+   "cat": "mercado",
+   "parts": [
+    {
+     "cat": "mercado",
+     "valor": 260
+    },
+    {
+     "cat": "compras",
+     "valor": 100
+    }
+   ]
+  },
+  {
+   "id": "p482",
+   "cartao": "c2",
+   "data": "2026-11-14",
+   "desc": "Estorno — Amazon",
+   "total": -129.9,
+   "n": 1,
+   "cat": "compras",
+   "estorno": true
+  },
+  {
+   "id": "p483",
+   "cartao": "c1",
+   "data": "2026-12-01",
+   "desc": "Jantar de aniversário",
+   "total": 480,
+   "n": 1,
+   "cat": "restaur",
+   "rachar": 4,
+   "quem": "p1",
+   "tags": [
+    "família"
+   ]
+  }
+ ],
+ "tx": [
+  {
+   "id": "t0",
+   "data": "2025-11-01",
+   "desc": "Salário",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "rec": "r1",
+   "recMes": "2025-11"
+  },
+  {
+   "id": "t2",
+   "data": "2025-11-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": -1200,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x1"
+  },
+  {
+   "id": "t3",
+   "data": "2025-11-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": 1200,
+   "cat": "transf",
+   "conta": "a2",
+   "transf": "x1"
+  },
+  {
+   "id": "t5",
+   "data": "2025-11-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": -800,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x4"
+  },
+  {
+   "id": "t6",
+   "data": "2025-11-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": 800,
+   "cat": "transf",
+   "conta": "a3",
+   "transf": "x4"
+  },
+  {
+   "id": "t7",
+   "data": "2025-11-10",
+   "desc": "Aluguel",
+   "valor": -2200,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r2",
+   "recMes": "2025-11"
+  },
+  {
+   "id": "t8",
+   "data": "2025-11-10",
+   "desc": "Condomínio",
+   "valor": -650,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r3",
+   "recMes": "2025-11"
+  },
+  {
+   "id": "t9",
+   "data": "2025-11-15",
+   "desc": "Energia elétrica",
+   "valor": -190,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r4",
+   "recMes": "2025-11"
+  },
+  {
+   "id": "t10",
+   "data": "2025-11-20",
+   "desc": "Internet fibra",
+   "valor": -119.9,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r5",
+   "recMes": "2025-11"
+  },
+  {
+   "id": "t11",
+   "data": "2025-11-28",
+   "desc": "Plano de saúde",
+   "valor": -480,
+   "cat": "saude",
+   "conta": "a1",
+   "rec": "r6",
+   "recMes": "2025-11"
+  },
+  {
+   "id": "t12",
+   "data": "2025-11-25",
+   "desc": "Celular",
+   "valor": -99,
+   "cat": "assin",
+   "conta": "a1",
+   "rec": "r7",
+   "recMes": "2025-11"
+  },
+  {
+   "id": "t13",
+   "data": "2025-11-12",
+   "desc": "Academia",
+   "valor": -120,
+   "cat": "saude",
+   "conta": "a2",
+   "rec": "r8",
+   "recMes": "2025-11"
+  },
+  {
+   "id": "t14",
+   "data": "2025-11-15",
+   "desc": "Financiamento do carro",
+   "valor": -890,
+   "cat": "divida",
+   "conta": "a1",
+   "divida": "d1",
+   "recMes": "2025-11"
+  },
+  {
+   "id": "t15",
+   "data": "2025-11-05",
+   "desc": "Empréstimo pessoal",
+   "valor": -450,
+   "cat": "divida",
+   "conta": "a2",
+   "divida": "d2",
+   "recMes": "2025-11"
+  },
+  {
+   "id": "t16",
+   "data": "2025-11-09",
+   "desc": "Padaria (dinheiro)",
+   "valor": -29,
+   "cat": "restaur",
+   "conta": "a4"
+  },
+  {
+   "id": "t36",
+   "data": "2025-12-01",
+   "desc": "Salário",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "rec": "r1",
+   "recMes": "2025-12"
+  },
+  {
+   "id": "t37",
+   "data": "2025-12-12",
+   "desc": "Rendimento CDB",
+   "valor": 131,
+   "cat": "rendim",
+   "conta": "a3"
+  },
+  {
+   "id": "t39",
+   "data": "2025-12-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": -1200,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x38"
+  },
+  {
+   "id": "t40",
+   "data": "2025-12-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": 1200,
+   "cat": "transf",
+   "conta": "a2",
+   "transf": "x38"
+  },
+  {
+   "id": "t42",
+   "data": "2025-12-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": -800,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x41"
+  },
+  {
+   "id": "t43",
+   "data": "2025-12-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": 800,
+   "cat": "transf",
+   "conta": "a3",
+   "transf": "x41"
+  },
+  {
+   "id": "t44",
+   "data": "2025-12-10",
+   "desc": "Aluguel",
+   "valor": -2200,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r2",
+   "recMes": "2025-12"
+  },
+  {
+   "id": "t45",
+   "data": "2025-12-10",
+   "desc": "Condomínio",
+   "valor": -650,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r3",
+   "recMes": "2025-12"
+  },
+  {
+   "id": "t46",
+   "data": "2025-12-15",
+   "desc": "Energia elétrica",
+   "valor": -194,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r4",
+   "recMes": "2025-12"
+  },
+  {
+   "id": "t47",
+   "data": "2025-12-20",
+   "desc": "Internet fibra",
+   "valor": -119.9,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r5",
+   "recMes": "2025-12"
+  },
+  {
+   "id": "t48",
+   "data": "2025-12-28",
+   "desc": "Plano de saúde",
+   "valor": -480,
+   "cat": "saude",
+   "conta": "a1",
+   "rec": "r6",
+   "recMes": "2025-12"
+  },
+  {
+   "id": "t49",
+   "data": "2025-12-25",
+   "desc": "Celular",
+   "valor": -99,
+   "cat": "assin",
+   "conta": "a1",
+   "rec": "r7",
+   "recMes": "2025-12"
+  },
+  {
+   "id": "t50",
+   "data": "2025-12-12",
+   "desc": "Academia",
+   "valor": -120,
+   "cat": "saude",
+   "conta": "a2",
+   "rec": "r8",
+   "recMes": "2025-12"
+  },
+  {
+   "id": "t51",
+   "data": "2025-12-15",
+   "desc": "Financiamento do carro",
+   "valor": -890,
+   "cat": "divida",
+   "conta": "a1",
+   "divida": "d1",
+   "recMes": "2025-12"
+  },
+  {
+   "id": "t52",
+   "data": "2025-12-05",
+   "desc": "Empréstimo pessoal",
+   "valor": -450,
+   "cat": "divida",
+   "conta": "a2",
+   "divida": "d2",
+   "recMes": "2025-12"
+  },
+  {
+   "id": "t53",
+   "data": "2025-12-09",
+   "desc": "Padaria (dinheiro)",
+   "valor": -19,
+   "cat": "restaur",
+   "conta": "a4"
+  },
+  {
+   "id": "t73",
+   "data": "2026-01-01",
+   "desc": "Salário",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "rec": "r1",
+   "recMes": "2026-01"
+  },
+  {
+   "id": "t75",
+   "data": "2026-01-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": -1200,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x74"
+  },
+  {
+   "id": "t76",
+   "data": "2026-01-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": 1200,
+   "cat": "transf",
+   "conta": "a2",
+   "transf": "x74"
+  },
+  {
+   "id": "t78",
+   "data": "2026-01-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": -800,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x77"
+  },
+  {
+   "id": "t79",
+   "data": "2026-01-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": 800,
+   "cat": "transf",
+   "conta": "a3",
+   "transf": "x77"
+  },
+  {
+   "id": "t80",
+   "data": "2026-01-10",
+   "desc": "Aluguel",
+   "valor": -2200,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r2",
+   "recMes": "2026-01"
+  },
+  {
+   "id": "t81",
+   "data": "2026-01-10",
+   "desc": "Condomínio",
+   "valor": -650,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r3",
+   "recMes": "2026-01"
+  },
+  {
+   "id": "t82",
+   "data": "2026-01-15",
+   "desc": "Energia elétrica",
+   "valor": -252,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r4",
+   "recMes": "2026-01"
+  },
+  {
+   "id": "t83",
+   "data": "2026-01-20",
+   "desc": "Internet fibra",
+   "valor": -119.9,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r5",
+   "recMes": "2026-01"
+  },
+  {
+   "id": "t84",
+   "data": "2026-01-28",
+   "desc": "Plano de saúde",
+   "valor": -480,
+   "cat": "saude",
+   "conta": "a1",
+   "rec": "r6",
+   "recMes": "2026-01"
+  },
+  {
+   "id": "t85",
+   "data": "2026-01-25",
+   "desc": "Celular",
+   "valor": -99,
+   "cat": "assin",
+   "conta": "a1",
+   "rec": "r7",
+   "recMes": "2026-01"
+  },
+  {
+   "id": "t86",
+   "data": "2026-01-12",
+   "desc": "Academia",
+   "valor": -120,
+   "cat": "saude",
+   "conta": "a2",
+   "rec": "r8",
+   "recMes": "2026-01"
+  },
+  {
+   "id": "t87",
+   "data": "2026-01-15",
+   "desc": "Financiamento do carro",
+   "valor": -890,
+   "cat": "divida",
+   "conta": "a1",
+   "divida": "d1",
+   "recMes": "2026-01"
+  },
+  {
+   "id": "t88",
+   "data": "2026-01-05",
+   "desc": "Empréstimo pessoal",
+   "valor": -450,
+   "cat": "divida",
+   "conta": "a2",
+   "divida": "d2",
+   "recMes": "2026-01"
+  },
+  {
+   "id": "t89",
+   "data": "2026-01-09",
+   "desc": "Padaria (dinheiro)",
+   "valor": -28,
+   "cat": "restaur",
+   "conta": "a4"
+  },
+  {
+   "id": "t108",
+   "data": "2026-02-01",
+   "desc": "Salário",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "rec": "r1",
+   "recMes": "2026-02"
+  },
+  {
+   "id": "t109",
+   "data": "2026-02-12",
+   "desc": "Rendimento CDB",
+   "valor": 130,
+   "cat": "rendim",
+   "conta": "a3"
+  },
+  {
+   "id": "t111",
+   "data": "2026-02-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": -1200,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x110"
+  },
+  {
+   "id": "t112",
+   "data": "2026-02-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": 1200,
+   "cat": "transf",
+   "conta": "a2",
+   "transf": "x110"
+  },
+  {
+   "id": "t114",
+   "data": "2026-02-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": -800,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x113"
+  },
+  {
+   "id": "t115",
+   "data": "2026-02-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": 800,
+   "cat": "transf",
+   "conta": "a3",
+   "transf": "x113"
+  },
+  {
+   "id": "t116",
+   "data": "2026-02-10",
+   "desc": "Aluguel",
+   "valor": -2200,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r2",
+   "recMes": "2026-02"
+  },
+  {
+   "id": "t117",
+   "data": "2026-02-10",
+   "desc": "Condomínio",
+   "valor": -650,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r3",
+   "recMes": "2026-02"
+  },
+  {
+   "id": "t118",
+   "data": "2026-02-15",
+   "desc": "Energia elétrica",
+   "valor": -250,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r4",
+   "recMes": "2026-02"
+  },
+  {
+   "id": "t119",
+   "data": "2026-02-20",
+   "desc": "Internet fibra",
+   "valor": -119.9,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r5",
+   "recMes": "2026-02"
+  },
+  {
+   "id": "t120",
+   "data": "2026-02-28",
+   "desc": "Plano de saúde",
+   "valor": -480,
+   "cat": "saude",
+   "conta": "a1",
+   "rec": "r6",
+   "recMes": "2026-02"
+  },
+  {
+   "id": "t121",
+   "data": "2026-02-25",
+   "desc": "Celular",
+   "valor": -99,
+   "cat": "assin",
+   "conta": "a1",
+   "rec": "r7",
+   "recMes": "2026-02"
+  },
+  {
+   "id": "t122",
+   "data": "2026-02-12",
+   "desc": "Academia",
+   "valor": -120,
+   "cat": "saude",
+   "conta": "a2",
+   "rec": "r8",
+   "recMes": "2026-02"
+  },
+  {
+   "id": "t123",
+   "data": "2026-02-15",
+   "desc": "Financiamento do carro",
+   "valor": -890,
+   "cat": "divida",
+   "conta": "a1",
+   "divida": "d1",
+   "recMes": "2026-02"
+  },
+  {
+   "id": "t124",
+   "data": "2026-02-05",
+   "desc": "Empréstimo pessoal",
+   "valor": -450,
+   "cat": "divida",
+   "conta": "a2",
+   "divida": "d2",
+   "recMes": "2026-02"
+  },
+  {
+   "id": "t125",
+   "data": "2026-02-09",
+   "desc": "Padaria (dinheiro)",
+   "valor": -30,
+   "cat": "restaur",
+   "conta": "a4"
+  },
+  {
+   "id": "t145",
+   "data": "2026-03-01",
+   "desc": "Salário",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "rec": "r1",
+   "recMes": "2026-03"
+  },
+  {
+   "id": "t147",
+   "data": "2026-03-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": -1200,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x146"
+  },
+  {
+   "id": "t148",
+   "data": "2026-03-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": 1200,
+   "cat": "transf",
+   "conta": "a2",
+   "transf": "x146"
+  },
+  {
+   "id": "t150",
+   "data": "2026-03-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": -800,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x149"
+  },
+  {
+   "id": "t151",
+   "data": "2026-03-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": 800,
+   "cat": "transf",
+   "conta": "a3",
+   "transf": "x149"
+  },
+  {
+   "id": "t152",
+   "data": "2026-03-10",
+   "desc": "Aluguel",
+   "valor": -2200,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r2",
+   "recMes": "2026-03"
+  },
+  {
+   "id": "t153",
+   "data": "2026-03-10",
+   "desc": "Condomínio",
+   "valor": -650,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r3",
+   "recMes": "2026-03"
+  },
+  {
+   "id": "t154",
+   "data": "2026-03-15",
+   "desc": "Energia elétrica",
+   "valor": -241,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r4",
+   "recMes": "2026-03"
+  },
+  {
+   "id": "t155",
+   "data": "2026-03-20",
+   "desc": "Internet fibra",
+   "valor": -119.9,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r5",
+   "recMes": "2026-03"
+  },
+  {
+   "id": "t156",
+   "data": "2026-03-28",
+   "desc": "Plano de saúde",
+   "valor": -480,
+   "cat": "saude",
+   "conta": "a1",
+   "rec": "r6",
+   "recMes": "2026-03"
+  },
+  {
+   "id": "t157",
+   "data": "2026-03-25",
+   "desc": "Celular",
+   "valor": -99,
+   "cat": "assin",
+   "conta": "a1",
+   "rec": "r7",
+   "recMes": "2026-03"
+  },
+  {
+   "id": "t158",
+   "data": "2026-03-12",
+   "desc": "Academia",
+   "valor": -120,
+   "cat": "saude",
+   "conta": "a2",
+   "rec": "r8",
+   "recMes": "2026-03"
+  },
+  {
+   "id": "t159",
+   "data": "2026-03-15",
+   "desc": "Financiamento do carro",
+   "valor": -890,
+   "cat": "divida",
+   "conta": "a1",
+   "divida": "d1",
+   "recMes": "2026-03"
+  },
+  {
+   "id": "t160",
+   "data": "2026-03-05",
+   "desc": "Empréstimo pessoal",
+   "valor": -450,
+   "cat": "divida",
+   "conta": "a2",
+   "divida": "d2",
+   "recMes": "2026-03"
+  },
+  {
+   "id": "t161",
+   "data": "2026-03-09",
+   "desc": "Padaria (dinheiro)",
+   "valor": -17,
+   "cat": "restaur",
+   "conta": "a4"
+  },
+  {
+   "id": "t181",
+   "data": "2026-04-01",
+   "desc": "Salário",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "rec": "r1",
+   "recMes": "2026-04"
+  },
+  {
+   "id": "t182",
+   "data": "2026-04-12",
+   "desc": "Rendimento CDB",
+   "valor": 98,
+   "cat": "rendim",
+   "conta": "a3"
+  },
+  {
+   "id": "t184",
+   "data": "2026-04-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": -1200,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x183"
+  },
+  {
+   "id": "t185",
+   "data": "2026-04-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": 1200,
+   "cat": "transf",
+   "conta": "a2",
+   "transf": "x183"
+  },
+  {
+   "id": "t187",
+   "data": "2026-04-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": -800,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x186"
+  },
+  {
+   "id": "t188",
+   "data": "2026-04-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": 800,
+   "cat": "transf",
+   "conta": "a3",
+   "transf": "x186"
+  },
+  {
+   "id": "t189",
+   "data": "2026-04-10",
+   "desc": "Aluguel",
+   "valor": -2200,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r2",
+   "recMes": "2026-04"
+  },
+  {
+   "id": "t190",
+   "data": "2026-04-10",
+   "desc": "Condomínio",
+   "valor": -650,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r3",
+   "recMes": "2026-04"
+  },
+  {
+   "id": "t191",
+   "data": "2026-04-15",
+   "desc": "Energia elétrica",
+   "valor": -209,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r4",
+   "recMes": "2026-04"
+  },
+  {
+   "id": "t192",
+   "data": "2026-04-20",
+   "desc": "Internet fibra",
+   "valor": -119.9,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r5",
+   "recMes": "2026-04"
+  },
+  {
+   "id": "t193",
+   "data": "2026-04-28",
+   "desc": "Plano de saúde",
+   "valor": -480,
+   "cat": "saude",
+   "conta": "a1",
+   "rec": "r6",
+   "recMes": "2026-04"
+  },
+  {
+   "id": "t194",
+   "data": "2026-04-25",
+   "desc": "Celular",
+   "valor": -99,
+   "cat": "assin",
+   "conta": "a1",
+   "rec": "r7",
+   "recMes": "2026-04"
+  },
+  {
+   "id": "t195",
+   "data": "2026-04-12",
+   "desc": "Academia",
+   "valor": -120,
+   "cat": "saude",
+   "conta": "a2",
+   "rec": "r8",
+   "recMes": "2026-04"
+  },
+  {
+   "id": "t196",
+   "data": "2026-04-15",
+   "desc": "Financiamento do carro",
+   "valor": -890,
+   "cat": "divida",
+   "conta": "a1",
+   "divida": "d1",
+   "recMes": "2026-04"
+  },
+  {
+   "id": "t197",
+   "data": "2026-04-05",
+   "desc": "Empréstimo pessoal",
+   "valor": -450,
+   "cat": "divida",
+   "conta": "a2",
+   "divida": "d2",
+   "recMes": "2026-04"
+  },
+  {
+   "id": "t198",
+   "data": "2026-04-09",
+   "desc": "Padaria (dinheiro)",
+   "valor": -24,
+   "cat": "restaur",
+   "conta": "a4"
+  },
+  {
+   "id": "t218",
+   "data": "2026-05-01",
+   "desc": "Salário",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "rec": "r1",
+   "recMes": "2026-05"
+  },
+  {
+   "id": "t219",
+   "data": "2026-05-18",
+   "desc": "Freelance — projeto site",
+   "valor": 1800,
+   "cat": "extra",
+   "conta": "a2",
+   "tags": [
+    "trabalho"
+   ]
+  },
+  {
+   "id": "t221",
+   "data": "2026-05-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": -1200,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x220"
+  },
+  {
+   "id": "t222",
+   "data": "2026-05-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": 1200,
+   "cat": "transf",
+   "conta": "a2",
+   "transf": "x220"
+  },
+  {
+   "id": "t224",
+   "data": "2026-05-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": -800,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x223"
+  },
+  {
+   "id": "t225",
+   "data": "2026-05-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": 800,
+   "cat": "transf",
+   "conta": "a3",
+   "transf": "x223"
+  },
+  {
+   "id": "t226",
+   "data": "2026-05-10",
+   "desc": "Aluguel",
+   "valor": -2200,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r2",
+   "recMes": "2026-05"
+  },
+  {
+   "id": "t227",
+   "data": "2026-05-10",
+   "desc": "Condomínio",
+   "valor": -650,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r3",
+   "recMes": "2026-05"
+  },
+  {
+   "id": "t228",
+   "data": "2026-05-15",
+   "desc": "Energia elétrica",
+   "valor": -246,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r4",
+   "recMes": "2026-05"
+  },
+  {
+   "id": "t229",
+   "data": "2026-05-20",
+   "desc": "Internet fibra",
+   "valor": -119.9,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r5",
+   "recMes": "2026-05"
+  },
+  {
+   "id": "t230",
+   "data": "2026-05-28",
+   "desc": "Plano de saúde",
+   "valor": -480,
+   "cat": "saude",
+   "conta": "a1",
+   "rec": "r6",
+   "recMes": "2026-05"
+  },
+  {
+   "id": "t231",
+   "data": "2026-05-25",
+   "desc": "Celular",
+   "valor": -99,
+   "cat": "assin",
+   "conta": "a1",
+   "rec": "r7",
+   "recMes": "2026-05"
+  },
+  {
+   "id": "t232",
+   "data": "2026-05-12",
+   "desc": "Academia",
+   "valor": -120,
+   "cat": "saude",
+   "conta": "a2",
+   "rec": "r8",
+   "recMes": "2026-05"
+  },
+  {
+   "id": "t233",
+   "data": "2026-05-15",
+   "desc": "Financiamento do carro",
+   "valor": -890,
+   "cat": "divida",
+   "conta": "a1",
+   "divida": "d1",
+   "recMes": "2026-05"
+  },
+  {
+   "id": "t234",
+   "data": "2026-05-05",
+   "desc": "Empréstimo pessoal",
+   "valor": -450,
+   "cat": "divida",
+   "conta": "a2",
+   "divida": "d2",
+   "recMes": "2026-05"
+  },
+  {
+   "id": "t235",
+   "data": "2026-05-09",
+   "desc": "Padaria (dinheiro)",
+   "valor": -14,
+   "cat": "restaur",
+   "conta": "a4"
+  },
+  {
+   "id": "t254",
+   "data": "2026-06-01",
+   "desc": "Salário",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "rec": "r1",
+   "recMes": "2026-06"
+  },
+  {
+   "id": "t255",
+   "data": "2026-06-12",
+   "desc": "Rendimento CDB",
+   "valor": 117,
+   "cat": "rendim",
+   "conta": "a3"
+  },
+  {
+   "id": "t257",
+   "data": "2026-06-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": -1200,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x256"
+  },
+  {
+   "id": "t258",
+   "data": "2026-06-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": 1200,
+   "cat": "transf",
+   "conta": "a2",
+   "transf": "x256"
+  },
+  {
+   "id": "t260",
+   "data": "2026-06-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": -800,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x259"
+  },
+  {
+   "id": "t261",
+   "data": "2026-06-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": 800,
+   "cat": "transf",
+   "conta": "a3",
+   "transf": "x259"
+  },
+  {
+   "id": "t262",
+   "data": "2026-06-10",
+   "desc": "Aluguel",
+   "valor": -2200,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r2",
+   "recMes": "2026-06"
+  },
+  {
+   "id": "t263",
+   "data": "2026-06-10",
+   "desc": "Condomínio",
+   "valor": -650,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r3",
+   "recMes": "2026-06"
+  },
+  {
+   "id": "t264",
+   "data": "2026-06-15",
+   "desc": "Energia elétrica",
+   "valor": -231,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r4",
+   "recMes": "2026-06"
+  },
+  {
+   "id": "t265",
+   "data": "2026-06-20",
+   "desc": "Internet fibra",
+   "valor": -119.9,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r5",
+   "recMes": "2026-06"
+  },
+  {
+   "id": "t266",
+   "data": "2026-06-28",
+   "desc": "Plano de saúde",
+   "valor": -480,
+   "cat": "saude",
+   "conta": "a1",
+   "rec": "r6",
+   "recMes": "2026-06"
+  },
+  {
+   "id": "t267",
+   "data": "2026-06-25",
+   "desc": "Celular",
+   "valor": -99,
+   "cat": "assin",
+   "conta": "a1",
+   "rec": "r7",
+   "recMes": "2026-06"
+  },
+  {
+   "id": "t268",
+   "data": "2026-06-12",
+   "desc": "Academia",
+   "valor": -120,
+   "cat": "saude",
+   "conta": "a2",
+   "rec": "r8",
+   "recMes": "2026-06"
+  },
+  {
+   "id": "t269",
+   "data": "2026-06-15",
+   "desc": "Financiamento do carro",
+   "valor": -890,
+   "cat": "divida",
+   "conta": "a1",
+   "divida": "d1",
+   "recMes": "2026-06"
+  },
+  {
+   "id": "t270",
+   "data": "2026-06-05",
+   "desc": "Empréstimo pessoal",
+   "valor": -450,
+   "cat": "divida",
+   "conta": "a2",
+   "divida": "d2",
+   "recMes": "2026-06"
+  },
+  {
+   "id": "t271",
+   "data": "2026-06-09",
+   "desc": "Padaria (dinheiro)",
+   "valor": -26,
+   "cat": "restaur",
+   "conta": "a4"
+  },
+  {
+   "id": "t290",
+   "data": "2026-07-01",
+   "desc": "Salário",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "rec": "r1",
+   "recMes": "2026-07"
+  },
+  {
+   "id": "t292",
+   "data": "2026-07-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": -1200,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x291"
+  },
+  {
+   "id": "t293",
+   "data": "2026-07-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": 1200,
+   "cat": "transf",
+   "conta": "a2",
+   "transf": "x291"
+  },
+  {
+   "id": "t295",
+   "data": "2026-07-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": -800,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x294"
+  },
+  {
+   "id": "t296",
+   "data": "2026-07-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": 800,
+   "cat": "transf",
+   "conta": "a3",
+   "transf": "x294"
+  },
+  {
+   "id": "t297",
+   "data": "2026-07-10",
+   "desc": "Aluguel",
+   "valor": -2200,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r2",
+   "recMes": "2026-07"
+  },
+  {
+   "id": "t298",
+   "data": "2026-07-10",
+   "desc": "Condomínio",
+   "valor": -650,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r3",
+   "recMes": "2026-07"
+  },
+  {
+   "id": "t299",
+   "data": "2026-07-15",
+   "desc": "Energia elétrica",
+   "valor": -192,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r4",
+   "recMes": "2026-07"
+  },
+  {
+   "id": "t300",
+   "data": "2026-07-20",
+   "desc": "Internet fibra",
+   "valor": -119.9,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r5",
+   "recMes": "2026-07"
+  },
+  {
+   "id": "t301",
+   "data": "2026-07-28",
+   "desc": "Plano de saúde",
+   "valor": -480,
+   "cat": "saude",
+   "conta": "a1",
+   "rec": "r6",
+   "recMes": "2026-07"
+  },
+  {
+   "id": "t302",
+   "data": "2026-07-25",
+   "desc": "Celular",
+   "valor": -99,
+   "cat": "assin",
+   "conta": "a1",
+   "rec": "r7",
+   "recMes": "2026-07"
+  },
+  {
+   "id": "t303",
+   "data": "2026-07-12",
+   "desc": "Academia",
+   "valor": -120,
+   "cat": "saude",
+   "conta": "a2",
+   "rec": "r8",
+   "recMes": "2026-07"
+  },
+  {
+   "id": "t304",
+   "data": "2026-07-15",
+   "desc": "Financiamento do carro",
+   "valor": -890,
+   "cat": "divida",
+   "conta": "a1",
+   "divida": "d1",
+   "recMes": "2026-07"
+  },
+  {
+   "id": "t305",
+   "data": "2026-07-05",
+   "desc": "Empréstimo pessoal",
+   "valor": -450,
+   "cat": "divida",
+   "conta": "a2",
+   "divida": "d2",
+   "recMes": "2026-07"
+  },
+  {
+   "id": "t306",
+   "data": "2026-07-09",
+   "desc": "Padaria (dinheiro)",
+   "valor": -20,
+   "cat": "restaur",
+   "conta": "a4"
+  },
+  {
+   "id": "t327",
+   "data": "2026-08-01",
+   "desc": "Salário",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "rec": "r1",
+   "recMes": "2026-08"
+  },
+  {
+   "id": "t328",
+   "data": "2026-08-12",
+   "desc": "Rendimento CDB",
+   "valor": 127,
+   "cat": "rendim",
+   "conta": "a3"
+  },
+  {
+   "id": "t330",
+   "data": "2026-08-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": -1200,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x329"
+  },
+  {
+   "id": "t331",
+   "data": "2026-08-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": 1200,
+   "cat": "transf",
+   "conta": "a2",
+   "transf": "x329"
+  },
+  {
+   "id": "t333",
+   "data": "2026-08-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": -800,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x332"
+  },
+  {
+   "id": "t334",
+   "data": "2026-08-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": 800,
+   "cat": "transf",
+   "conta": "a3",
+   "transf": "x332"
+  },
+  {
+   "id": "t335",
+   "data": "2026-08-10",
+   "desc": "Aluguel",
+   "valor": -2200,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r2",
+   "recMes": "2026-08"
+  },
+  {
+   "id": "t336",
+   "data": "2026-08-10",
+   "desc": "Condomínio",
+   "valor": -650,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r3",
+   "recMes": "2026-08"
+  },
+  {
+   "id": "t337",
+   "data": "2026-08-15",
+   "desc": "Energia elétrica",
+   "valor": -191,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r4",
+   "recMes": "2026-08"
+  },
+  {
+   "id": "t338",
+   "data": "2026-08-20",
+   "desc": "Internet fibra",
+   "valor": -119.9,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r5",
+   "recMes": "2026-08"
+  },
+  {
+   "id": "t339",
+   "data": "2026-08-28",
+   "desc": "Plano de saúde",
+   "valor": -480,
+   "cat": "saude",
+   "conta": "a1",
+   "rec": "r6",
+   "recMes": "2026-08"
+  },
+  {
+   "id": "t340",
+   "data": "2026-08-25",
+   "desc": "Celular",
+   "valor": -99,
+   "cat": "assin",
+   "conta": "a1",
+   "rec": "r7",
+   "recMes": "2026-08"
+  },
+  {
+   "id": "t341",
+   "data": "2026-08-12",
+   "desc": "Academia",
+   "valor": -120,
+   "cat": "saude",
+   "conta": "a2",
+   "rec": "r8",
+   "recMes": "2026-08"
+  },
+  {
+   "id": "t342",
+   "data": "2026-08-15",
+   "desc": "Financiamento do carro",
+   "valor": -890,
+   "cat": "divida",
+   "conta": "a1",
+   "divida": "d1",
+   "recMes": "2026-08"
+  },
+  {
+   "id": "t343",
+   "data": "2026-08-05",
+   "desc": "Empréstimo pessoal",
+   "valor": -450,
+   "cat": "divida",
+   "conta": "a2",
+   "divida": "d2",
+   "recMes": "2026-08"
+  },
+  {
+   "id": "t344",
+   "data": "2026-08-09",
+   "desc": "Padaria (dinheiro)",
+   "valor": -30,
+   "cat": "restaur",
+   "conta": "a4"
+  },
+  {
+   "id": "t364",
+   "data": "2026-09-01",
+   "desc": "Salário",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "rec": "r1",
+   "recMes": "2026-09"
+  },
+  {
+   "id": "t366",
+   "data": "2026-09-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": -1200,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x365"
+  },
+  {
+   "id": "t367",
+   "data": "2026-09-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": 1200,
+   "cat": "transf",
+   "conta": "a2",
+   "transf": "x365"
+  },
+  {
+   "id": "t369",
+   "data": "2026-09-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": -800,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x368"
+  },
+  {
+   "id": "t370",
+   "data": "2026-09-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": 800,
+   "cat": "transf",
+   "conta": "a3",
+   "transf": "x368"
+  },
+  {
+   "id": "t371",
+   "data": "2026-09-10",
+   "desc": "Aluguel",
+   "valor": -2200,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r2",
+   "recMes": "2026-09"
+  },
+  {
+   "id": "t372",
+   "data": "2026-09-10",
+   "desc": "Condomínio",
+   "valor": -650,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r3",
+   "recMes": "2026-09"
+  },
+  {
+   "id": "t373",
+   "data": "2026-09-15",
+   "desc": "Energia elétrica",
+   "valor": -229,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r4",
+   "recMes": "2026-09"
+  },
+  {
+   "id": "t374",
+   "data": "2026-09-20",
+   "desc": "Internet fibra",
+   "valor": -119.9,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r5",
+   "recMes": "2026-09"
+  },
+  {
+   "id": "t375",
+   "data": "2026-09-28",
+   "desc": "Plano de saúde",
+   "valor": -480,
+   "cat": "saude",
+   "conta": "a1",
+   "rec": "r6",
+   "recMes": "2026-09"
+  },
+  {
+   "id": "t376",
+   "data": "2026-09-25",
+   "desc": "Celular",
+   "valor": -99,
+   "cat": "assin",
+   "conta": "a1",
+   "rec": "r7",
+   "recMes": "2026-09"
+  },
+  {
+   "id": "t377",
+   "data": "2026-09-12",
+   "desc": "Academia",
+   "valor": -120,
+   "cat": "saude",
+   "conta": "a2",
+   "rec": "r8",
+   "recMes": "2026-09"
+  },
+  {
+   "id": "t378",
+   "data": "2026-09-15",
+   "desc": "Financiamento do carro",
+   "valor": -890,
+   "cat": "divida",
+   "conta": "a1",
+   "divida": "d1",
+   "recMes": "2026-09"
+  },
+  {
+   "id": "t379",
+   "data": "2026-09-05",
+   "desc": "Empréstimo pessoal",
+   "valor": -450,
+   "cat": "divida",
+   "conta": "a2",
+   "divida": "d2",
+   "recMes": "2026-09"
+  },
+  {
+   "id": "t380",
+   "data": "2026-09-09",
+   "desc": "Padaria (dinheiro)",
+   "valor": -20,
+   "cat": "restaur",
+   "conta": "a4"
+  },
+  {
+   "id": "t398",
+   "data": "2026-10-01",
+   "desc": "Salário",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "rec": "r1",
+   "recMes": "2026-10"
+  },
+  {
+   "id": "t399",
+   "data": "2026-10-12",
+   "desc": "Rendimento CDB",
+   "valor": 103,
+   "cat": "rendim",
+   "conta": "a3"
+  },
+  {
+   "id": "t400",
+   "data": "2026-10-18",
+   "desc": "Freelance — projeto site",
+   "valor": 1800,
+   "cat": "extra",
+   "conta": "a2",
+   "tags": [
+    "trabalho"
+   ]
+  },
+  {
+   "id": "t402",
+   "data": "2026-10-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": -1200,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x401"
+  },
+  {
+   "id": "t403",
+   "data": "2026-10-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": 1200,
+   "cat": "transf",
+   "conta": "a2",
+   "transf": "x401"
+  },
+  {
+   "id": "t405",
+   "data": "2026-10-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": -800,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x404"
+  },
+  {
+   "id": "t406",
+   "data": "2026-10-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": 800,
+   "cat": "transf",
+   "conta": "a3",
+   "transf": "x404"
+  },
+  {
+   "id": "t407",
+   "data": "2026-10-10",
+   "desc": "Aluguel",
+   "valor": -2200,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r2",
+   "recMes": "2026-10"
+  },
+  {
+   "id": "t408",
+   "data": "2026-10-10",
+   "desc": "Condomínio",
+   "valor": -650,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r3",
+   "recMes": "2026-10"
+  },
+  {
+   "id": "t409",
+   "data": "2026-10-15",
+   "desc": "Energia elétrica",
+   "valor": -221,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r4",
+   "recMes": "2026-10"
+  },
+  {
+   "id": "t410",
+   "data": "2026-10-20",
+   "desc": "Internet fibra",
+   "valor": -119.9,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r5",
+   "recMes": "2026-10"
+  },
+  {
+   "id": "t411",
+   "data": "2026-10-28",
+   "desc": "Plano de saúde",
+   "valor": -480,
+   "cat": "saude",
+   "conta": "a1",
+   "rec": "r6",
+   "recMes": "2026-10"
+  },
+  {
+   "id": "t412",
+   "data": "2026-10-25",
+   "desc": "Celular",
+   "valor": -99,
+   "cat": "assin",
+   "conta": "a1",
+   "rec": "r7",
+   "recMes": "2026-10"
+  },
+  {
+   "id": "t413",
+   "data": "2026-10-12",
+   "desc": "Academia",
+   "valor": -120,
+   "cat": "saude",
+   "conta": "a2",
+   "rec": "r8",
+   "recMes": "2026-10"
+  },
+  {
+   "id": "t414",
+   "data": "2026-10-15",
+   "desc": "Financiamento do carro",
+   "valor": -890,
+   "cat": "divida",
+   "conta": "a1",
+   "divida": "d1",
+   "recMes": "2026-10"
+  },
+  {
+   "id": "t415",
+   "data": "2026-10-05",
+   "desc": "Empréstimo pessoal",
+   "valor": -450,
+   "cat": "divida",
+   "conta": "a2",
+   "divida": "d2",
+   "recMes": "2026-10"
+  },
+  {
+   "id": "t416",
+   "data": "2026-10-09",
+   "desc": "Padaria (dinheiro)",
+   "valor": -16,
+   "cat": "restaur",
+   "conta": "a4"
+  },
+  {
+   "id": "t436",
+   "data": "2026-11-01",
+   "desc": "Salário",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "rec": "r1",
+   "recMes": "2026-11"
+  },
+  {
+   "id": "t438",
+   "data": "2026-11-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": -1200,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x437"
+  },
+  {
+   "id": "t439",
+   "data": "2026-11-06",
+   "desc": "Conta Corrente → Conta Digital",
+   "valor": 1200,
+   "cat": "transf",
+   "conta": "a2",
+   "transf": "x437"
+  },
+  {
+   "id": "t441",
+   "data": "2026-11-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": -800,
+   "cat": "transf",
+   "conta": "a1",
+   "transf": "x440"
+  },
+  {
+   "id": "t442",
+   "data": "2026-11-07",
+   "desc": "Conta Corrente → Poupança",
+   "valor": 800,
+   "cat": "transf",
+   "conta": "a3",
+   "transf": "x440"
+  },
+  {
+   "id": "t443",
+   "data": "2026-11-10",
+   "desc": "Aluguel",
+   "valor": -2200,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r2",
+   "recMes": "2026-11"
+  },
+  {
+   "id": "t444",
+   "data": "2026-11-10",
+   "desc": "Condomínio",
+   "valor": -650,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r3",
+   "recMes": "2026-11"
+  },
+  {
+   "id": "t445",
+   "data": "2026-11-15",
+   "desc": "Energia elétrica",
+   "valor": -221,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r4",
+   "recMes": "2026-11"
+  },
+  {
+   "id": "t446",
+   "data": "2026-11-20",
+   "desc": "Internet fibra",
+   "valor": -119.9,
+   "cat": "moradia",
+   "conta": "a1",
+   "rec": "r5",
+   "recMes": "2026-11"
+  },
+  {
+   "id": "t447",
+   "data": "2026-11-28",
+   "desc": "Plano de saúde",
+   "valor": -480,
+   "cat": "saude",
+   "conta": "a1",
+   "rec": "r6",
+   "recMes": "2026-11"
+  },
+  {
+   "id": "t448",
+   "data": "2026-11-25",
+   "desc": "Celular",
+   "valor": -99,
+   "cat": "assin",
+   "conta": "a1",
+   "rec": "r7",
+   "recMes": "2026-11"
+  },
+  {
+   "id": "t449",
+   "data": "2026-11-12",
+   "desc": "Academia",
+   "valor": -120,
+   "cat": "saude",
+   "conta": "a2",
+   "rec": "r8",
+   "recMes": "2026-11"
+  },
+  {
+   "id": "t450",
+   "data": "2026-11-15",
+   "desc": "Financiamento do carro",
+   "valor": -890,
+   "cat": "divida",
+   "conta": "a1",
+   "divida": "d1",
+   "recMes": "2026-11"
+  },
+  {
+   "id": "t451",
+   "data": "2026-11-05",
+   "desc": "Empréstimo pessoal",
+   "valor": -450,
+   "cat": "divida",
+   "conta": "a2",
+   "divida": "d2",
+   "recMes": "2026-11"
+  },
+  {
+   "id": "t452",
+   "data": "2026-11-09",
+   "desc": "Padaria (dinheiro)",
+   "valor": -12,
+   "cat": "restaur",
+   "conta": "a4"
+  },
+  {
+   "id": "t472",
+   "data": "2026-12-01",
+   "desc": "Salário",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "rec": "r1",
+   "recMes": "2026-12"
+  },
+  {
+   "id": "tf484",
+   "data": "2025-11-27",
+   "desc": "Fatura Platinum nov/2025",
+   "valor": -1305.9,
+   "cat": "fatura",
+   "conta": "a1",
+   "fatura": {
+    "cartao": "c1",
+    "key": "2025-11"
+   }
+  },
+  {
+   "id": "tf485",
+   "data": "2025-12-27",
+   "desc": "Fatura Platinum dez/2025",
+   "valor": -1908.9,
+   "cat": "fatura",
+   "conta": "a1",
+   "fatura": {
+    "cartao": "c1",
+    "key": "2025-12"
+   }
+  },
+  {
+   "id": "tf486",
+   "data": "2026-01-27",
+   "desc": "Fatura Platinum jan/2026",
+   "valor": -2121.9,
+   "cat": "fatura",
+   "conta": "a1",
+   "fatura": {
+    "cartao": "c1",
+    "key": "2026-01"
+   }
+  },
+  {
+   "id": "tf487",
+   "data": "2026-02-27",
+   "desc": "Fatura Platinum fev/2026",
+   "valor": -2267.9,
+   "cat": "fatura",
+   "conta": "a1",
+   "fatura": {
+    "cartao": "c1",
+    "key": "2026-02"
+   }
+  },
+  {
+   "id": "tf488",
+   "data": "2026-03-27",
+   "desc": "Fatura Platinum mar/2026",
+   "valor": -2362.9,
+   "cat": "fatura",
+   "conta": "a1",
+   "fatura": {
+    "cartao": "c1",
+    "key": "2026-03"
+   }
+  },
+  {
+   "id": "tf489",
+   "data": "2026-04-27",
+   "desc": "Fatura Platinum abr/2026",
+   "valor": -1792.9,
+   "cat": "fatura",
+   "conta": "a1",
+   "fatura": {
+    "cartao": "c1",
+    "key": "2026-04"
+   }
+  },
+  {
+   "id": "tf490",
+   "data": "2026-05-27",
+   "desc": "Fatura Platinum mai/2026",
+   "valor": -2090.9,
+   "cat": "fatura",
+   "conta": "a1",
+   "fatura": {
+    "cartao": "c1",
+    "key": "2026-05"
+   }
+  },
+  {
+   "id": "tf491",
+   "data": "2026-06-27",
+   "desc": "Fatura Platinum jun/2026",
+   "valor": -1956.9,
+   "cat": "fatura",
+   "conta": "a1",
+   "fatura": {
+    "cartao": "c1",
+    "key": "2026-06"
+   }
+  },
+  {
+   "id": "tf492",
+   "data": "2026-07-27",
+   "desc": "Fatura Platinum jul/2026",
+   "valor": -1949.9,
+   "cat": "fatura",
+   "conta": "a1",
+   "fatura": {
+    "cartao": "c1",
+    "key": "2026-07"
+   }
+  },
+  {
+   "id": "tf493",
+   "data": "2026-08-27",
+   "desc": "Fatura Platinum ago/2026",
+   "valor": -2436.9,
+   "cat": "fatura",
+   "conta": "a1",
+   "fatura": {
+    "cartao": "c1",
+    "key": "2026-08"
+   }
+  },
+  {
+   "id": "tf494",
+   "data": "2026-09-27",
+   "desc": "Fatura Platinum set/2026",
+   "valor": -2857.9,
+   "cat": "fatura",
+   "conta": "a1",
+   "fatura": {
+    "cartao": "c1",
+    "key": "2026-09"
+   }
+  },
+  {
+   "id": "tf495",
+   "data": "2026-10-27",
+   "desc": "Fatura Platinum out/2026",
+   "valor": -2854.9,
+   "cat": "fatura",
+   "conta": "a1",
+   "fatura": {
+    "cartao": "c1",
+    "key": "2026-10"
+   }
+  },
+  {
+   "id": "tf496",
+   "data": "2026-11-27",
+   "desc": "Fatura Platinum nov/2026",
+   "valor": -3395.9,
+   "cat": "fatura",
+   "conta": "a1",
+   "fatura": {
+    "cartao": "c1",
+    "key": "2026-11"
+   }
+  },
+  {
+   "id": "tf497",
+   "data": "2025-12-12",
+   "desc": "Fatura Roxo Gold dez/2025",
+   "valor": -602.9,
+   "cat": "fatura",
+   "conta": "a2",
+   "fatura": {
+    "cartao": "c2",
+    "key": "2025-12"
+   }
+  },
+  {
+   "id": "tf498",
+   "data": "2026-01-12",
+   "desc": "Fatura Roxo Gold jan/2026",
+   "valor": -698.9,
+   "cat": "fatura",
+   "conta": "a2",
+   "fatura": {
+    "cartao": "c2",
+    "key": "2026-01"
+   }
+  },
+  {
+   "id": "tf499",
+   "data": "2026-02-12",
+   "desc": "Fatura Roxo Gold fev/2026",
+   "valor": -326.9,
+   "cat": "fatura",
+   "conta": "a2",
+   "fatura": {
+    "cartao": "c2",
+    "key": "2026-02"
+   }
+  },
+  {
+   "id": "tf500",
+   "data": "2026-03-12",
+   "desc": "Fatura Roxo Gold mar/2026",
+   "valor": -514.9,
+   "cat": "fatura",
+   "conta": "a2",
+   "fatura": {
+    "cartao": "c2",
+    "key": "2026-03"
+   }
+  },
+  {
+   "id": "tf501",
+   "data": "2026-04-12",
+   "desc": "Fatura Roxo Gold abr/2026",
+   "valor": -539.9,
+   "cat": "fatura",
+   "conta": "a2",
+   "fatura": {
+    "cartao": "c2",
+    "key": "2026-04"
+   }
+  },
+  {
+   "id": "tf502",
+   "data": "2026-05-12",
+   "desc": "Fatura Roxo Gold mai/2026",
+   "valor": -625.9,
+   "cat": "fatura",
+   "conta": "a2",
+   "fatura": {
+    "cartao": "c2",
+    "key": "2026-05"
+   }
+  },
+  {
+   "id": "tf503",
+   "data": "2026-06-12",
+   "desc": "Fatura Roxo Gold jun/2026",
+   "valor": -651.9,
+   "cat": "fatura",
+   "conta": "a2",
+   "fatura": {
+    "cartao": "c2",
+    "key": "2026-06"
+   }
+  },
+  {
+   "id": "tf504",
+   "data": "2026-07-12",
+   "desc": "Fatura Roxo Gold jul/2026",
+   "valor": -635.9,
+   "cat": "fatura",
+   "conta": "a2",
+   "fatura": {
+    "cartao": "c2",
+    "key": "2026-07"
+   }
+  },
+  {
+   "id": "tf505",
+   "data": "2026-08-12",
+   "desc": "Fatura Roxo Gold ago/2026",
+   "valor": -602.9,
+   "cat": "fatura",
+   "conta": "a2",
+   "fatura": {
+    "cartao": "c2",
+    "key": "2026-08"
+   }
+  },
+  {
+   "id": "tf506",
+   "data": "2026-09-12",
+   "desc": "Fatura Roxo Gold set/2026",
+   "valor": -659.9,
+   "cat": "fatura",
+   "conta": "a2",
+   "fatura": {
+    "cartao": "c2",
+    "key": "2026-09"
+   }
+  },
+  {
+   "id": "tf507",
+   "data": "2026-10-12",
+   "desc": "Fatura Roxo Gold out/2026",
+   "valor": -141.9,
+   "cat": "fatura",
+   "conta": "a2",
+   "fatura": {
+    "cartao": "c2",
+    "key": "2026-10"
+   }
+  },
+  {
+   "id": "tf508",
+   "data": "2026-11-12",
+   "desc": "Fatura Roxo Gold nov/2026",
+   "valor": -1440.9,
+   "cat": "fatura",
+   "conta": "a2",
+   "fatura": {
+    "cartao": "c2",
+    "key": "2026-11"
+   }
+  },
+  {
+   "id": "mx17963987976880",
+   "data": "2026-01-08",
+   "desc": "Projeto de identidade visual",
+   "valor": 2880,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k1",
+   "nf": "100"
+  },
+  {
+   "id": "mx17963987976881",
+   "data": "2026-01-22",
+   "desc": "Peças para redes sociais",
+   "valor": 1920,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k2",
+   "nf": "101"
+  },
+  {
+   "id": "mx17963987976882",
+   "data": "2026-01-12",
+   "desc": "Assinatura de software de design",
+   "valor": -189,
+   "cat": "mei_serv",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx17963987976883",
+   "data": "2026-01-15",
+   "desc": "Internet e telefone",
+   "valor": -140,
+   "cat": "mei_ops",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx17963987976884",
+   "data": "2026-01-18",
+   "desc": "Material de impressão",
+   "valor": -320,
+   "cat": "mei_insumos",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx17963987976886",
+   "data": "2026-01-25",
+   "desc": "Retirada do MEI",
+   "valor": -3500,
+   "cat": "mei_ret",
+   "conta": "amei",
+   "emp": true,
+   "ret": "xmx17963987976885"
+  },
+  {
+   "id": "mx17963987976887",
+   "data": "2026-01-25",
+   "desc": "Retirada do MEI (pró-labore)",
+   "valor": 3500,
+   "cat": "mei_ret",
+   "conta": "a1",
+   "emp": false,
+   "retg": "xmx17963987976885"
+  },
+  {
+   "id": "mx17963987976888",
+   "data": "2026-02-20",
+   "desc": "DAS MEI jan/2026",
+   "valor": -86.05,
+   "cat": "mei_das",
+   "conta": "amei",
+   "emp": true,
+   "dasMes": "2026-01"
+  },
+  {
+   "id": "mx17963987976889",
+   "data": "2026-02-08",
+   "desc": "Projeto de identidade visual",
+   "valor": 3120,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k2",
+   "nf": "102"
+  },
+  {
+   "id": "mx179639879768810",
+   "data": "2026-02-22",
+   "desc": "Peças para redes sociais",
+   "valor": 2080,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k1",
+   "nf": "103"
+  },
+  {
+   "id": "mx179639879768811",
+   "data": "2026-02-12",
+   "desc": "Assinatura de software de design",
+   "valor": -189,
+   "cat": "mei_serv",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768812",
+   "data": "2026-02-15",
+   "desc": "Internet e telefone",
+   "valor": -140,
+   "cat": "mei_ops",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768814",
+   "data": "2026-02-25",
+   "desc": "Retirada do MEI",
+   "valor": -3500,
+   "cat": "mei_ret",
+   "conta": "amei",
+   "emp": true,
+   "ret": "xmx179639879768813"
+  },
+  {
+   "id": "mx179639879768815",
+   "data": "2026-02-25",
+   "desc": "Retirada do MEI (pró-labore)",
+   "valor": 3500,
+   "cat": "mei_ret",
+   "conta": "a1",
+   "emp": false,
+   "retg": "xmx179639879768813"
+  },
+  {
+   "id": "mx179639879768816",
+   "data": "2026-03-20",
+   "desc": "DAS MEI fev/2026",
+   "valor": -86.05,
+   "cat": "mei_das",
+   "conta": "amei",
+   "emp": true,
+   "dasMes": "2026-02"
+  },
+  {
+   "id": "mx179639879768817",
+   "data": "2026-03-08",
+   "desc": "Projeto de identidade visual",
+   "valor": 3360,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k3",
+   "nf": "104"
+  },
+  {
+   "id": "mx179639879768818",
+   "data": "2026-03-22",
+   "desc": "Peças para redes sociais",
+   "valor": 2240,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k2",
+   "nf": "105"
+  },
+  {
+   "id": "mx179639879768819",
+   "data": "2026-03-12",
+   "desc": "Assinatura de software de design",
+   "valor": -189,
+   "cat": "mei_serv",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768820",
+   "data": "2026-03-15",
+   "desc": "Internet e telefone",
+   "valor": -140,
+   "cat": "mei_ops",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768822",
+   "data": "2026-03-25",
+   "desc": "Retirada do MEI",
+   "valor": -3500,
+   "cat": "mei_ret",
+   "conta": "amei",
+   "emp": true,
+   "ret": "xmx179639879768821"
+  },
+  {
+   "id": "mx179639879768823",
+   "data": "2026-03-25",
+   "desc": "Retirada do MEI (pró-labore)",
+   "valor": 3500,
+   "cat": "mei_ret",
+   "conta": "a1",
+   "emp": false,
+   "retg": "xmx179639879768821"
+  },
+  {
+   "id": "mx179639879768824",
+   "data": "2026-04-20",
+   "desc": "DAS MEI mar/2026",
+   "valor": -86.05,
+   "cat": "mei_das",
+   "conta": "amei",
+   "emp": true,
+   "dasMes": "2026-03"
+  },
+  {
+   "id": "mx179639879768825",
+   "data": "2026-04-08",
+   "desc": "Projeto de identidade visual",
+   "valor": 3060,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k4",
+   "nf": "106"
+  },
+  {
+   "id": "mx179639879768826",
+   "data": "2026-04-22",
+   "desc": "Peças para redes sociais",
+   "valor": 2040,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k1",
+   "nf": "107"
+  },
+  {
+   "id": "mx179639879768827",
+   "data": "2026-04-12",
+   "desc": "Assinatura de software de design",
+   "valor": -189,
+   "cat": "mei_serv",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768828",
+   "data": "2026-04-15",
+   "desc": "Internet e telefone",
+   "valor": -140,
+   "cat": "mei_ops",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768829",
+   "data": "2026-04-18",
+   "desc": "Material de impressão",
+   "valor": -320,
+   "cat": "mei_insumos",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768831",
+   "data": "2026-04-25",
+   "desc": "Retirada do MEI",
+   "valor": -3500,
+   "cat": "mei_ret",
+   "conta": "amei",
+   "emp": true,
+   "ret": "xmx179639879768830"
+  },
+  {
+   "id": "mx179639879768832",
+   "data": "2026-04-25",
+   "desc": "Retirada do MEI (pró-labore)",
+   "valor": 3500,
+   "cat": "mei_ret",
+   "conta": "a1",
+   "emp": false,
+   "retg": "xmx179639879768830"
+  },
+  {
+   "id": "mx179639879768833",
+   "data": "2026-05-20",
+   "desc": "DAS MEI abr/2026",
+   "valor": -86.05,
+   "cat": "mei_das",
+   "conta": "amei",
+   "emp": true,
+   "dasMes": "2026-04"
+  },
+  {
+   "id": "mx179639879768834",
+   "data": "2026-05-08",
+   "desc": "Projeto de identidade visual",
+   "valor": 3600,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k1",
+   "nf": "108"
+  },
+  {
+   "id": "mx179639879768835",
+   "data": "2026-05-22",
+   "desc": "Peças para redes sociais",
+   "valor": 2400,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k2",
+   "nf": "109"
+  },
+  {
+   "id": "mx179639879768836",
+   "data": "2026-05-12",
+   "desc": "Assinatura de software de design",
+   "valor": -189,
+   "cat": "mei_serv",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768837",
+   "data": "2026-05-15",
+   "desc": "Internet e telefone",
+   "valor": -140,
+   "cat": "mei_ops",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768839",
+   "data": "2026-05-25",
+   "desc": "Retirada do MEI",
+   "valor": -3500,
+   "cat": "mei_ret",
+   "conta": "amei",
+   "emp": true,
+   "ret": "xmx179639879768838"
+  },
+  {
+   "id": "mx179639879768840",
+   "data": "2026-05-25",
+   "desc": "Retirada do MEI (pró-labore)",
+   "valor": 3500,
+   "cat": "mei_ret",
+   "conta": "a1",
+   "emp": false,
+   "retg": "xmx179639879768838"
+  },
+  {
+   "id": "mx179639879768841",
+   "data": "2026-06-20",
+   "desc": "DAS MEI mai/2026",
+   "valor": -86.05,
+   "cat": "mei_das",
+   "conta": "amei",
+   "emp": true,
+   "dasMes": "2026-05"
+  },
+  {
+   "id": "mx179639879768842",
+   "data": "2026-06-08",
+   "desc": "Projeto de identidade visual",
+   "valor": 3300,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k2",
+   "nf": "110"
+  },
+  {
+   "id": "mx179639879768843",
+   "data": "2026-06-22",
+   "desc": "Peças para redes sociais",
+   "valor": 2200,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k1",
+   "nf": "111"
+  },
+  {
+   "id": "mx179639879768844",
+   "data": "2026-06-12",
+   "desc": "Assinatura de software de design",
+   "valor": -189,
+   "cat": "mei_serv",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768845",
+   "data": "2026-06-15",
+   "desc": "Internet e telefone",
+   "valor": -140,
+   "cat": "mei_ops",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768847",
+   "data": "2026-06-25",
+   "desc": "Retirada do MEI",
+   "valor": -3500,
+   "cat": "mei_ret",
+   "conta": "amei",
+   "emp": true,
+   "ret": "xmx179639879768846"
+  },
+  {
+   "id": "mx179639879768848",
+   "data": "2026-06-25",
+   "desc": "Retirada do MEI (pró-labore)",
+   "valor": 3500,
+   "cat": "mei_ret",
+   "conta": "a1",
+   "emp": false,
+   "retg": "xmx179639879768846"
+  },
+  {
+   "id": "mx179639879768849",
+   "data": "2026-07-20",
+   "desc": "DAS MEI jun/2026",
+   "valor": -86.05,
+   "cat": "mei_das",
+   "conta": "amei",
+   "emp": true,
+   "dasMes": "2026-06"
+  },
+  {
+   "id": "mx179639879768850",
+   "data": "2026-07-08",
+   "desc": "Projeto de identidade visual",
+   "valor": 3540,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k3",
+   "nf": "112"
+  },
+  {
+   "id": "mx179639879768851",
+   "data": "2026-07-22",
+   "desc": "Peças para redes sociais",
+   "valor": 2360,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k2",
+   "nf": "113"
+  },
+  {
+   "id": "mx179639879768852",
+   "data": "2026-07-12",
+   "desc": "Assinatura de software de design",
+   "valor": -189,
+   "cat": "mei_serv",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768853",
+   "data": "2026-07-15",
+   "desc": "Internet e telefone",
+   "valor": -140,
+   "cat": "mei_ops",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768854",
+   "data": "2026-07-18",
+   "desc": "Material de impressão",
+   "valor": -320,
+   "cat": "mei_insumos",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768856",
+   "data": "2026-07-25",
+   "desc": "Retirada do MEI",
+   "valor": -3500,
+   "cat": "mei_ret",
+   "conta": "amei",
+   "emp": true,
+   "ret": "xmx179639879768855"
+  },
+  {
+   "id": "mx179639879768857",
+   "data": "2026-07-25",
+   "desc": "Retirada do MEI (pró-labore)",
+   "valor": 3500,
+   "cat": "mei_ret",
+   "conta": "a1",
+   "emp": false,
+   "retg": "xmx179639879768855"
+  },
+  {
+   "id": "mx179639879768858",
+   "data": "2026-08-20",
+   "desc": "DAS MEI jul/2026",
+   "valor": -86.05,
+   "cat": "mei_das",
+   "conta": "amei",
+   "emp": true,
+   "dasMes": "2026-07"
+  },
+  {
+   "id": "mx179639879768859",
+   "data": "2026-08-08",
+   "desc": "Projeto de identidade visual",
+   "valor": 3720,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k4",
+   "nf": "114"
+  },
+  {
+   "id": "mx179639879768860",
+   "data": "2026-08-22",
+   "desc": "Peças para redes sociais",
+   "valor": 2480,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k1",
+   "nf": "115"
+  },
+  {
+   "id": "mx179639879768861",
+   "data": "2026-08-12",
+   "desc": "Assinatura de software de design",
+   "valor": -189,
+   "cat": "mei_serv",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768862",
+   "data": "2026-08-15",
+   "desc": "Internet e telefone",
+   "valor": -140,
+   "cat": "mei_ops",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768864",
+   "data": "2026-08-25",
+   "desc": "Retirada do MEI",
+   "valor": -3500,
+   "cat": "mei_ret",
+   "conta": "amei",
+   "emp": true,
+   "ret": "xmx179639879768863"
+  },
+  {
+   "id": "mx179639879768865",
+   "data": "2026-08-25",
+   "desc": "Retirada do MEI (pró-labore)",
+   "valor": 3500,
+   "cat": "mei_ret",
+   "conta": "a1",
+   "emp": false,
+   "retg": "xmx179639879768863"
+  },
+  {
+   "id": "mx179639879768866",
+   "data": "2026-09-20",
+   "desc": "DAS MEI ago/2026",
+   "valor": -86.05,
+   "cat": "mei_das",
+   "conta": "amei",
+   "emp": true,
+   "dasMes": "2026-08"
+  },
+  {
+   "id": "mx179639879768867",
+   "data": "2026-09-08",
+   "desc": "Projeto de identidade visual",
+   "valor": 3240,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k1",
+   "nf": "116"
+  },
+  {
+   "id": "mx179639879768868",
+   "data": "2026-09-22",
+   "desc": "Peças para redes sociais",
+   "valor": 2160,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k2",
+   "nf": "117"
+  },
+  {
+   "id": "mx179639879768869",
+   "data": "2026-09-12",
+   "desc": "Assinatura de software de design",
+   "valor": -189,
+   "cat": "mei_serv",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768870",
+   "data": "2026-09-15",
+   "desc": "Internet e telefone",
+   "valor": -140,
+   "cat": "mei_ops",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768872",
+   "data": "2026-09-25",
+   "desc": "Retirada do MEI",
+   "valor": -3500,
+   "cat": "mei_ret",
+   "conta": "amei",
+   "emp": true,
+   "ret": "xmx179639879768871"
+  },
+  {
+   "id": "mx179639879768873",
+   "data": "2026-09-25",
+   "desc": "Retirada do MEI (pró-labore)",
+   "valor": 3500,
+   "cat": "mei_ret",
+   "conta": "a1",
+   "emp": false,
+   "retg": "xmx179639879768871"
+  },
+  {
+   "id": "mx179639879768874",
+   "data": "2026-10-20",
+   "desc": "DAS MEI set/2026",
+   "valor": -86.05,
+   "cat": "mei_das",
+   "conta": "amei",
+   "emp": true,
+   "dasMes": "2026-09"
+  },
+  {
+   "id": "mx179639879768875",
+   "data": "2026-10-08",
+   "desc": "Projeto de identidade visual",
+   "valor": 3660,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k2",
+   "nf": "118"
+  },
+  {
+   "id": "mx179639879768876",
+   "data": "2026-10-22",
+   "desc": "Peças para redes sociais",
+   "valor": 2440,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k1",
+   "nf": "119"
+  },
+  {
+   "id": "mx179639879768877",
+   "data": "2026-10-12",
+   "desc": "Assinatura de software de design",
+   "valor": -189,
+   "cat": "mei_serv",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768878",
+   "data": "2026-10-15",
+   "desc": "Internet e telefone",
+   "valor": -140,
+   "cat": "mei_ops",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768879",
+   "data": "2026-10-18",
+   "desc": "Material de impressão",
+   "valor": -320,
+   "cat": "mei_insumos",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768881",
+   "data": "2026-10-25",
+   "desc": "Retirada do MEI",
+   "valor": -3500,
+   "cat": "mei_ret",
+   "conta": "amei",
+   "emp": true,
+   "ret": "xmx179639879768880"
+  },
+  {
+   "id": "mx179639879768882",
+   "data": "2026-10-25",
+   "desc": "Retirada do MEI (pró-labore)",
+   "valor": 3500,
+   "cat": "mei_ret",
+   "conta": "a1",
+   "emp": false,
+   "retg": "xmx179639879768880"
+  },
+  {
+   "id": "mx179639879768883",
+   "data": "2026-11-20",
+   "desc": "DAS MEI out/2026",
+   "valor": -86.05,
+   "cat": "mei_das",
+   "conta": "amei",
+   "emp": true,
+   "dasMes": "2026-10"
+  },
+  {
+   "id": "mx179639879768884",
+   "data": "2026-11-08",
+   "desc": "Projeto de identidade visual",
+   "valor": 3480,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k3",
+   "nf": "120"
+  },
+  {
+   "id": "mx179639879768885",
+   "data": "2026-11-22",
+   "desc": "Peças para redes sociais",
+   "valor": 2320,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k2",
+   "nf": "121"
+  },
+  {
+   "id": "mx179639879768886",
+   "data": "2026-11-12",
+   "desc": "Assinatura de software de design",
+   "valor": -189,
+   "cat": "mei_serv",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768887",
+   "data": "2026-11-15",
+   "desc": "Internet e telefone",
+   "valor": -140,
+   "cat": "mei_ops",
+   "conta": "amei",
+   "emp": true
+  },
+  {
+   "id": "mx179639879768889",
+   "data": "2026-11-25",
+   "desc": "Retirada do MEI",
+   "valor": -3500,
+   "cat": "mei_ret",
+   "conta": "amei",
+   "emp": true,
+   "ret": "xmx179639879768888"
+  },
+  {
+   "id": "mx179639879768890",
+   "data": "2026-11-25",
+   "desc": "Retirada do MEI (pró-labore)",
+   "valor": 3500,
+   "cat": "mei_ret",
+   "conta": "a1",
+   "emp": false,
+   "retg": "xmx179639879768888"
+  },
+  {
+   "id": "mx179639879768891",
+   "data": "2026-12-04",
+   "desc": "Projeto de identidade visual",
+   "valor": 3400,
+   "cat": "mei_rec",
+   "conta": "amei",
+   "emp": true,
+   "cliente": "k1",
+   "nf": "130"
+  }
+ ],
+ "faturas": {
+  "c1|2025-11": {
+   "paga": true,
+   "em": "2025-11-27",
+   "conta": "a1",
+   "txId": "tf484"
+  },
+  "c1|2025-12": {
+   "paga": true,
+   "em": "2025-12-27",
+   "conta": "a1",
+   "txId": "tf485"
+  },
+  "c1|2026-01": {
+   "paga": true,
+   "em": "2026-01-27",
+   "conta": "a1",
+   "txId": "tf486"
+  },
+  "c1|2026-02": {
+   "paga": true,
+   "em": "2026-02-27",
+   "conta": "a1",
+   "txId": "tf487"
+  },
+  "c1|2026-03": {
+   "paga": true,
+   "em": "2026-03-27",
+   "conta": "a1",
+   "txId": "tf488"
+  },
+  "c1|2026-04": {
+   "paga": true,
+   "em": "2026-04-27",
+   "conta": "a1",
+   "txId": "tf489"
+  },
+  "c1|2026-05": {
+   "paga": true,
+   "em": "2026-05-27",
+   "conta": "a1",
+   "txId": "tf490"
+  },
+  "c1|2026-06": {
+   "paga": true,
+   "em": "2026-06-27",
+   "conta": "a1",
+   "txId": "tf491"
+  },
+  "c1|2026-07": {
+   "paga": true,
+   "em": "2026-07-27",
+   "conta": "a1",
+   "txId": "tf492"
+  },
+  "c1|2026-08": {
+   "paga": true,
+   "em": "2026-08-27",
+   "conta": "a1",
+   "txId": "tf493"
+  },
+  "c1|2026-09": {
+   "paga": true,
+   "em": "2026-09-27",
+   "conta": "a1",
+   "txId": "tf494"
+  },
+  "c1|2026-10": {
+   "paga": true,
+   "em": "2026-10-27",
+   "conta": "a1",
+   "txId": "tf495"
+  },
+  "c1|2026-11": {
+   "paga": true,
+   "em": "2026-11-27",
+   "conta": "a1",
+   "txId": "tf496"
+  },
+  "c2|2025-12": {
+   "paga": true,
+   "em": "2025-12-12",
+   "conta": "a2",
+   "txId": "tf497"
+  },
+  "c2|2026-01": {
+   "paga": true,
+   "em": "2026-01-12",
+   "conta": "a2",
+   "txId": "tf498"
+  },
+  "c2|2026-02": {
+   "paga": true,
+   "em": "2026-02-12",
+   "conta": "a2",
+   "txId": "tf499"
+  },
+  "c2|2026-03": {
+   "paga": true,
+   "em": "2026-03-12",
+   "conta": "a2",
+   "txId": "tf500"
+  },
+  "c2|2026-04": {
+   "paga": true,
+   "em": "2026-04-12",
+   "conta": "a2",
+   "txId": "tf501"
+  },
+  "c2|2026-05": {
+   "paga": true,
+   "em": "2026-05-12",
+   "conta": "a2",
+   "txId": "tf502"
+  },
+  "c2|2026-06": {
+   "paga": true,
+   "em": "2026-06-12",
+   "conta": "a2",
+   "txId": "tf503"
+  },
+  "c2|2026-07": {
+   "paga": true,
+   "em": "2026-07-12",
+   "conta": "a2",
+   "txId": "tf504"
+  },
+  "c2|2026-08": {
+   "paga": true,
+   "em": "2026-08-12",
+   "conta": "a2",
+   "txId": "tf505"
+  },
+  "c2|2026-09": {
+   "paga": true,
+   "em": "2026-09-12",
+   "conta": "a2",
+   "txId": "tf506"
+  },
+  "c2|2026-10": {
+   "paga": true,
+   "em": "2026-10-12",
+   "conta": "a2",
+   "txId": "tf507"
+  },
+  "c2|2026-11": {
+   "paga": true,
+   "em": "2026-11-12",
+   "conta": "a2",
+   "txId": "tf508"
+  }
+ },
+ "recorr": [
+  {
+   "id": "r1",
+   "nome": "Salário",
+   "tipo": "in",
+   "valor": 8500,
+   "cat": "salario",
+   "conta": "a1",
+   "dia": 1,
+   "inicio": "2000-01"
+  },
+  {
+   "id": "r2",
+   "nome": "Aluguel",
+   "tipo": "out",
+   "valor": 2200,
+   "cat": "moradia",
+   "conta": "a1",
+   "dia": 10,
+   "inicio": "2000-01"
+  },
+  {
+   "id": "r3",
+   "nome": "Condomínio",
+   "tipo": "out",
+   "valor": 650,
+   "cat": "moradia",
+   "conta": "a1",
+   "dia": 10,
+   "inicio": "2000-01"
+  },
+  {
+   "id": "r4",
+   "nome": "Energia elétrica",
+   "tipo": "out",
+   "valor": 230,
+   "cat": "moradia",
+   "conta": "a1",
+   "dia": 15,
+   "inicio": "2000-01",
+   "variavel": true
+  },
+  {
+   "id": "r5",
+   "nome": "Internet fibra",
+   "tipo": "out",
+   "valor": 119.9,
+   "cat": "moradia",
+   "conta": "a1",
+   "dia": 20,
+   "inicio": "2000-01"
+  },
+  {
+   "id": "r7",
+   "nome": "Celular",
+   "tipo": "out",
+   "valor": 99,
+   "cat": "assin",
+   "conta": "a1",
+   "dia": 25,
+   "inicio": "2000-01"
+  },
+  {
+   "id": "r6",
+   "nome": "Plano de saúde",
+   "tipo": "out",
+   "valor": 480,
+   "cat": "saude",
+   "conta": "a1",
+   "dia": 28,
+   "inicio": "2000-01"
+  },
+  {
+   "id": "r8",
+   "nome": "Academia",
+   "tipo": "out",
+   "valor": 120,
+   "cat": "saude",
+   "conta": "a2",
+   "dia": 12,
+   "inicio": "2000-01"
+  }
+ ],
+ "dividas": [
+  {
+   "id": "d1",
+   "nome": "Financiamento do carro",
+   "tipo": "Financiamento",
+   "credor": "Banco Ouro",
+   "parcelas": 48,
+   "valorParcela": 890,
+   "taxa": 1.5,
+   "dia": 15,
+   "conta": "a1",
+   "pagasAntes": 6
+  },
+  {
+   "id": "d2",
+   "nome": "Empréstimo pessoal",
+   "tipo": "Empréstimo",
+   "credor": "Banco Roxo",
+   "parcelas": 24,
+   "valorParcela": 450,
+   "taxa": 2.2,
+   "dia": 5,
+   "conta": "a2",
+   "pagasAntes": 2
+  }
+ ],
+ "invest": [
+  {
+   "id": "i1",
+   "nome": "CDB 110% do CDI",
+   "tipo": "Renda fixa",
+   "inst": "Banco Verde",
+   "aplicado": 12000,
+   "atual": 12950,
+   "hist": [
+    {
+     "mes": "2025-11",
+     "valor": 11098.15
+    },
+    {
+     "mes": "2025-12",
+     "valor": 11240.6
+    },
+    {
+     "mes": "2026-01",
+     "valor": 11383.05
+    },
+    {
+     "mes": "2026-02",
+     "valor": 11525.5
+    },
+    {
+     "mes": "2026-03",
+     "valor": 11667.95
+    },
+    {
+     "mes": "2026-04",
+     "valor": 11810.4
+    },
+    {
+     "mes": "2026-05",
+     "valor": 11952.85
+    },
+    {
+     "mes": "2026-06",
+     "valor": 12095.3
+    },
+    {
+     "mes": "2026-07",
+     "valor": 12237.75
+    },
+    {
+     "mes": "2026-08",
+     "valor": 12380.2
+    },
+    {
+     "mes": "2026-09",
+     "valor": 12522.65
+    },
+    {
+     "mes": "2026-10",
+     "valor": 12665.1
+    },
+    {
+     "mes": "2026-11",
+     "valor": 12807.55
+    },
+    {
+     "mes": "2026-12",
+     "valor": 12950
+    }
+   ]
+  },
+  {
+   "id": "i2",
+   "nome": "Tesouro Selic",
+   "tipo": "Renda fixa",
+   "inst": "Corretora Azul",
+   "aplicado": 8000,
+   "atual": 8420,
+   "hist": [
+    {
+     "mes": "2025-11",
+     "valor": 7215.94
+    },
+    {
+     "mes": "2025-12",
+     "valor": 7308.56
+    },
+    {
+     "mes": "2026-01",
+     "valor": 7401.18
+    },
+    {
+     "mes": "2026-02",
+     "valor": 7493.8
+    },
+    {
+     "mes": "2026-03",
+     "valor": 7586.42
+    },
+    {
+     "mes": "2026-04",
+     "valor": 7679.04
+    },
+    {
+     "mes": "2026-05",
+     "valor": 7771.66
+    },
+    {
+     "mes": "2026-06",
+     "valor": 7864.28
+    },
+    {
+     "mes": "2026-07",
+     "valor": 7956.9
+    },
+    {
+     "mes": "2026-08",
+     "valor": 8049.52
+    },
+    {
+     "mes": "2026-09",
+     "valor": 8142.14
+    },
+    {
+     "mes": "2026-10",
+     "valor": 8234.76
+    },
+    {
+     "mes": "2026-11",
+     "valor": 8327.38
+    },
+    {
+     "mes": "2026-12",
+     "valor": 8420
+    }
+   ]
+  },
+  {
+   "id": "i3",
+   "nome": "Ações e FIIs",
+   "tipo": "Renda variável",
+   "inst": "Corretora Azul",
+   "aplicado": 5000,
+   "atual": 5600,
+   "hist": [
+    {
+     "mes": "2025-11",
+     "valor": 4799.2
+    },
+    {
+     "mes": "2025-12",
+     "valor": 4860.8
+    },
+    {
+     "mes": "2026-01",
+     "valor": 4922.4
+    },
+    {
+     "mes": "2026-02",
+     "valor": 4984
+    },
+    {
+     "mes": "2026-03",
+     "valor": 5045.6
+    },
+    {
+     "mes": "2026-04",
+     "valor": 5107.2
+    },
+    {
+     "mes": "2026-05",
+     "valor": 5168.8
+    },
+    {
+     "mes": "2026-06",
+     "valor": 5230.4
+    },
+    {
+     "mes": "2026-07",
+     "valor": 5292
+    },
+    {
+     "mes": "2026-08",
+     "valor": 5353.6
+    },
+    {
+     "mes": "2026-09",
+     "valor": 5415.2
+    },
+    {
+     "mes": "2026-10",
+     "valor": 5476.8
+    },
+    {
+     "mes": "2026-11",
+     "valor": 5538.4
+    },
+    {
+     "mes": "2026-12",
+     "valor": 5600
+    }
+   ]
+  },
+  {
+   "id": "i4",
+   "nome": "Previdência privada",
+   "tipo": "Previdência",
+   "inst": "Banco Ouro",
+   "aplicado": 6000,
+   "atual": 6310,
+   "hist": [
+    {
+     "mes": "2025-11",
+     "valor": 5407.67
+    },
+    {
+     "mes": "2025-12",
+     "valor": 5477.08
+    },
+    {
+     "mes": "2026-01",
+     "valor": 5546.49
+    },
+    {
+     "mes": "2026-02",
+     "valor": 5615.9
+    },
+    {
+     "mes": "2026-03",
+     "valor": 5685.31
+    },
+    {
+     "mes": "2026-04",
+     "valor": 5754.72
+    },
+    {
+     "mes": "2026-05",
+     "valor": 5824.13
+    },
+    {
+     "mes": "2026-06",
+     "valor": 5893.54
+    },
+    {
+     "mes": "2026-07",
+     "valor": 5962.95
+    },
+    {
+     "mes": "2026-08",
+     "valor": 6032.36
+    },
+    {
+     "mes": "2026-09",
+     "valor": 6101.77
+    },
+    {
+     "mes": "2026-10",
+     "valor": 6171.18
+    },
+    {
+     "mes": "2026-11",
+     "valor": 6240.59
+    },
+    {
+     "mes": "2026-12",
+     "valor": 6310
+    }
+   ]
+  }
+ ],
+ "goals": [
+  {
+   "id": "g1",
+   "nome": "Reserva de emergência",
+   "alvo": 30000,
+   "atual": 14200,
+   "prazo": "dez/2027"
+  },
+  {
+   "id": "g2",
+   "nome": "Viagem de férias",
+   "alvo": 8000,
+   "atual": 3100,
+   "prazo": "jul/2027"
+  },
+  {
+   "id": "g3",
+   "nome": "Entrada do carro",
+   "alvo": 25000,
+   "atual": 4800,
+   "prazo": "dez/2028"
+  }
+ ],
+ "pessoas": [
+  {
+   "id": "p1",
+   "nome": "Você"
+  },
+  {
+   "id": "p2",
+   "nome": "Cônjuge"
+  }
+ ],
+ "consent": [],
+ "agenda": [],
+ "mei": {
+  "ativo": true,
+  "nome": "Ana Silva Design",
+  "cnpj": "12.345.678/0001-90",
+  "atividade": "Design gráfico e identidade visual",
+  "tipo": "servicos",
+  "abertura": "2024-03-10",
+  "das": null,
+  "clientes": [
+   {
+    "id": "k1",
+    "nome": "Studio Aurora",
+    "doc": ""
+   },
+   {
+    "id": "k2",
+    "nome": "Padaria Bom Dia",
+    "doc": ""
+   },
+   {
+    "id": "k3",
+    "nome": "Clínica Vida",
+    "doc": ""
+   },
+   {
+    "id": "k4",
+    "nome": "Lojas Horizonte",
+    "doc": ""
+   }
+  ],
+  "cobr": [
+   {
+    "id": "cb1",
+    "cliente": "k1",
+    "desc": "Identidade visual — parcela final",
+    "valor": 2400,
+    "venc": "2026-12-10",
+    "nf": "",
+    "status": "aberta"
+   },
+   {
+    "id": "cb2",
+    "cliente": "k2",
+    "desc": "Manutenção do material gráfico",
+    "valor": 900,
+    "venc": "2026-11-29",
+    "nf": "",
+    "status": "aberta"
+   },
+   {
+    "id": "cb3",
+    "cliente": "k3",
+    "desc": "Campanha de lançamento",
+    "valor": 3200,
+    "venc": "2026-12-24",
+    "nf": "",
+    "status": "aberta"
+   }
+  ],
+  "dasPago": {
+   "2026-01": {
+    "txId": "mx17963987976888",
+    "em": "2026-02-20"
+   },
+   "2026-02": {
+    "txId": "mx179639879768816",
+    "em": "2026-03-20"
+   },
+   "2026-03": {
+    "txId": "mx179639879768824",
+    "em": "2026-04-20"
+   },
+   "2026-04": {
+    "txId": "mx179639879768833",
+    "em": "2026-05-20"
+   },
+   "2026-05": {
+    "txId": "mx179639879768841",
+    "em": "2026-06-20"
+   },
+   "2026-06": {
+    "txId": "mx179639879768849",
+    "em": "2026-07-20"
+   },
+   "2026-07": {
+    "txId": "mx179639879768858",
+    "em": "2026-08-20"
+   },
+   "2026-08": {
+    "txId": "mx179639879768866",
+    "em": "2026-09-20"
+   },
+   "2026-09": {
+    "txId": "mx179639879768874",
+    "em": "2026-10-20"
+   },
+   "2026-10": {
+    "txId": "mx179639879768883",
+    "em": "2026-11-20"
+   }
+  },
+  "dasn": {}
+ },
+ "onboarded": true,
+ "budgets": {
+  "moradia": 3200,
+  "mercado": 1500,
+  "restaur": 700,
+  "transp": 600,
+  "saude": 900,
+  "lazer": 700,
+  "educ": 400,
+  "assin": 250,
+  "compras": 1000,
+  "outros": 300,
+  "divida": 1000
+ },
+ "prefs": {
+  "order": [
+   "saldo",
+   "alertas",
+   "mei",
+   "projecao",
+   "saldos",
+   "cartoes",
+   "resumo",
+   "evolucao",
+   "gastos",
+   "orcamento",
+   "ultimos",
+   "contas",
+   "metas",
+   "saude",
+   "patrimonio",
+   "cm"
+  ],
+  "hidden": [
+   "saldos",
+   "gastos",
+   "orcamento",
+   "ultimos",
+   "contas",
+   "metas",
+   "saude",
+   "patrimonio"
+  ],
+  "theme": {
+   "preset": "oliva",
+   "p": "#3f4c39",
+   "a": "#b18a52",
+   "bg": "#f8f6f1",
+   "modo": "claro"
+  },
+  "catColors": {},
+  "oculto": false,
+  "familia": false,
+  "pin": null
+ }
+}

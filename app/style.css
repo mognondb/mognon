@@ -280,3 +280,11 @@ html[data-theme=dark] .note p,html[data-theme=dark] .note li{color:#c9c9c0}
   .fab{bottom:calc(88px + env(safe-area-inset-bottom,0px))}
 }
 @media(max-width:520px){#top{padding-left:16px;padding-right:16px;gap:6px}#top h2{font-size:1.3rem}.hr{gap:6px}.iconbtn{width:34px;height:34px}}
+
+/* importação */
+.drop.over{border-color:var(--gold);background:var(--bg-alt)}
+.impbar{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--border);border-radius:14px;padding:10px 12px;margin:8px 0;box-shadow:0 4px 12px rgba(0,0,0,.06)}
+.ir{padding:9px 0;border-bottom:1px solid var(--border)}.ir:last-child{border:0}.ir.off{opacity:.55}
+.ir-top{display:flex;align-items:center;gap:8px;cursor:pointer}.ir-top input{width:18px;height:18px;flex:none}.ir-d{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.ir-b{display:flex;align-items:center;gap:8px;margin:5px 0 0 26px;font-size:.78rem}.ir-b select{flex:1;min-width:0;border:1px solid var(--border);border-radius:8px;padding:5px 6px;background:var(--card);color:var(--text);font-size:.78rem}
+.ib{border-radius:5px;padding:1px 6px;font-size:.68rem;font-weight:600;white-space:nowrap}.ib.du{background:var(--bg-alt);color:var(--muted)}.ib.pv{background:#f3e6cd;color:#7d5a1e}.ib.ig{background:var(--bg-alt);color:var(--muted)}.ib.es{background:#dfeedd;color:#2f5a2c}
