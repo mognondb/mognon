@@ -374,3 +374,5 @@ body{font-variant-numeric:tabular-nums lining-nums}
 .pmeses{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px}.pmeses div{background:var(--bg-alt);border-radius:10px;padding:8px;font-size:.8rem;display:flex;flex-direction:column}.pmeses b{font-size:.92rem}.pmeses em{font-style:normal;color:var(--muted);font-size:.72rem}
 .pjchips{gap:6px}.pjchips .chip{padding:6px 10px;font-size:.78rem}
 .tiles b{font-size:clamp(.78rem,3.7vw,1rem);white-space:nowrap}
+.numbig{font-family:var(--num,Inter,system-ui,sans-serif);font-weight:600;font-size:1.5rem;letter-spacing:-.01em;color:var(--heading);font-variant-numeric:tabular-nums}.numbig .small{font-weight:400;letter-spacing:0}
+.stackbar{display:flex;height:10px;border-radius:6px;overflow:hidden;gap:2px;margin:10px 0 8px}.stackbar i{display:block;min-width:3px}
