@@ -101,7 +101,8 @@
       const data = parseDate(r[map.data], modo); if (!data) return;
       let v; if (map.valor !== undefined) v = parseNum(r[map.valor]); else { const c = parseNum(r[map.credito]), d = parseNum(r[map.debito]); v = (isNaN(c) ? 0 : Math.abs(c)) - (isNaN(d) ? 0 : Math.abs(d)); if (isNaN(c) && isNaN(d)) v = NaN; }
       if (isNaN(v)) return;
-      const desc = String(map.desc !== undefined ? r[map.desc] : r.filter((x, j) => j !== map.data && j !== map.valor).join(' ')).replace(/\s+/g, ' ').trim() || 'Lançamento';
+      const desc = String(map.desc !== undefined ? r[map.desc] : r.filter((x, j) => j !== map.data && j !== map.valor).join(' ')).replace(/\s+/g, ' ').trim(); if (!desc && map.desc !== undefined) return; // sem descrição = saldo do dia
+      if (!desc) return;
       if (SALDO_RE.test(norm(desc)) && (map.valor === undefined || Math.abs(v) < 1e-9 || /saldo/.test(norm(desc)))) return;
       out.push({ data, desc, valor: Math.round(v * 100) / 100, id: map.id !== undefined && String(r[map.id] || '').trim() ? String(r[map.id]).trim() : null });
     });
@@ -153,7 +154,7 @@
       let y = c.y; if (y == null) { y = refY; if (c.mo > refM + 1) y = refY - 1; }
       const data = iso(y, c.mo, c.d); if (!data) return;
       let desc = c.resto.slice(0, c.nums[0].i).replace(/\s+/g, ' ').replace(/^[-–—·\s]+|[-–—·\s]+$/g, '');
-      if (!desc) desc = c.resto.replace(NUM_RE, ' ').replace(/\s+/g, ' ').trim() || 'Lançamento';
+      if (!desc) desc = c.resto.replace(NUM_RE, ' ').replace(/\s+/g, ' ').trim(); if (!desc) return; // linha só com data e valor = saldo do dia
       if (IGN_RE.test(norm(desc))) return;
       let v = parseNum(n.t); if (isNaN(v)) return;
       const sinal = /^\s*(?:R\$\s*)?[-+(]|[-DCdc]\s*$|\)$/.test(n.t.trim());

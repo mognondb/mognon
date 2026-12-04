@@ -1539,7 +1539,7 @@ function impPick() { if (!impTargetOk(imp && imp.target)) { } const log = db.imp
     <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">Ou cole o conteúdo do extrato</summary><textarea id="imp-paste" style="margin-top:8px;min-height:110px" placeholder="Cole aqui o texto do CSV ou do OFX"></textarea><button class="btn ghost" style="width:100%;margin-top:8px" data-act="imppaste">Analisar texto</button></details>
     <button class="btn ghost" style="width:100%" data-act="demo">Usar extrato de exemplo</button>
     <p class="muted small" style="margin-top:14px">Formatos: OFX (conta e cartão), PDF do extrato ou da fatura (com texto, não escaneado) e CSV com colunas de data, descrição e valor (ou crédito e débito), em qualquer separador. Nada sai do seu aparelho.</p>
-    ${log.length ? `<div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Importações anteriores</h3>${log.slice(0, 8).map(b => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(b.nome)}</b><span>${fmtD(b.em)} · ${b.n} lançamento${b.n === 1 ? '' : 's'} · ${esc(b.alvoNome)}</span></div><button class="btn sm danger" data-act="impundo" data-id="${b.id}">Desfazer</button></div>`).join('')}</div>` : ''}`; }
+    ${log.length ? `<div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Importações anteriores</h3><p class="muted small" style="margin:4px 0 0">Excluir remove todos os lançamentos que vieram dessa importação.</p>${log.map(b => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(b.nome)}</b><span>${fmtD(b.em)} · ${b.n} lançamento${b.n === 1 ? '' : 's'} · ${esc(b.alvoNome)}</span></div><button class="btn sm danger" data-act="impundo" data-id="${b.id}">Excluir</button></div>`).join('')}</div>` : ''}`; }
 SUBS.import = () => imp ? impPreview() : impPick();
 
 const loadScript = src => new Promise((ok, no) => { const el = document.createElement('script'); el.src = src; el.onload = ok; el.onerror = () => no(new Error('script')); document.head.appendChild(el); });
@@ -1623,7 +1623,7 @@ function impDesfazer(batch) {
   db.tx = db.tx.filter(t => t.imp !== batch); db.compras = db.compras.filter(c => c.imp !== batch); db.importacoes = (db.importacoes || []).filter(b => b.id !== batch); save();
 }
 ACT.impdo = () => impExecutar();
-ACT.impundo = (b, d) => { impDesfazer(d.id); toast('Importação desfeita'); };
+ACT.impundo = (b, d) => { const x = (db.importacoes || []).find(i => i.id === d.id); if (!confirm('Excluir a importação' + (x ? ' "' + x.nome + '" (' + x.n + ' lançamentos)' : '') + '? Os lançamentos dela serão removidos.')) return; impDesfazer(d.id); toast('Importação excluída'); };
 
 /* ---------- Eventos ---------- */
 document.addEventListener('click', e => {

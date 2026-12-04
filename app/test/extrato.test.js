@@ -60,3 +60,6 @@ test('CSV com datas americanas é detectado quando há evidência', () => {
   assert.deepStrictEqual(ls, ['05/02  Mercado  12,00', 'Outro']);
   console.log('pdf ok');
 })();
+(function () { const E = require('../extrato.js'), assert = require('assert');
+  const r = E.parsePDFLines(['01/12/2026  4.721,56', '01/12/2026 COMPRA DÉBITO MERCADOTEKA  -8,00']); assert.strictEqual(r.linhas.length, 1);
+  const c = E.parseCSV('Data;Descrição;Valor\n01/12/2026;;4.721,56\n01/12/2026;Mercado;-8,00\n'); assert.strictEqual(c.linhas.length, 1); console.log('saldo ok'); })();
