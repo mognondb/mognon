@@ -197,7 +197,7 @@ const themeOf = t => ({ preset: t.id || t.preset, p: t.p, a: t.a, bg: t.bg });
 function normPrefs(p) {
   p = p || {}; const ids = WIDGETS.map(w => w.id);
   const order = (p.order || []).filter(i => ids.includes(i)); ids.forEach(i => { if (!order.includes(i)) order.push(i); });
-  return { order, hidden: (p.hidden || DEF_HIDDEN).filter(i => ids.includes(i)), theme: { ...themeOf(PRESETS[0]), modo: 'claro', ...(p.theme || {}) }, catColors: p.catColors || {}, orcAberto: p.orcAberto || {}, oculto: !!p.oculto, familia: !!p.familia, pin: p.pin || null, ultBackup: p.ultBackup || null };
+  return { order, hidden: (p.hidden || DEF_HIDDEN).filter(i => ids.includes(i)), theme: { ...themeOf(PRESETS[0]), modo: 'claro', ...(p.theme || {}) }, catColors: p.catColors || {}, orcAberto: p.orcAberto || {}, oculto: !!p.oculto, familia: !!p.familia, pin: p.pin || null, ultBackup: p.ultBackup || null, avisos: !!p.avisos };
 }
 function applyTheme() {
   const t = db.prefs.theme, root = document.documentElement, r = root.style;
@@ -712,12 +712,21 @@ const occPseudo = o => o.r ? { id: o.id, data: o.data, desc: o.r.nome, valor: o.
 const occsValidas = key => { let fd = firstDate(); if (fd === '9999-99-99') fd = TODAY.slice(0, 7) + '-01'; return ocorrencias(key).filter(o => o.real || o.data >= fd); };
 function previstosMes() { return occsValidas(ymKey(ym.y, ym.m)).filter(o => !o.real).map(occPseudo); }
 function contasLiquidas() { return pfContas().filter(a => (a.tipo === 'corrente' || a.tipo === 'carteira') && (acc.startsWith('a:') ? acc === 'a:' + a.id : true) && (!db.prefs.familia || pessoa === 'all' || (a.dono || 'comum') === pessoa)); }
+/** Camada única de compromissos futuros: contas recorrentes, parcelas de dívidas e faturas de cartão ainda não pagas.
+ *  Projeção, próximos vencimentos e alertas leem daqui, para todas as telas concordarem. */
+function compromissos(ate = 2) {
+  const out = abertos(ate).map(o => ({ ...o, origem: o.link && o.link.rec ? 'recorr' : 'divida' }));
+  db.cards.forEach(c => { const atual = faturaFor(TODAY, c);
+    keysOf(c).forEach(k => { if (paga(c, k) || (ate <= 0 && k > atual)) return; const fi = faturaInfo(c, k); if (fi.total <= 0) return;
+      out.push({ id: `fat|${c.id}|${k}`, origem: 'fatura', key: k, data: fi.venc, nome: `Fatura ${c.nome}`, valor: fi.total, tipo: 'out', conta: c.conta, cartao: c.id, fi, aberta: fi.status === 'aberta', noPeriodo: k <= atual }); }); });
+  return out.sort((x, y) => x.data.localeCompare(y.data));
+}
 function projecao(h = 0) {
   const key = curKey(), p = keyParts(key), z = addM(p.y, p.m, h), fim = iso(z.y, z.m, dim(z.y, z.m)), ids = contasLiquidas().map(a => a.id);
   const liquido = contasLiquidas().reduce((s, a) => s + saldo(a), 0);
-  const pend = abertos(h).filter(o => ids.includes(o.conta) && o.data <= fim);
+  const todos = compromissos(h).filter(o => ids.includes(o.conta) && o.data <= fim), pend = todos.filter(o => o.origem !== 'fatura');
   const entradas = pend.filter(o => o.tipo === 'in').reduce((s, o) => s + o.valor, 0), saidas = pend.filter(o => o.tipo !== 'in').reduce((s, o) => s + o.valor, 0);
-  let faturas = 0; db.cards.filter(c => ids.includes(c.conta)).forEach(c => keysOf(c).forEach(k => { if (!paga(c, k) && (h > 0 || k <= faturaFor(TODAY, c))) { const fi = faturaInfo(c, k); if (fi.venc <= fim) faturas += fi.total; } }));
+  const faturas = todos.filter(o => o.origem === 'fatura').reduce((s, o) => s + o.valor, 0);
   const projetado = liquido + entradas - saidas - faturas, diasRest = diffDays(TODAY, fim) + 1;
   return { liquido, entradas, saidas, faturas, projetado, diasRest, fim, pend };
 }
@@ -755,7 +764,7 @@ WR.contas = () => card('Próximos vencimentos', link('plan', 'data-v="agenda"', 
 function proximosVenc(n) {
   const ev = [], k0 = curKey(), fd = firstDate();
   [k0, keyAdd(k0, 1)].forEach(k => occsValidas(k).filter(o => !o.real).forEach(o => { const t = occPseudo(o); ev.push({ data: o.data, html: txItem(t) }); }));
-  db.cards.forEach(c => keysOf(c).forEach(k => { if (paga(c, k) || k > faturaFor(TODAY, c)) return; const fi = faturaInfo(c, k); if (fi.total > 0 && fi.status !== 'aberta') ev.push({ data: fi.venc, html: faturaRow(c, fi) }); }));
+  compromissos(0).filter(o => o.origem === 'fatura' && !o.aberta).forEach(o => ev.push({ data: o.data, html: faturaRow(db.cards.find(c => c.id === o.cartao), o.fi) }));
   return ev.sort((a, b) => a.data.localeCompare(b.data)).slice(0, n);
 }
 const faturaRow = (c, fi) => `<div class="item" data-act="opencard" data-id="${c.id}"><div class="dot" style="background:${c.cor}">${ICON.card}</div><div class="mid"><b>Fatura ${esc(c.nome)}</b><span><b class="pv ${fi.status === 'vencida' ? 'late' : ''}">${STATUS[fi.status]}</b> · vence ${fmtD(fi.venc)} · ${mesAno(fi.key)}</span></div><div class="val">${brl(fi.total)}</div></div>`;
@@ -815,9 +824,16 @@ function confirmRecSheet(oid) {
     save(); closeSheet(); render(); toast(isIn ? 'Recebimento registrado' : 'Pagamento registrado'); };
 }
 function alertasSheet() {
-  const al = alertas(); sheet(`<h3>Alertas e avisos<button data-act="close">×</button></h3>${al.map(alertRow).join('') || '<div class="empty">Tudo em ordem por aqui.</div>'}<div class="small muted" style="margin-top:10px">Avisamos sobre faturas e contas a vencer, limite do cartão acima de 80%, orçamento estourando e saldo projetado negativo. As notificações no celular dependem do servidor e entram na fase do backend.</div>`);
+  const al = alertas(); sheet(`<h3>Alertas e avisos<button data-act="close">×</button></h3>${al.map(alertRow).join('') || '<div class="empty">Tudo em ordem por aqui.</div>'}<div class="small muted" style="margin-top:10px">Avisamos sobre faturas e contas a vencer, limite do cartão acima de 80%, orçamento estourando e saldo projetado negativo. ${'Notification' in window ? `<div class="actions" style="margin-top:8px"><button class="btn ${db.prefs.avisos ? 'ghost' : ''}" data-act="avisos">${db.prefs.avisos ? 'Desativar avisos neste aparelho' : 'Ativar avisos neste aparelho'}</button></div><p class="small muted">Os avisos aparecem quando você abre o app no dia (contas vencendo, faturas, orçamento). Avisos com o app fechado exigem um serviço de envio no servidor.</p>` : ''}</div>`);
 }
 ACT.bell = () => alertasSheet();
+ACT.avisos = async () => { if (db.prefs.avisos) { db.prefs.avisos = false; save(); toast('Avisos desativados'); return; }
+  try { const r = await Notification.requestPermission(); db.prefs.avisos = r === 'granted'; save(); toast(r === 'granted' ? 'Avisos ativados neste aparelho' : 'Permissão negada no navegador'); avisar(); } catch (e) { toast('Não foi possível ativar os avisos'); } };
+async function avisar() { try { if (!db.prefs.avisos || AS || !('Notification' in window) || Notification.permission !== 'granted' || LS.getItem('cm-avisado') === TODAY) return;
+  const al = alertas().filter(x => x.sev !== 'info'); if (!al.length) return; LS.setItem('cm-avisado', TODAY);
+  const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(), body = al.slice(0, 3).map(x => x.txt.replace(/<[^>]+>/g, '')).join('\n') + (al.length > 3 ? `\n+${al.length - 3} aviso(s)` : '');
+  if (reg) reg.showNotification('CM Finanças', { body, tag: 'cm-alertas', icon: 'icons/icon-192.png' }); else new Notification('CM Finanças', { body }); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) avisar(); }); setTimeout(avisar, 2500);
 ACT.alertgo = (b, d) => { const a = alertas()[+d.i]; closeSheet(); if (!a) return; const g = a.go;
   if (g.startsWith('card:')) { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: g.slice(5) }; fk = null; } else if (g === 'orc') { tab = 'plan'; planSeg = 'orc'; } else if (g === 'bkp') { tab = 'more'; sub = 'seg'; } else if (g === 'mei') { tab = 'more'; sub = 'mei'; meiSeg = 'res'; } else { tab = 'plan'; planSeg = 'agenda'; ym = { y: today.getFullYear(), m: today.getMonth() }; } goTop = true; };
 ACT.calday = (b, d) => { calDay = calDay === d.d ? null : d.d; };
@@ -1743,6 +1759,7 @@ function impCatLinha(l, isCard) {
   const ok = id => CATS.some(c => c.id === id), tipo = id => (CATS.find(c => c.id === id) || {}).tipo;
   const k = impKey(l.desc), p = Aprende.prever(imp.ind, l.desc, l.valor);
   if (l.hint === 'fatura') l.cat = 'fatura';
+  else if (!Aprende.ehTransf(l.desc) && db.regras['!' + k] && ok(db.regras[k])) { l.cat = db.regras[k]; l.why = 'regra sua'; }
   else if (p && ok(p.cat)) { l.cat = p.cat; l.why = p.why; }
   else if (!Aprende.ehTransf(l.desc) && db.regras[k] && ok(db.regras[k])) l.cat = db.regras[k];
   else l.cat = sugere(l.desc) || (l.valor > 0 && !isCard ? 'extra' : 'outros');
@@ -1763,7 +1780,7 @@ function impAnalisa() {
   const usados = new Set();
   imp.linhas.forEach(l => { if (l.ign) return; const c = impCents(l.valor), k = `${l.data}|${c}|${impNorm(l.desc)}`;
     if (l.id && fit.has(l.id)) { l.dup = 'exato'; return; } if (cnt[k] > 0) { cnt[k]--; l.dup = 'exato'; return; } });
-  imp.linhas.forEach(l => { if (l.ign || l.dup) return; const c = impCents(l.valor); const j = ex.findIndex((e, n) => !usados.has(n) && e.cents === c && !e.fitid && Math.abs(diffDays(e.data, l.data)) <= 2); if (j >= 0) { usados.add(j); l.dup = 'prov'; } });
+  imp.linhas.forEach(l => { if (l.ign || l.dup) return; const c = impCents(l.valor); const j = ex.findIndex((e, n) => !usados.has(n) && e.cents === c && (!e.fitid || !l.id) && Math.abs(diffDays(e.data, l.data)) <= 2); if (j >= 0) { usados.add(j); l.dup = 'prov'; } });
   imp.linhas.forEach(l => { l.sel = !l.ign && !l.dup; });
   impCasaAbertos(isCard);
 }
@@ -2119,6 +2136,15 @@ ACT.cattoggle = (b, d) => { const on = db.cats.some(c => c.id === d.id);
 ACT.catnew = (b, d) => catSheet(null, d.t); ACT.catedit = (b, d) => catSheet(d.id);
 ACT.catseg = (b, d) => { catSeg = d.v; render(); };
 let catSeg = 'out';
+/* ---------- Regras de categoria (o que o app aprendeu, editável) ---------- */
+MORE.push([56, 'goto', 'data-to="regras"', 'sliders', 'Regras de categoria', 'Veja e corrija o que o app aprendeu']);
+SUBS.regras = () => { db.regras = db.regras || {}; const ks = Object.keys(db.regras).filter(k => k[0] !== '!').sort();
+  const all = CATS.map(c => [c.id, c.nome]);
+  return `<h3 style="margin-bottom:6px">Regras de categoria</h3><p class="small muted" style="margin:0 0 10px">Quando você muda a categoria de uma linha na importação, o app lembra do fornecedor. Aqui você corrige, trava ou apaga essas regras. Regras travadas valem sempre; as demais podem ser superadas pelo histórico (valor parecido).</p>
+  <div class="card">${ks.map(k => `<div class="rg"><div class="rg-k"><b>${esc(k)}</b></div><select class="rg-sel" data-k="${esc(k)}">${opts(all, db.regras[k])}</select>
+    <label class="chk"><input type="checkbox" class="rg-lock" data-k="${esc(k)}" ${db.regras['!' + k] ? 'checked' : ''}> Sempre usar</label><button class="btn sm danger" data-act="rgdel" data-k="${esc(k)}">Apagar</button></div>`).join('') || '<div class="empty">Ainda não há regras. Ao importar um extrato e trocar a categoria de uma linha, ela aparece aqui.</div>'}</div>`; };
+ACT.rgdel = (b, d) => { delete db.regras[d.k]; delete db.regras['!' + d.k]; save(); toast('Regra apagada'); };
+document.addEventListener('change', e => { const t = e.target; if (t.classList.contains('rg-sel')) { db.regras[t.dataset.k] = t.value; save(); toast('Regra atualizada'); } else if (t.classList.contains('rg-lock')) { if (t.checked) db.regras['!' + t.dataset.k] = 1; else delete db.regras['!' + t.dataset.k]; save(); } });
 SUBS.cats = () => {
   const lista = LIB.filter(c => c.tipo === catSeg), custom = db.cats.filter(c => c.tipo === catSeg && !LIB.some(x => x.id === c.id)), grupos = [...new Set(lista.map(c => c.g || (catSeg === 'in' ? 'Receitas' : 'Principais')))];
   const linha = c => { const on = db.cats.some(x => x.id === c.id), cur = db.cats.find(x => x.id === c.id) || c, n = on ? catUsos(c.id) : 0;
