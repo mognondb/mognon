@@ -745,6 +745,7 @@ function alertas() {
     if (dd < 0) push('danger', `${t.desc} venceu há ${-dd} dia${-dd > 1 ? 's' : ''} (${brl(-t.valor)})`, 'agenda'); else if (dd <= 3) push('warn', `${t.desc} vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} (${brl(-t.valor)})`, 'agenda'); });
   if (db.accounts.length) { const pj = projecao(); if (pj.projetado < 0) push('danger', `Saldo projetado negativo no fim do mês: ${brl(pj.projetado)}`, 'agenda'); }
   meiAlertas(push);
+  db.invest.forEach(i => { if (i.auto) return; const h = (i.hist || []).slice(-1)[0]; if (i.atual > 0 && (!h || h.mes < keyAdd(curKey(), -1))) push('info', `Atualize o valor de ${esc(i.nome)}: o último registro é de ${h ? mesAno(h.mes) : 'antes de começar'}`, 'pat'); });
   if (!AS) [keyAdd(key, -1), key].forEach(k => { const r = (db.revisoes || {})[k]; if (r && r.pend) push('warn', `A CM deixou uma pendência em ${mesAno(k)}: ${esc(r.pend).slice(0, 80)}`, 'rev'); });
   if (!AS && db.tx.length >= 30 && (!db.prefs.ultBackup || diffDays(db.prefs.ultBackup, TODAY) > 30)) push('info', 'Faz mais de 30 dias do seu último backup. Baixe uma cópia dos seus dados.', 'bkp');
   const o = { danger: 0, warn: 1, info: 2 }; return out.sort((a, b) => o[a.sev] - o[b.sev]);
@@ -836,7 +837,7 @@ async function avisar() { try { if (!db.prefs.avisos || AS || !('Notification' i
   if (reg) reg.showNotification('CM Finanças', { body, tag: 'cm-alertas', icon: 'icons/icon-192.png' }); else new Notification('CM Finanças', { body }); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) avisar(); }); setTimeout(avisar, 2500);
 ACT.alertgo = (b, d) => { const a = alertas()[+d.i]; closeSheet(); if (!a) return; const g = a.go;
-  if (g.startsWith('card:')) { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: g.slice(5) }; fk = null; } else if (g === 'orc') { tab = 'plan'; planSeg = 'orc'; } else if (g === 'bkp') { tab = 'more'; sub = 'seg'; } else if (g === 'rev') { tab = 'more'; sub = 'revisao'; } else if (g === 'mei') { tab = 'more'; sub = 'mei'; meiSeg = 'res'; } else { tab = 'plan'; planSeg = 'agenda'; ym = { y: today.getFullYear(), m: today.getMonth() }; } goTop = true; };
+  if (g.startsWith('card:')) { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: g.slice(5) }; fk = null; } else if (g === 'orc') { tab = 'plan'; planSeg = 'orc'; } else if (g === 'pat') { tab = 'more'; sub = 'pat'; } else if (g === 'bkp') { tab = 'more'; sub = 'seg'; } else if (g === 'rev') { tab = 'more'; sub = 'revisao'; } else if (g === 'mei') { tab = 'more'; sub = 'mei'; meiSeg = 'res'; } else { tab = 'plan'; planSeg = 'agenda'; ym = { y: today.getFullYear(), m: today.getMonth() }; } goTop = true; };
 ACT.calday = (b, d) => { calDay = calDay === d.d ? null : d.d; };
 ACT.newrec = () => recSheet(); ACT.editrec = (b, d) => recSheet(d.id);
 ACT.confirmrec = (b, d) => confirmRecSheet(d.id);
@@ -1304,10 +1305,12 @@ function invSheet(id) {
   sheet(`<h3>${i ? 'Editar investimento' : 'Novo investimento'}<button data-act="close">×</button></h3><div class="field"><label>Nome</label><input id="iv-n" placeholder="Ex.: Tesouro Selic" value="${i ? esc(i.nome) : ''}"></div>
     <div class="two"><div class="field"><label>Tipo</label><select id="iv-t">${opts(TIPOS_INV.map(x => [x, x]), i ? i.tipo : 'Renda fixa')}</select></div><div class="field"><label>Instituição</label><input id="iv-i" value="${i ? esc(i.inst || '') : ''}"></div></div>
     <div class="two"><div class="field"><label>Total aplicado</label><input id="iv-a" inputmode="decimal" value="${i ? String(i.aplicado).replace('.', ',') : ''}"></div><div class="field"><label>Valor atual</label><input id="iv-v" inputmode="decimal" value="${i ? String(i.atual).replace('.', ',') : ''}"></div></div>
+    <div class="two"><div class="field"><label>Rendimento estimado (% ao ano)</label><input id="iv-tx" inputmode="decimal" placeholder="Ex.: 10,5" value="${i && i.taxa ? String(i.taxa).replace('.', ',') : ''}"></div><div class="field"><label>&nbsp;</label><label class="chk"><input type="checkbox" id="iv-au" ${i && i.auto ? 'checked' : ''}> Atualizar o valor sozinho</label></div></div>
+    <div class="small muted" style="margin:-4px 0 8px">Para renda fixa: o app faz o valor atual crescer dia a dia nessa taxa. Confira com o extrato da corretora de vez em quando.</div>
     ${i ? `<div class="xrow"><button class="btn ghost sm" data-act="aporteinv" data-id="${i.id}">Fazer aporte</button></div>` : ''}<div class="actions">${i ? '<button class="btn danger" id="iv-del">Excluir</button>' : ''}<button class="btn" id="iv-ok">Salvar</button></div>`);
   if (i) $('#iv-del').onclick = () => { db.invest = db.invest.filter(x => x.id !== i.id); save(); closeSheet(); render(); toast('Investimento excluído'); };
   $('#iv-ok').onclick = () => { const nome = $('#iv-n').value.trim(), a = num($('#iv-a').value), v = num($('#iv-v').value); if (!nome || !(v >= 0) || !(a >= 0)) return toast('Informe nome, valor aplicado e valor atual');
-    const o = { nome, tipo: $('#iv-t').value, inst: $('#iv-i').value.trim(), aplicado: a, atual: v }; const t = i || { id: 'i' + Date.now(), hist: [] }; Object.assign(t, o); t.hist = (t.hist || []).filter(h => h.mes !== curKey()); t.hist.push({ mes: curKey(), valor: v }); t.hist.sort((x, y) => x.mes.localeCompare(y.mes));
+    const tx = num($('#iv-tx').value) || 0, o = { nome, tipo: $('#iv-t').value, inst: $('#iv-i').value.trim(), aplicado: a, atual: v, taxa: tx, auto: !!$('#iv-au').checked && tx > 0, ate: TODAY }; const t = i || { id: 'i' + Date.now(), hist: [] }; Object.assign(t, o); t.hist = (t.hist || []).filter(h => h.mes !== curKey()); t.hist.push({ mes: curKey(), valor: v }); t.hist.sort((x, y) => x.mes.localeCompare(y.mes));
     if (!i) db.invest.push(t); save(); closeSheet(); render(); toast('Investimento salvo'); };
 }
 function aporteInvSheet(id) {
@@ -1317,9 +1320,61 @@ function aporteInvSheet(id) {
   $('#ap-ok').onclick = () => { const v = num($('#ap-v').value); if (!(v > 0)) return toast('Valor inválido'); db.tx.push({ id: 't' + Date.now(), data: TODAY, desc: 'Aplicação — ' + i.nome, valor: -v, cat: 'invest', conta: $('#ap-c').value, invest: i.id });
     i.aplicado += v; i.atual += v; i.hist = (i.hist || []).filter(h => h.mes !== curKey()); i.hist.push({ mes: curKey(), valor: i.atual }); save(); closeSheet(); render(); toast('Aporte registrado'); };
 }
+/** Rendimento automático: faz o valor atual crescer na taxa anual estimada desde a última atualização. */
+function rendeInvest() { let mudou = false;
+  db.invest.forEach(i => { if (!i.auto || !(i.taxa > 0) || !i.atual) return; const dias = diffDays(i.ate || TODAY, TODAY); if (dias < 1) return;
+    i.atual = Math.round(i.atual * Math.pow(1 + i.taxa / 100, dias / 365) * 100) / 100; i.ate = TODAY; i.hist = (i.hist || []).filter(h => h.mes !== curKey()); i.hist.push({ mes: curKey(), valor: i.atual }); i.hist.sort((x, y) => x.mes.localeCompare(y.mes)); mudou = true; });
+  if (mudou && !AS) { save(); } }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { rendeInvest(); render(); } });
 ACT.newinv = () => invSheet(); ACT.editinv = (b, d) => invSheet(d.id); ACT.aporteinv = (b, d) => aporteInvSheet(d.id);
 WR.patrimonio = () => { const pa = patrimonioEm(curKey()), ser = serieLiquida(); return card('Patrimônio líquido', link('goto', 'data-to="pat"', 'detalhes'), `<div class="proj-big">${brl(pa.liq)}</div>${linha(ser, 90)}<div class="small muted">Contas ${brl(pa.contas)} · investimentos ${brl(pa.inv)} · dívidas −${brl(pa.div)}</div>`); };
 MORE.push([20, 'goto', 'data-to="pat"', 'wallet', 'Patrimônio e investimentos', 'Evolução patrimonial e carteira']);
+
+/* ---------- Acerto de contas do casal/família ---------- */
+function acertoCalc() {
+  const ps = db.pessoas.map(p => p.id), n = ps.length, net = Object.fromEntries(ps.map(p => [p, 0]));
+  allTx().forEach(t => { if (t.previsto || !isFlux(t) || t.valor >= 0 || t.quem !== 'comum') return; const o = origemOf(t), pg = o && o.dono; if (!ps.includes(pg)) return; const v = Math.abs(eff(t)); net[pg] += v; ps.forEach(p => { net[p] -= v / n; }); });
+  (db.acertos || []).forEach(x => { if (x.de in net) net[x.de] += x.valor; if (x.para in net) net[x.para] -= x.valor; });
+  const dev = ps.filter(p => net[p] < -0.5).map(p => ({ p, v: -net[p] })).sort((a, b) => b.v - a.v), cre = ps.filter(p => net[p] > 0.5).map(p => ({ p, v: net[p] })).sort((a, b) => b.v - a.v), sug = [];
+  dev.forEach(d => { let r = d.v; cre.forEach(c => { if (r < 0.5 || c.v < 0.5) return; const x = Math.min(r, c.v); sug.push({ de: d.p, para: c.p, valor: Math.round(x * 100) / 100 }); r -= x; c.v -= x; }); });
+  return { net, sug };
+}
+MORE.push([51, 'goto', 'data-to="acerto"', 'swap', 'Acerto de contas', () => db.prefs.familia ? 'Quem deve a quem na casa' : 'Rachas e reembolsos a receber']);
+SUBS.acerto = () => { const { net, sug } = acertoCalc(), rach = allTx().filter(t => t.rachar > 1 && !t.reembolsado && t.valor < 0 && !t.previsto).sort((x, y) => y.data.localeCompare(x.data)), aRec = rach.reduce((s, t) => s + Math.abs(t.valor) * (1 - 1 / t.rachar), 0);
+  return `<h3 style="margin-bottom:6px">Acerto de contas</h3>${db.prefs.familia ? `<p class="small muted" style="margin:0 0 10px">Despesas marcadas como “Compartilhado” em “Quem gastou” são divididas por igual entre as ${db.pessoas.length} pessoas. Quem pagou de uma conta própria recebe a diferença.</p>
+  <div class="card"><h3>Entre a casa</h3>${sug.length ? sug.map((s, i) => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(pessoaNome(s.de))} deve ${brl(s.valor)} a ${esc(pessoaNome(s.para))}</b></div><button class="btn sm" data-act="acertar" data-i="${i}">Registrar acerto</button></div>`).join('') : '<div class="empty">Tudo certo: ninguém deve nada.</div>'}
+    ${(db.acertos || []).length ? `<div class="small muted" style="margin-top:8px">Acertos já registrados: ${(db.acertos || []).slice(-3).map(x => `${fmtD(x.data)} ${esc(pessoaNome(x.de))} → ${esc(pessoaNome(x.para))} ${brl(x.valor)}`).join(' · ')}</div>` : ''}</div>` : '<div class="card"><div class="small muted">Ative o modo casal e família em Mais → Casal e família para dividir despesas entre as pessoas da casa.</div></div>'}
+  <div class="card"><h3>A receber de outras pessoas <small>${brl(aRec)}</small></h3><div class="small muted" style="margin-bottom:6px">Despesas que você dividiu (racha) e ainda não registrou o reembolso.</div>${rach.map(t => `<div class="item" data-act="reemb" data-id="${t.id}"><div class="mid"><b>${esc(t.desc)}</b><span>${fmtD(t.data)} · dividida por ${t.rachar}</span></div><div class="val">${brl(Math.abs(t.valor) * (1 - 1 / t.rachar))}</div></div>`).join('') || '<div class="empty">Nada a receber.</div>'}</div>`; };
+ACT.acertar = (b, d) => { const s = acertoCalc().sug[+d.i]; if (!s) return; db.acertos = db.acertos || []; db.acertos.push({ id: 'z' + Date.now(), data: TODAY, de: s.de, para: s.para, valor: s.valor }); save(); toast('Acerto registrado'); };
+
+/* ---------- Imposto de Renda: ficha de apoio do ano-calendário ---------- */
+let irAno = null;
+const irDados = ano => { const y = String(ano), TX = allTx().filter(t => t.data && t.data.slice(0, 4) === y && !t.previsto && isFlux(t));
+  const por = (cats, sinal) => { const m = {}; TX.filter(t => cats.includes(t.cat) && (sinal > 0 ? t.valor > 0 : t.valor < 0)).forEach(t => { m[t.cat] = (m[t.cat] || 0) + Math.abs(eff(t)); }); return m; };
+  const rend = por(['salario', 'rendim', 'extra'], 1), ded = por(['saude', 'educ'], -1);
+  const itens = cat => TX.filter(t => t.cat === cat && t.valor < 0).sort((a, b) => Math.abs(eff(b)) - Math.abs(eff(a))).slice(0, 8);
+  const mei = meiOn() ? TX.filter(t => (catOf(t.cat) || {}).mei && t.valor > 0).reduce((s, t) => s + t.valor, 0) : 0;
+  const pa = patrimonioEm(+y >= today.getFullYear() ? curKey() : `${y}-12`);
+  return { ano: y, rend, ded, itens, mei, bens: { contas: pa.contas, inv: pa.inv }, div: pa.div + pa.fat, invList: db.invest.map(i => ({ nome: i.nome, tipo: i.tipo, inst: i.inst, v: +y >= today.getFullYear() ? i.atual : (((i.hist || []).filter(h => h.mes <= `${y}-12`).slice(-1)[0] || {}).valor || 0) })).filter(x => x.v > 0) };
+};
+const irCSV = d => { const L = [['Ficha de apoio ao Imposto de Renda', d.ano], [], ['Rendimentos recebidos', 'Valor']]; Object.entries(d.rend).forEach(([c, v]) => L.push([catOf(c).nome, v.toFixed(2)]));
+  L.push([], ['Despesas possivelmente dedutíveis', 'Valor']); Object.entries(d.ded).forEach(([c, v]) => L.push([catOf(c).nome, v.toFixed(2)]));
+  L.push([], ['Bens e direitos em 31/12', 'Valor'], ['Saldo em contas', d.bens.contas.toFixed(2)]); d.invList.forEach(i => L.push(['Investimento: ' + i.nome + (i.inst ? ' (' + i.inst + ')' : ''), i.v.toFixed(2)]));
+  L.push([], ['Dívidas e ônus em 31/12', d.div.toFixed(2)]); if (d.mei) L.push([], ['Receitas do MEI no ano', d.mei.toFixed(2)]);
+  return L.map(r => r.map(c => `"${String(c == null ? '' : c).replace(/"/g, '""')}"`).join(';')).join('\n'); };
+MORE.push([14, 'goto', 'data-to="ir"', 'bill', 'Imposto de Renda', 'Ficha de apoio com rendimentos, saúde, educação e bens']);
+SUBS.ir = () => { const ano = irAno || today.getFullYear() - 1, d = irDados(ano), anos = [0, 1, 2].map(k => today.getFullYear() - k), tot = o => Object.values(o).reduce((s, v) => s + v, 0);
+  const bloco = (t, o, nota) => `<div class="card"><h3>${t} <small>${brl(tot(o))}</small></h3>${Object.entries(o).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(catOf(c).nome)}</b></div><div class="val">${brl(v)}</div></div>`).join('') || '<div class="empty">Nada lançado neste ano.</div>'}${nota ? `<div class="small muted" style="margin-top:6px">${nota}</div>` : ''}</div>`;
+  return `<h3 style="margin-bottom:6px">Imposto de Renda</h3><p class="small muted" style="margin:0 0 10px">Ficha de apoio feita com os seus lançamentos. Ela organiza os números; a declaração e o que pode ou não ser deduzido devem ser conferidos com a CM e com os seus comprovantes.</p>
+  <div class="pjchips" style="margin-bottom:10px">${anos.map(y => `<button class="chip ${String(y) === d.ano ? 'on' : ''}" data-act="irano" data-id="${y}">${y}</button>`).join('')}</div>
+  ${bloco('Rendimentos recebidos', d.rend, 'Salários, rendimentos e renda extra lançados no ano. Informe também o informe de rendimentos do empregador e do banco.')}
+  ${bloco('Despesas possivelmente dedutíveis', d.ded, 'Saúde (consultas, exames, planos) e educação têm regras e limites próprios na declaração. Guarde os recibos.')}
+  ${Object.keys(d.ded).map(c => `<div class="card"><h3>Maiores lançamentos · ${esc(catOf(c).nome)}</h3>${d.itens(c).map(t => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(t.desc)}</b><span>${fmtD(t.data)}</span></div><div class="val">${brl(Math.abs(eff(t)))}</div></div>`).join('')}</div>`).join('')}
+  <div class="card"><h3>Bens e direitos em 31/12</h3><div class="item" style="cursor:default"><div class="mid"><b>Saldo em contas</b></div><div class="val">${brl(d.bens.contas)}</div></div>${d.invList.map(i => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(i.nome)}</b><span>${esc(i.tipo)}${i.inst ? ' · ' + esc(i.inst) : ''}</span></div><div class="val">${brl(i.v)}</div></div>`).join('')}</div>
+  <div class="card"><h3>Dívidas e ônus em 31/12 <small>${brl(d.div)}</small></h3><div class="small muted">Saldo devedor de financiamentos, empréstimos e faturas em aberto.</div></div>
+  ${d.mei ? `<div class="card"><h3>Receitas do MEI no ano <small>${brl(d.mei)}</small></h3><div class="small muted">A declaração anual do MEI (DASN-SIMEI) é separada. Confirme com a CM como informar a parte isenta.</div></div>` : ''}
+  <div class="actions"><button class="btn" data-act="ircsv">Exportar para Excel (CSV)</button></div>`; };
+ACT.irano = (b, d) => { irAno = +d.id; }; ACT.ircsv = () => exportSheet('Exportar ficha do IR', irCSV(irDados(irAno || today.getFullYear() - 1)), `ficha-ir-${irAno || today.getFullYear() - 1}.csv`);
 
 /* ---------- Relatórios e exportação ---------- */
 let relSeg = 'mes', relN = 6;
@@ -2198,7 +2253,7 @@ if (REMOTE) {
   ACT.prooff = () => toast('O plano é definido pela sua conta.');
 }
 const normDb = d => { d.prefs = normPrefs(d.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda', 'accounts', 'cards', 'compras', 'tx', 'goals'].forEach(k => { d[k] = d[k] || []; }); d.faturas = d.faturas || {}; d.budgets = d.budgets || {};
-  d.pessoas = d.pessoas && d.pessoas.length ? d.pessoas : [{ id: 'p1', nome: 'Você' }]; normMei(d); d.regras = d.regras || {}; d.importacoes = d.importacoes || []; d.impMap = d.impMap || {}; d.revisoes = d.revisoes || {}; return ensureCats(d); };
+  d.pessoas = d.pessoas && d.pessoas.length ? d.pessoas : [{ id: 'p1', nome: 'Você' }]; normMei(d); d.regras = d.regras || {}; d.importacoes = d.importacoes || []; d.impMap = d.impMap || {}; d.revisoes = d.revisoes || {}; d.acertos = d.acertos || []; return ensureCats(d); };
 function adopt(d) { db = normDb(d); HIDE = !!db.prefs.oculto; try { LS.setItem(KEY, JSON.stringify(db)); } catch (e) {} applyTheme(); if (!$('#auth')) render(); }
 
 function syncTexto(curto) {
@@ -2297,5 +2352,5 @@ if (AS && REMOTE && SYNC.loggedIn()) {
   SYNC.firstLoad().then(r => { if (!r.remote) throw 0; adopt(r.remote); db.onboarded = true; $('#asload').remove(); render(); startSync(); })
     .catch(() => { $('#asload').innerHTML = '<div class="obi"><p class="muted">Não foi possível abrir esta conta. Ela pode ter encerrado o compartilhamento.</p><button class="btn" data-act="sairdocli">Voltar</button></div>'; });
 } else if (REMOTE && !SYNC.loggedIn()) authScreen();
-else { render(); if (!db.onboarded) obStart(); else if (db.prefs.pin && !AS) showLock(); if (REMOTE) startSync(); }
+else { if (!AS) rendeInvest(); render(); if (!db.onboarded) obStart(); else if (db.prefs.pin && !AS) showLock(); if (REMOTE) startSync(); }
 })();
