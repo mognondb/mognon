@@ -2251,6 +2251,36 @@ MORE.push([55, 'goto', 'data-to="cats"', 'sliders', 'Categorias', 'Escolha e edi
 const grupoAberto = (g, total) => { const m = db.prefs.orcAberto || {}; return g in m ? !!m[g] : total <= 5; };
 ACT.orcgrp = (b, d) => { db.prefs.orcAberto = db.prefs.orcAberto || {}; const outs = catsAtivas('out').length; db.prefs.orcAberto[d.g] = !grupoAberto(d.g, outs); save(); render(); };
 ACT.orcall = (b, d) => { db.prefs.orcAberto = {}; gruposOut().forEach(g => { db.prefs.orcAberto[g] = d.v === '1'; }); save(); render(); };
+/* ---------- Sugestão de orçamento: médias de 1, 3 e 6 meses, o que subiu, o que desceu ---------- */
+let sgEst = 'eq';
+function sugOrc() {
+  const fd = firstDate(), c0 = curKey(), todos = [1, 2, 3, 4, 5, 6].map(k => keyAdd(c0, -k)).filter(k => fd !== '9999-99-99' && k >= fd.slice(0, 7));
+  if (!todos.length) return null;
+  const tx = allTx(), gp = todos.map(k => gastosPorCat(tx.filter(t => compKey(t) === k))), med = (n, id) => { const l = gp.slice(0, n); return l.reduce((s, g) => s + (g[id] || 0), 0) / l.length; };
+  const fixoDe = id => db.recorr.filter(r => r.cat === id && r.tipo !== 'in' && !(r.fim && r.fim.slice(0, 7) < c0)).reduce((s, r) => s + r.valor, 0) + db.dividas.filter(d => (d.cat || 'divida') === id && d.parcelas - divPagas(d) > 0).reduce((s, d) => s + d.valorParcela, 0);
+  const alvo = (v1, a3, a6) => { const xs = [v1, a3, a6].filter(x => x > 0); if (!xs.length) return 0; return sgEst === 'cons' ? Math.max(...xs) : sgEst === 'enx' ? Math.min(...xs) : 0.5 * a3 + 0.3 * v1 + 0.2 * a6; };
+  const linhas = catsAtivas('out').filter(c => !c.mei).map(c => { const v1 = med(1, c.id), a3 = med(Math.min(3, todos.length), c.id), a6 = med(todos.length, c.id), fixo = fixoDe(c.id), atual = db.budgets[c.id] || 0;
+    const base = alvo(v1, a3, a6), sug = Math.max(Math.ceil(Math.max(base, fixo) / 10) * 10, 0), pct = a3 > 0 ? (v1 - a3) / a3 * 100 : (v1 > 0 ? 100 : 0), pct2 = a6 > 0 ? (a3 - a6) / a6 * 100 : 0;
+    return { c, v1, a3, a6, fixo, atual, sug, tend: pct > 10 ? 'up' : pct < -10 ? 'down' : 'ok', pct, pct2 }; }).filter(l => l.sug > 0 || l.atual > 0).sort((x, y) => y.sug - x.sug);
+  return { linhas, meses: todos.length };
+}
+function sugSheet() {
+  const r = sugOrc(); if (!r) { sheet(`<h3>Sugestão de orçamento<button data-act="close">×</button></h3><div class="empty">Ainda não há histórico de gastos para sugerir um orçamento. Lance ou importe alguns meses e volte aqui.</div>`); return; }
+  const tot = r.linhas.reduce((s, l) => s + l.sug, 0), atual = r.linhas.reduce((s, l) => s + l.atual, 0), subiu = r.linhas.filter(l => l.tend === 'up' && l.a3 > 0).sort((x, y) => y.pct - x.pct).slice(0, 3), desceu = r.linhas.filter(l => l.tend === 'down').sort((x, y) => x.pct - y.pct).slice(0, 3);
+  const ev = [['eq', 'Equilibrado'], ['cons', 'Conservador'], ['enx', 'Enxuto']];
+  const seta = l => l.tend === 'up' ? `<b class="neg">▲ subiu ${Math.round(l.pct)}%</b>` : l.tend === 'down' ? `<b class="pos">▼ caiu ${Math.round(-l.pct)}%</b>` : '<span class="muted">● estável</span>';
+  sheet(`<h3>Sugestão de orçamento<button data-act="close">×</button></h3>
+    <p class="small muted" style="margin:0 0 8px">Calculada com a média do último mês, dos últimos 3 e dos últimos ${r.meses > 3 ? r.meses : 6} meses${r.meses < 6 ? ` (você tem ${r.meses} mês${r.meses > 1 ? 'es' : ''} de histórico)` : ''}. Compromissos fixos (contas recorrentes e parcelas) entram como piso.</p>
+    <div class="pjchips" style="margin-bottom:10px">${ev.map(([k, n]) => `<button class="chip ${sgEst === k ? 'on' : ''}" data-act="sgest" data-id="${k}">${n}</button>`).join('')}</div>
+    <div class="small muted" style="margin-bottom:8px">${sgEst === 'eq' ? 'Peso maior para a média de 3 meses, com ajuste pelo último mês e pelos 6 meses.' : sgEst === 'cons' ? 'Usa a maior das três médias: dá folga, mas o orçamento fica mais alto.' : 'Usa a menor das três médias: aperta os gastos e exige disciplina.'}</div>
+    <div class="card" style="padding:12px 14px"><div class="small muted">Total sugerido por mês</div><div class="numbig">${brl(tot)}${atual ? ` <span class="small muted">hoje: ${brl(atual)}</span>` : ''}</div>
+      ${subiu.length ? `<div class="small" style="margin-top:6px"><b class="neg">O que subiu:</b> ${subiu.map(l => `${esc(l.c.nome)} (+${Math.round(l.pct)}%)`).join(', ')}</div>` : ''}${desceu.length ? `<div class="small" style="margin-top:4px"><b class="pos">O que desceu:</b> ${desceu.map(l => `${esc(l.c.nome)} (${Math.round(l.pct)}%)`).join(', ')}</div>` : ''}</div>
+    ${r.linhas.map(l => { const d = l.sug - l.atual; return `<label class="sg-r"><input type="checkbox" class="sg-i" data-id="${l.c.id}" data-v="${l.sug}" ${l.sug > 0 && l.sug !== l.atual ? 'checked' : ''}><div class="sg-m"><div class="sg-t"><b>${esc(l.c.nome)}</b><span>${brl(l.sug)}</span></div>
+      <div class="small muted">Último mês ${brl(l.v1)} · 3 meses ${brl(l.a3)} · 6 meses ${brl(l.a6)}</div><div class="small">${seta(l)}${l.fixo ? ` · <span class="muted">fixos ${brl(l.fixo)}</span>` : ''} · ${l.atual ? `limite atual ${brl(l.atual)} <em class="${d > 0 ? 'neg' : d < 0 ? 'pos' : 'muted'}">${d === 0 ? 'igual' : (d > 0 ? '+' : '−') + brl(Math.abs(d))}</em>` : '<span class="muted">sem limite hoje</span>'}</div></div></label>`; }).join('')}
+    <div class="actions" style="margin-top:12px;position:sticky;bottom:0"><button class="btn" data-act="sgapply">Aplicar os selecionados</button></div>`);
+}
+ACT.sugorc = () => sugSheet(); ACT.sgest = (b, d) => { sgEst = d.id; sugSheet(); };
+ACT.sgapply = () => { let n = 0; document.querySelectorAll('.sg-i:checked').forEach(c => { const v = +c.dataset.v; if (v > 0) { db.budgets[c.dataset.id] = v; n++; } }); save(); closeSheet(); toast(n ? `Orçamento atualizado em ${n} categoria${n > 1 ? 's' : ''}` : 'Nenhuma categoria selecionada'); };
 function vBud() {
   const gp = gastosPorCat(fluxMonth()), outs = catsAtivas('out'), com = outs.filter(c => db.budgets[c.id] > 0);
   const lim = com.reduce((s, c) => s + db.budgets[c.id], 0), gas = com.reduce((s, c) => s + (gp[c.id] || 0), 0), p = lim ? Math.min(100, gas / lim * 100) : 0;
@@ -2269,6 +2299,7 @@ function vBud() {
       ${L ? `<div class="bar orcg-bar"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div>` : ''}
       ${aberto ? `<div class="orcg-b">${cl.map(linhaCat).join('')}${sl.length ? `<div class="orc-sem"><span class="small muted">Sem limite</span>${sl.map(c => `<button class="chipb" data-act="limit" data-id="${c.id}">${esc(c.nome)}${(gp[c.id] || 0) ? ` · ${brl(gp[c.id])}` : ''}</button>`).join('')}</div>` : ''}</div>` : ''}</div>`; };
   return `${topo}
+    <button class="btn gold" style="width:100%;margin-bottom:12px" data-act="sugorc">Sugerir orçamento com base no meu histórico</button>
     ${grupos.length > 1 ? `<div class="orc-tools"><button class="chipb" data-act="orcall" data-v="1">Expandir tudo</button><button class="chipb" data-act="orcall" data-v="0">Recolher tudo</button></div>` : ''}
     ${grupos.map(bloco).join('') || '<div class="empty">Nenhuma categoria de despesa ativa.</div>'}
     <div class="actions"><button class="btn ghost" data-act="goto" data-to="cats">Escolher categorias</button><button class="btn" data-act="catnew" data-t="out">+ Nova categoria</button></div>`;
