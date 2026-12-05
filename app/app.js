@@ -50,6 +50,7 @@ const ALL_CATS = [
   { id: 'salario', nome: 'Salário', cor: '#4f7a4a', tipo: 'in' },
   { id: 'rendim', nome: 'Rendimentos', cor: '#7d9a6b', tipo: 'in' },
   { id: 'extra', nome: 'Renda extra', cor: '#a3b18a', tipo: 'in' },
+  { id: 'vale', nome: 'Vale alimentação/refeição', cor: '#c9a66b', tipo: 'in' },
   { id: 'moradia', nome: 'Moradia', cor: '#3f4c39', tipo: 'out', limite: 3200 },
   { id: 'mercado', nome: 'Mercado', cor: '#b18a52', tipo: 'out', limite: 1500 },
   { id: 'restaur', nome: 'Restaurantes', cor: '#c9a66b', tipo: 'out', limite: 700 },
@@ -84,7 +85,7 @@ const REGRAS = [
 ];
 /* ---------- Categorias personalizáveis ---------- */
 const SYS_CATS = ALL_CATS.filter(c => c.tipo === 'sys' || c.mei);
-const ESSENCIAIS = ['salario', 'extra', 'outros'];
+const ESSENCIAIS = ['salario', 'extra', 'outros', 'vale'];
 const GRUPOS = { moradia: 'Casa', mercado: 'Alimentação', restaur: 'Alimentação', transp: 'Transporte', saude: 'Saúde', lazer: 'Lazer', educ: 'Educação', assin: 'Lazer', compras: 'Compras', outros: 'Outros', divida: 'Finanças' };
 const DEFAULT_ON = ALL_CATS.filter(c => c.tipo !== 'sys' && !c.mei).map(c => c.id);
 // Biblioteca de categorias para o usuário escolher (as já usadas por padrão + sugestões extras)
@@ -170,6 +171,7 @@ const WIDGETS = [
   { id: 'saldo', nome: 'Saldo total' },
   { id: 'alertas', nome: 'Alertas e avisos' },
   { id: 'projecao', nome: 'Saldo projetado e quanto posso gastar' },
+  { id: 'vale', nome: 'Vale alimentação / refeição' },
   { id: 'saldos', nome: 'Saldo por conta bancária' },
   { id: 'cartoes', nome: 'Cartões: limite e faturas' },
   { id: 'resumo', nome: 'Receitas, despesas e resultado do mês' },
@@ -196,7 +198,7 @@ const COLORS = ['#4f7a4a', '#3f4c39', '#2f6f8f', '#6a4c93', '#b5838d', '#a4553f'
 const themeOf = t => ({ preset: t.id || t.preset, p: t.p, a: t.a, bg: t.bg });
 function normPrefs(p) {
   p = p || {}; const ids = WIDGETS.map(w => w.id);
-  const order = (p.order || []).filter(i => ids.includes(i)); ids.forEach(i => { if (!order.includes(i)) order.push(i); });
+  const order = (p.order || []).filter(i => ids.includes(i)); if (!order.includes('vale') && order.length) { const k = order.indexOf('projecao'); order.splice(k < 0 ? order.length : k + 1, 0, 'vale'); } ids.forEach(i => { if (!order.includes(i)) order.push(i); });
   return { order, hidden: (p.hidden || DEF_HIDDEN).filter(i => ids.includes(i)), theme: { ...themeOf(PRESETS[0]), modo: 'claro', ...(p.theme || {}) }, catColors: p.catColors || {}, orcAberto: p.orcAberto || {}, oculto: !!p.oculto, familia: !!p.familia, pin: p.pin || null, ultBackup: p.ultBackup || null, avisos: !!p.avisos };
 }
 function applyTheme() {
@@ -340,6 +342,7 @@ let filtro = 'todos', busca = '', acc = 'all', accSeg = 'contas', planSeg = 'orc
 const compKey = t => t.comp || t.data.slice(0, 7);
 const monthOf = t => t.data.slice(0, 7) === ymKey(ym.y, ym.m);
 const isFlux = t => !t.transf && !t.fatura && !t.invest && !t.reemb && !t.ret && !(meiOn() && empOf(t));
+const contasLivres = () => pfContas().filter(a => a.tipo !== 'beneficio');
 const pfContas = () => db.accounts.filter(a => !(meiOn() && a.mei));
 const pfCards = () => db.cards.filter(c => !(meiOn() && c.corp));
 function empOf(t) { if (t.emp !== undefined) return !!t.emp; if (t.cartao) { const k = cardOf(t.cartao); return !!(k && k.corp); } const a = t.conta ? accOf(t.conta) : null; return !!(a && a.mei); }
@@ -376,7 +379,7 @@ function faturaInfo(card, key) {
 const dot = c => catIc(c, 38);
 const dotc = cor => `<i class="cd" style="background:${cor}"></i>`;
 const ini = s => esc(s.trim().slice(0, 2));
-const TIPOS = { corrente: 'Conta corrente', poupanca: 'Poupança', carteira: 'Carteira', investimento: 'Investimentos' };
+const TIPOS = { corrente: 'Conta corrente', poupanca: 'Poupança', carteira: 'Carteira', investimento: 'Investimentos', beneficio: 'Vale alimentação / refeição' };
 const fmtDay = d => { const dt = new Date(d + 'T12:00:00'); return d === TODAY ? 'Hoje' : `${DIAS[dt.getDay()]}, ${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}`; };
 const origemOf = t => t.cartao ? cardOf(t.cartao) : accOf(t.conta);
 const txItem = t => {
@@ -457,7 +460,7 @@ const WR = {
   saldo: () => { const tf = db.cards.reduce((s, c) => { const st = cardStats(c); return s + st.fechada + st.aberta; }, 0);
     if (acc.startsWith('c:')) { const c = cardOf(acc.slice(2)), st = cardStats(c); return hero(`Limite disponível · ${esc(c.nome)}`, brl(st.disp), `Usado ${brl(st.usado)} de ${brl(c.limite)}`); }
     if (acc.startsWith('a:')) { const a = accOf(acc.slice(2)); return hero(`Saldo · ${esc(a.nome)}`, brl(saldo(a)), esc(a.banco)); }
-    return hero('Saldo total em contas', brl(pfContas().reduce((s, a) => s + saldo(a), 0)), `${pfContas().length} contas · faturas a pagar: ${brl(tf)}`); },
+    return hero('Saldo total em contas', brl(contasLivres().reduce((s, a) => s + saldo(a), 0)), `${contasLivres().length} contas · faturas a pagar: ${brl(tf)}${valeTxt()}`); },
   saldos: () => card('Minhas contas', link('goto', 'data-to="acc"', 'gerenciar'), db.accounts.map(a => aRow(a)).join('') || '<div class="empty">Nenhuma conta cadastrada.</div>'),
   cartoes: () => card('Cartões de crédito', link('goto', 'data-to="cards"', 'ver todos'), db.cards.map(c => { const st = cardStats(c), fi = faturaInfo(c, st.atual);
     return `<div class="cmini" data-act="opencard" data-id="${c.id}"><div class="cm-top"><span class="chipc" style="background:${c.cor}">${esc(c.nome)} ••${esc(c.final)}</span><b>${brl(st.aberta + st.fechada)}</b></div>${usoBar(st, c)}<div class="cm-foot"><span>Disponível ${brl(st.disp)}</span><span>Vence ${fmtD(fi.venc)}</span></div></div>`; }).join('') || '<div class="empty">Nenhum cartão cadastrado.</div>'),
@@ -522,8 +525,8 @@ function vAcc() {
   return segv(accSeg, [['contas', 'Contas'], ['cartoes', 'Cartões']], 'aseg') + (accSeg === 'contas' ? vContas() : vCartoes());
 }
 function vContas() {
-  const tot = pfContas().reduce((s, a) => s + saldo(a), 0);
-  return `${hero('Saldo total em contas', brl(tot), `${pfContas().length} contas`)}
+  const tot = contasLivres().reduce((s, a) => s + saldo(a), 0);
+  return `${hero('Saldo total em contas', brl(tot), `${contasLivres().length} contas${valeTxt()}`)}
     ${db.accounts.map(a => { const { r, d } = rd(db.tx.filter(t => t.conta === a.id && thisMonth(t)));
       return `<div class="card acc" data-act="openacc" data-id="${a.id}" style="border-left:5px solid ${a.cor}"><div class="acc-top">${bankLogo(a.banco, 38, a.cor)}<div class="mid"><b>${esc(a.nome)}</b><span>${a.tipo === 'carteira' ? 'Dinheiro em mãos' : esc(a.banco) + ' · ' + TIPOS[a.tipo]}</span></div><div class="val ${saldo(a) < 0 ? 'neg' : ''}">${brl(saldo(a))}</div></div>
       <div class="acc-foot"><span>Entradas no mês <b class="pos">${brl(r)}</b></span><span>Saídas <b>${brl(d)}</b></span></div></div>`; }).join('')}
@@ -625,6 +628,7 @@ function accountSheet(id) {
     <div class="field"><label>Banco ou instituição</label>${bankPicker('a', a ? a.banco : '')}</div>
     <div class="field"><label>Tipo</label><select id="a-tipo">${opts(Object.entries(TIPOS), a ? a.tipo : 'corrente')}</select></div>
     <div class="field"><label>Saldo inicial</label><input id="a-ini" inputmode="decimal" placeholder="0,00" value="${a ? String(a.inicial).replace('.', ',') : ''}"></div>
+    <div id="a-vale" ${a && a.tipo === 'beneficio' ? '' : 'hidden'}><div class="two"><div class="field"><label>Crédito mensal do vale</label><input id="a-vm" inputmode="decimal" placeholder="Ex.: 900,00" value="${a && a.vm ? String(a.vm).replace('.', ',') : ''}"></div><div class="field"><label>Dia do crédito</label><select id="a-vd">${opts(Array.from({ length: 31 }, (_, i) => [i + 1, 'Dia ' + (i + 1)]), a && a.vd ? a.vd : 5)}</select></div></div><div class="small muted" style="margin:-4px 0 8px">O vale só vale para alimentação (mercado e restaurantes). Ele fica fora do seu saldo livre e o app avisa se o saldo não chegar até o próximo crédito.</div></div>
     ${db.prefs.familia ? `<div class="field"><label>Titular</label><select id="a-dono">${opts([...db.pessoas.map(p => [p.id, p.nome]), ['comum', 'Compartilhado']], a ? a.dono : 'p1')}</select></div>` : ''}
     ${meiOn() || (a && a.mei) ? `<div class="field"><label>Uso da conta</label><select id="a-mei">${opts([['0', 'Pessoal'], ['1', 'MEI (empresa)']], a && a.mei ? '1' : '0')}</select></div>` : ''}
     <div class="field"><label>Cor de identificação</label>${swatches(cor)}</div>
@@ -632,10 +636,15 @@ function accountSheet(id) {
   wireSw(c => cor = c);
   wireBank('a', b => { if (b) { cor = b.bg === '#FCF800' ? '#b18a52' : b.bg; document.querySelectorAll('.swc-b').forEach(x => x.classList.remove('on')); if (!$('#a-nome').value.trim() || $('#a-nome').dataset.auto) { $('#a-nome').value = b.nome; $('#a-nome').dataset.auto = '1'; } } });
   $('#a-nome').oninput = e => { delete e.target.dataset.auto; };
+  $('#a-tipo').onchange = e => { $('#a-vale').hidden = e.target.value !== 'beneficio'; if (e.target.value === 'beneficio' && !$('#a-nome').value.trim()) { $('#a-nome').value = 'Vale alimentação'; $('#a-nome').dataset.auto = '1'; } };
   if (a) $('#a-del').onclick = () => delAccountSheet(a.id);
   $('#a-ok').onclick = () => { const nome = $('#a-nome').value.trim(); let banco = bancoVal('a'); if ($('#a-tipo').value === 'carteira' && !banco) banco = 'Carteira'; if (!nome || !banco) return toast(!nome ? 'Informe o nome da conta' : 'Escolha o banco ou toque em “Outro banco”');
     const ini0 = num($('#a-ini').value), o = { nome, banco, tipo: $('#a-tipo').value, inicial: isNaN(ini0) ? 0 : ini0, cor, dono: $('#a-dono') ? $('#a-dono').value : (a ? a.dono : 'p1'), mei: $('#a-mei') ? $('#a-mei').value === '1' : !!(a && a.mei) };
-    if (a) Object.assign(a, o); else db.accounts.push({ id: 'a' + Date.now(), ...o });
+    if (o.tipo === 'beneficio') { o.vm = num($('#a-vm').value) || 0; o.vd = +$('#a-vd').value || 5; } else { o.vm = 0; }
+    let acc1 = a; if (a) Object.assign(a, o); else { acc1 = { id: 'a' + Date.now(), ...o }; db.accounts.push(acc1); }
+    db.recorr = db.recorr || []; const orig = 'vale:' + acc1.id, ex = db.recorr.find(r => r.origem === orig);
+    if (o.tipo === 'beneficio' && o.vm > 0) { const r = { nome: 'Crédito ' + nome, tipo: 'in', valor: o.vm, dia: o.vd, cat: 'vale', conta: acc1.id, variavel: false, origem: orig }; if (ex) Object.assign(ex, r); else db.recorr.push({ id: 'r' + Date.now(), inicio: TODAY, ...r }); }
+    else if (ex) db.recorr = db.recorr.filter(r => r !== ex);
     save(); closeSheet(); render(); toast(a ? 'Conta atualizada' : 'Conta adicionada'); };
 }
 
@@ -744,6 +753,7 @@ function alertas() {
   occsValidas(key).filter(o => !o.real).forEach(o => { const dd = diffDays(TODAY, o.data), t = occPseudo(o); if (t.valor > 0) return;
     if (dd < 0) push('danger', `${t.desc} venceu há ${-dd} dia${-dd > 1 ? 's' : ''} (${brl(-t.valor)})`, 'agenda'); else if (dd <= 3) push('warn', `${t.desc} vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} (${brl(-t.valor)})`, 'agenda'); });
   if (db.accounts.length) { const pj = projecao(); if (pj.projetado < 0) push('danger', `Saldo projetado negativo no fim do mês: ${brl(pj.projetado)}`, 'agenda'); }
+  valeContas().forEach(a => { const i = valeInfo(a); if (i.acaba) push('warn', `O vale ${esc(a.nome)} deve acabar antes do próximo crédito (saldo ${brl(i.saldoA)}). Tente gastar até ${brl(Math.max(0, i.porDia))} por dia.`, 'home'); });
   meiAlertas(push);
   db.invest.forEach(i => { if (i.auto) return; const h = (i.hist || []).slice(-1)[0]; if (i.atual > 0 && (!h || h.mes < keyAdd(curKey(), -1))) push('info', `Atualize o valor de ${esc(i.nome)}: o último registro é de ${h ? mesAno(h.mes) : 'antes de começar'}`, 'pat'); });
   if (!AS) [keyAdd(key, -1), key].forEach(k => { const r = (db.revisoes || {})[k]; if (r && r.pend) push('warn', `A CM deixou uma pendência em ${mesAno(k)}: ${esc(r.pend).slice(0, 80)}`, 'rev'); });
@@ -751,6 +761,24 @@ function alertas() {
   const o = { danger: 0, warn: 1, info: 2 }; return out.sort((a, b) => o[a.sev] - o[b.sev]);
 }
 const alertRow = (a, i) => `<div class="alert ${a.sev}" data-act="alertgo" data-i="${i}"><i></i><span>${a.txt}</span></div>`;
+/* ---------- Vale alimentação / refeição ---------- */
+const valeContas = () => pfContas().filter(a => a.tipo === 'beneficio');
+const valeTxt = () => { const v = valeContas(); return v.length ? ` · vale: ${brl(v.reduce((s, a) => s + saldo(a), 0))} (só alimentação)` : ''; };
+function valeInfo(a) {
+  const key = curKey(), p = keyParts(key), dm = dim(p.y, p.m), hoje = today.getDate(), saldoA = saldo(a);
+  const gastoMes = -sum(db.tx.filter(t => t.conta === a.id && t.valor < 0 && !t.transf && t.data.slice(0, 7) === key && !t.previsto));
+  const ped = [0, 1].map(k => { const kk = keyAdd(key, k); return db.recorr.find(r => r.origem === 'vale:' + a.id) ? iso(keyParts(kk).y, keyParts(kk).m, Math.min(a.vd || 5, dim(keyParts(kk).y, keyParts(kk).m))) : null; }).filter(Boolean);
+  const prox = ped.find(d => d >= TODAY) || null, dias = prox ? Math.max(1, diffDays(TODAY, prox)) : Math.max(1, dm - hoje + 1);
+  const ritmo = hoje > 0 ? gastoMes / Math.max(hoje, 1) : 0, dura = ritmo > 0 ? saldoA / ritmo : Infinity, credito = a.vm || 0;
+  const alim = allTx().filter(t => ['mercado', 'restaur'].includes(t.cat) && t.valor < 0 && !t.previsto && compKey(t) === key), total = alim.reduce((s, t) => s + Math.abs(eff(t)), 0), pelo = alim.filter(t => t.conta === a.id).reduce((s, t) => s + Math.abs(eff(t)), 0);
+  return { saldoA, gastoMes, prox, dias, ritmo, dura, credito, total, pelo, bolso: Math.max(0, total - pelo), acaba: ritmo > 0 && dura < dias, porDia: saldoA / dias };
+}
+WR.vale = () => { const vs = valeContas(); if (!vs.length) return '';
+  return vs.map(a => { const i = valeInfo(a), pc = i.total ? Math.round(i.pelo / i.total * 100) : 0;
+    return card(`Vale · ${esc(a.nome)}`, link('openacc', `data-id="${a.id}"`, 'extrato'), `<div class="numbig">${brl(i.saldoA)}</div><div class="small muted">disponível só para alimentação</div>
+      ${i.prox ? `<div class="small muted" style="margin-top:4px">Próximo crédito${i.credito ? ' de ' + brl(i.credito) : ''} ${i.prox === TODAY ? 'hoje' : 'em ' + fmtD(i.prox) + ' (' + i.dias + ' dia' + (i.dias > 1 ? 's' : '') + ')'}. ${i.prox === TODAY ? 'Confirme o crédito quando cair.' : `Dá para gastar cerca de <b>${brl(Math.max(0, i.porDia))}</b> por dia até lá.`}</div>` : '<div class="small muted" style="margin-top:4px">Informe o crédito mensal na conta para eu calcular o ritmo até o próximo vale.</div>'}
+      ${i.acaba ? `<div class="alert warn" style="margin-top:8px"><i></i><span>No ritmo de ${brl(i.ritmo)} por dia, o vale acaba antes do próximo crédito. O resto da alimentação sairia do seu dinheiro livre.</span></div>` : ''}
+      <div class="prv" style="margin-top:10px"><div class="top"><span>Alimentação no mês (mercado e restaurantes)</span><b>${brl(i.total)}</b></div><div class="bar"><i style="width:${pc}%"></i></div><div class="small muted">${brl(i.pelo)} pagos com o vale (${pc}%) · ${brl(i.bolso)} saíram do seu bolso</div></div>`); }).join(''); };
 WR.alertas = () => { const al = alertas(); if (!al.length) return ''; return `<div class="card alerts"><h3>Atenção <small>${link('bell', '', al.length > 3 ? `ver todos (${al.length})` : 'ver')}</small></h3>${al.slice(0, 3).map(alertRow).join('')}</div>`; };
 WR.projecao = () => { if (!db.accounts.length) return '';
   const pj = projecao(projH), neg = pj.projetado < 0, dia = pj.projetado > 0 && projH === 0 ? pj.projetado / pj.diasRest : 0;
@@ -837,7 +865,7 @@ async function avisar() { try { if (!db.prefs.avisos || AS || !('Notification' i
   if (reg) reg.showNotification('CM Finanças', { body, tag: 'cm-alertas', icon: 'icons/icon-192.png' }); else new Notification('CM Finanças', { body }); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) avisar(); }); setTimeout(avisar, 2500);
 ACT.alertgo = (b, d) => { const a = alertas()[+d.i]; closeSheet(); if (!a) return; const g = a.go;
-  if (g.startsWith('card:')) { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: g.slice(5) }; fk = null; } else if (g === 'orc') { tab = 'plan'; planSeg = 'orc'; } else if (g === 'pat') { tab = 'more'; sub = 'pat'; } else if (g === 'bkp') { tab = 'more'; sub = 'seg'; } else if (g === 'rev') { tab = 'more'; sub = 'revisao'; } else if (g === 'mei') { tab = 'more'; sub = 'mei'; meiSeg = 'res'; } else { tab = 'plan'; planSeg = 'agenda'; ym = { y: today.getFullYear(), m: today.getMonth() }; } goTop = true; };
+  if (g.startsWith('card:')) { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: g.slice(5) }; fk = null; } else if (g === 'orc') { tab = 'plan'; planSeg = 'orc'; } else if (g === 'home') { tab = 'home'; } else if (g === 'pat') { tab = 'more'; sub = 'pat'; } else if (g === 'bkp') { tab = 'more'; sub = 'seg'; } else if (g === 'rev') { tab = 'more'; sub = 'revisao'; } else if (g === 'mei') { tab = 'more'; sub = 'mei'; meiSeg = 'res'; } else { tab = 'plan'; planSeg = 'agenda'; ym = { y: today.getFullYear(), m: today.getMonth() }; } goTop = true; };
 ACT.calday = (b, d) => { calDay = calDay === d.d ? null : d.d; };
 ACT.newrec = () => recSheet(); ACT.editrec = (b, d) => recSheet(d.id);
 ACT.confirmrec = (b, d) => confirmRecSheet(d.id);
@@ -2006,6 +2034,12 @@ document.addEventListener('click', e => {
 /* ---------- Bancos (seleção com logo), carteira padrão e exclusão de contas ---------- */
 // Marcas simplificadas (cor e sigla de cada banco). Os arquivos oficiais podem ser ligados depois em BANK_IMG.
 const BANKS = [
+  { id: 'alelo', nome: 'Alelo', bg: '#00873C', fg: '#fff', t: 'al', fs: 16, alias: ['alelo'] },
+  { id: 'sodexo', nome: 'Pluxee (Sodexo)', bg: '#1B2A6B', fg: '#fff', t: 'px', fs: 16, alias: ['pluxee', 'sodexo'] },
+  { id: 'ticket', nome: 'Ticket', bg: '#E30613', fg: '#fff', t: 'tk', fs: 16, alias: ['ticket', 'edenred', 'ticket restaurante'] },
+  { id: 'vr', nome: 'VR', bg: '#00A650', fg: '#fff', t: 'VR', fs: 17, alias: ['vr beneficios', 'vr'] },
+  { id: 'flash', nome: 'Flash', bg: '#FF3E6C', fg: '#fff', t: 'fl', fs: 16, alias: ['flash beneficios', 'flash'] },
+  { id: 'caju', nome: 'Caju', bg: '#F26B21', fg: '#fff', t: 'cj', fs: 16, alias: ['caju'] },
   { id: 'nubank', nome: 'Nubank', bg: '#820AD1', fg: '#fff', t: 'nu', fs: 17, alias: ['nu pagamentos', 'nubank'] },
   { id: 'itau', nome: 'Itaú', bg: '#EC7000', fg: '#003399', t: 'itaú', fs: 14, alias: ['itau', 'itaú unibanco', 'banco itau'] },
   { id: 'bradesco', nome: 'Bradesco', bg: '#CC092F', fg: '#fff', t: 'B', fs: 20, alias: ['bradesco'] },

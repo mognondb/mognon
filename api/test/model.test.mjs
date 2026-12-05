@@ -87,3 +87,11 @@ test('categorias personalizadas e regras de importação viajam nas configuraç�
   const back = fromRows(toRows(db));
   assert.deepEqual(back.cats, db.cats); assert.equal(back.budgets.x1, 300);
 });
+
+test('conta de vale (benefício) viaja como carteira e volta como benefício, com crédito mensal', async () => {
+  const { toRows, fromRows } = await import('../src/model.js');
+  const db = { accounts: [{ id: 'a1', nome: 'Alelo', banco: 'Alelo', tipo: 'beneficio', inicial: 300, cor: '#000', dono: 'p1', vm: 900, vd: 5 }], tx: [], cards: [], compras: [], recorr: [], dividas: [], invest: [], goals: [], pessoas: [], budgets: {}, faturas: {}, prefs: {} };
+  const rows = toRows(db); assert.equal(rows.accounts[0].kind, 'carteira');
+  const back = fromRows(Object.fromEntries(Object.entries(rows).map(([k, v]) => [k, v.map(x => ({ ...x, deleted_at: null }))])));
+  assert.deepEqual(back.accounts[0], { id: 'a1', nome: 'Alelo', banco: 'Alelo', tipo: 'beneficio', cor: '#000', inicial: 300, dono: 'p1', vm: 900, vd: 5 });
+});
