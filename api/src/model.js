@@ -9,7 +9,10 @@ const T = (table, cols, opts = {}) => ({ table, cols, ...opts });
 // [coluna, chaveNoApp, tipo, (enum)]
 export const SPEC = {
   people: T('people', [['name', 'nome', 's']], { src: 'pessoas' }),
-  accounts: T('accounts', [['name', 'nome', 's'], ['bank', 'banco', 's'], ['kind', 'tipo', 's'], ['color', 'cor', 's'], ['initial_cents', 'inicial', 'm'], ['owner_id', 'dono', 's'], ['is_mei', 'mei', 'b']], { src: 'accounts' }),
+  accounts: T('accounts', [['name', 'nome', 's'], ['bank', 'banco', 's'], ['kind', 'tipo', 's'], ['color', 'cor', 's'], ['initial_cents', 'inicial', 'm'], ['owner_id', 'dono', 's'], ['is_mei', 'mei', 'b']], { src: 'accounts',
+    // o banco só aceita 4 tipos de conta; o vale (benefício) viaja como 'carteira' com a marca benef no extra
+    post: (o, row) => { if (o.tipo === 'beneficio') { row.kind = 'carteira'; const e = row.extra ? JSON.parse(row.extra) : {}; e.benef = 1; row.extra = JSON.stringify(e); } },
+    fix: o => { if (o.benef) { o.tipo = 'beneficio'; delete o.benef; } } }),
   cards: T('cards', [['name', 'nome', 's'], ['bank', 'banco', 's'], ['brand', 'bandeira', 's'], ['last4', 'final', 's'], ['limit_cents', 'limite', 'm'], ['closing_day', 'fecha', 'i'], ['due_day', 'vence', 'i'], ['pay_account_id', 'conta', 's'], ['color', 'cor', 's'], ['owner_id', 'dono', 's'], ['revolving_rate', 'juros', 'f'], ['is_corporate', 'corp', 'b']], { src: 'cards' }),
   purchases: T('purchases', [['card_id', 'cartao', 's'], ['date', 'data', 's'], ['description', 'desc', 's'], ['total_cents', 'total', 'm'], ['installments', 'n', 'i'], ['category', 'cat', 's'], ['is_refund', 'estorno', 'b'], ['import_batch_id', 'imp', 's'], ['external_id', 'fitid', 's']], { src: 'compras' }),
   transactions: T('transactions', [['date', 'data', 's'], ['description', 'desc', 's'], ['amount_cents', 'valor', 'm'], ['category', 'cat', 's'], ['account_id', 'conta', 's'], ['is_business', 'emp', 'bn'], ['transfer_group', 'transf', 's'], ['recurrence_id', 'rec', 's'], ['recurrence_month', 'recMes', 's'], ['debt_id', 'divida', 's'], ['client_id', 'cliente', 's'], ['import_batch_id', 'imp', 's'], ['external_id', 'fitid', 's']], {
@@ -78,6 +81,7 @@ function rowOf(spec, obj, id) {
   if (spec.out) spec.out(obj, row).forEach(k => used.add(k));
   const extra = {}; Object.keys(obj).forEach(k => { if (!used.has(k)) extra[k] = obj[k]; });
   row.extra = Object.keys(extra).length ? JSON.stringify(extra) : null;
+  if (spec.post) spec.post(obj, row);
   return row;
 }
 function objOf(spec, row) {
@@ -89,6 +93,7 @@ function objOf(spec, row) {
   });
   if (spec.inn) spec.inn(row, o);
   if (row.extra) Object.assign(o, JSON.parse(row.extra));
+  if (spec.fix) spec.fix(o);
   return o;
 }
 
