@@ -391,7 +391,7 @@
       catColors: p.catColors || {},
       orcAberto: p.orcAberto || {},
       oculto: !!p.oculto,
-      familia: !!p.familia,
+      familia: false, // o antigo modo "família num só app" foi substituído pela casa compartilhada (cada pessoa com o seu app)
       pin: p.pin || null,
       ultBackup: p.ultBackup || null,
       avisos: !!p.avisos
@@ -5459,11 +5459,7 @@
   MORE.push([40, 'goto', 'data-to="cm"', 'chat', 'Fale com a CM', 'Diagnóstico, consultoria e conteúdos']);
 
   /* ---------- Pessoas (casal e família) ---------- */
-  SUBS.pessoas =
-    () => `<h3 style="margin-bottom:6px">Casal e família</h3><p class="muted small">Com o modo família ligado, cada conta e cartão tem um titular, e o painel ganha filtros por pessoa. Contas compartilhadas aparecem como "Compartilhado".</p>
-  <label class="chk"><input type="checkbox" id="fam" ${db.prefs.familia ? 'checked' : ''} data-act="famtoggle"> Ativar modo casal e família</label>
-  <div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Pessoas</h3>${db.pessoas.map(p => `<div class="item" style="cursor:default"><div class="dot" style="background:var(--olive-dark)">${ini(p.nome)}</div><div class="mid"><b>${esc(p.nome)}</b><span>${db.accounts.filter(a => a.dono === p.id).length} conta(s) · ${db.cards.filter(c => c.dono === p.id).length} cartão(ões)</span></div><button class="btn sm ghost" data-act="pedit" data-id="${p.id}">Editar</button></div>`).join('')}</div>
-  <button class="btn ghost" style="width:100%" data-act="pnew">Adicionar pessoa</button><p class="small muted" style="margin-top:10px">Defina o titular ao editar cada conta ou cartão. Em contas compartilhadas, cada lançamento pode indicar quem gastou.</p>`;
+
   function pessoaSheet(id, semApp) {
     const p = id ? db.pessoas.find(x => x.id === id) : null;
     semApp = semApp || !!(p && p.semApp);
@@ -5491,12 +5487,7 @@
       render();
     };
   }
-  ACT.famtoggle = b => {
-    db.prefs.familia = b.checked;
-    if (!b.checked) pessoa = 'all';
-    save();
-  };
-  ACT.pnew = () => pessoaSheet();
+    ACT.pnew = () => pessoaSheet();
   ACT.pnewapp = () => pessoaSheet(null, true);
   ACT.pedit = (b, d) => pessoaSheet(d.id);
   MORE.push([
@@ -5505,7 +5496,7 @@
     'data-to="pessoas"',
     'wallet',
     'Casal e família',
-    'Pessoas, titulares e contas compartilhadas'
+    'Vincule outra pessoa e escolha o que compartilhar'
   ]);
 
   /* ---------- Segurança, privacidade e dados ---------- */
@@ -9069,7 +9060,7 @@
     return `<h3 style="margin-bottom:6px">Visão da casa</h3><p class="small muted" style="margin:0 0 10px">Só entra aqui o que cada pessoa escolheu compartilhar. Na visão de cada um, aparece apenas a parte que é dele.</p>
   <div class="pjchips" style="margin-bottom:10px"><button class="chip" data-act="casames" data-id="${keyAdd(key, -1)}">‹ ${mesAno(keyAdd(key, -1))}</button><button class="chip on">${mesAno(key)}</button>${key < curKey() ? `<button class="chip" data-act="casames" data-id="${keyAdd(key, 1)}">${mesAno(keyAdd(key, 1))} ›</button>` : ''}</div>
   <div class="card"><div class="small muted">Gastos compartilhados em ${mesAno(key)}</div><div class="numbig">${brl(r.tot)}</div>
-    ${r.pessoas.map(([n, v]) => `<div class="prv" style="margin-top:8px"><div class="top"><span>${esc(n)}</span><b>${brl(v)} <em>${r.tot ? Math.round((v / r.tot) * 100) : 0}%</em></b></div><div class="bar"><i style="width:${r.tot ? (v / r.tot) * 100 : 0}%"></i></div></div>`).join('') || '<div class="empty">Nada compartilhado neste mês.</div>'}
+    ${r.pessoas.length ? '<div class="small muted" style="margin-top:8px">Quem pagou</div>' : ''}${r.pessoas.map(([n, v]) => `<div class="prv" style="margin-top:8px"><div class="top"><span>${esc(n)}</span><b>${brl(v)} <em>${r.tot ? Math.round((v / r.tot) * 100) : 0}%</em></b></div><div class="bar"><i style="width:${r.tot ? (v / r.tot) * 100 : 0}%"></i></div></div>`).join('') || '<div class="empty">Nada compartilhado neste mês.</div>'}
     ${pn === 0 ? '<div class="small muted" style="margin-top:8px">A outra pessoa ainda não aceitou o convite.</div>' : ''}</div>
   ${
     r.cats.length
@@ -9108,7 +9099,6 @@
       `<div class="numbig">${brl(r.tot)} <span class="small muted">compartilhados no mês</span></div><div class="small muted" style="margin-top:4px">${r.pessoas.map(([n, v]) => `${esc(n)} ${brl(v)}`).join(' · ')}</div>`
     );
   };
-  const _pessoasOld = SUBS.pessoas;
   const shDef = () => ({ accounts: [], cards: [], cats: null, detail: true });
   function casaCard() {
     if (!REMOTE || AS) return '';
@@ -9150,7 +9140,11 @@
     <div class="actions" style="margin-top:10px"><button class="btn" data-act="hhsave">Salvar compartilhamento</button></div></div>`;
   }
   SUBS.pessoas = () =>
-    `${casaCard()}${REMOTE && !AS ? '<h3 style="margin:18px 0 6px">Dividir despesas dentro de um só app</h3>' : ''}${_pessoasOld()}`;
+    `<h3 style="margin-bottom:6px">Casal e família</h3><p class="small muted" style="margin:0 0 12px">Cada pessoa tem o seu app, as suas contas e o seu controle. Vocês só enxergam um do outro o que cada um escolher compartilhar.</p>${
+      REMOTE && !AS
+        ? casaCard()
+        : '<div class="card"><div class="small muted">Para vincular a sua conta a outra pessoa, entre com e-mail e senha. Assim cada um continua com o seu próprio app e escolhe o que compartilhar.</div></div>'
+    }`;
   ACT.hhinvite = async () => {
     const to = ($('#hh-to') || {}).value;
     if (!to || !to.trim()) return toast('Informe o e-mail ou usuário');
