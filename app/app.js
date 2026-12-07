@@ -1146,7 +1146,7 @@
       const c = catOf(t.cat),
         atras = t.data < TODAY;
       av = `<div class="dot ghost" style="border-color:${c.cor};color:${c.cor}">${esc(c.nome.slice(0, 2))}</div>`;
-      sub = `<b class="pv ${atras ? 'late' : ''}">Previsto</b> · ${atras ? 'venceu' : 'vence'} ${fmtD(t.data)}${org ? ' · ' + org : ''}`;
+      sub = `<b class="pv ${atras ? 'late' : ''}">${atras ? 'Atrasado' : 'Previsto'}</b>${org ? ' · ' + org : ''}`;
       act = `data-act="confirmrec" data-id="${t.id}"`;
       extra = `<button class="btn sm" data-act="confirmrec" data-id="${t.id}">${t.valor > 0 ? 'Receber' : 'Pagar'}</button>`;
     } else if (t.transf) {
@@ -1518,15 +1518,17 @@
           .includes(busca.toLowerCase())
       );
     l.sort((a, b) => b.data.localeCompare(a.data) || b.id.localeCompare(a.id));
-    let h = '',
-      last = '';
+    const dias = [];
     l.forEach(t => {
-      if (t.data !== last) {
-        h += `<div class="day">${fmtDay(t.data)}</div>`;
-        last = t.data;
-      }
-      h += txItem(t);
+      if (!dias.length || dias[dias.length - 1].d !== t.data) dias.push({ d: t.data, l: [] });
+      dias[dias.length - 1].l.push(t);
     });
+    const h = dias
+      .map(({ d, l: itens }) => {
+        const net = sum(itens.filter(t => !t.previsto && isFlux(t)));
+        return `<section class="dia"><div class="day"><span>${fmtDay(d)}</span>${net ? `<em class="${net > 0 ? 'pos' : ''}">${net > 0 ? '+' : '−'}${brl(Math.abs(net))}</em>` : ''}</div><div class="mlist">${itens.map(txItem).join('')}</div></section>`;
+      })
+      .join('');
     return `${chipsFiltro()}${showSearch || busca ? `<input class="search" id="q" placeholder="Buscar por descrição, categoria ou #tag" value="${esc(busca)}">` : ''}
     <div class="chips" style="align-items:center">${[
       ['todos', 'Todos'],
@@ -1540,7 +1542,7 @@
       .join(
         ''
       )}<button class="iconbtn sm" style="margin-left:auto" data-act="search" aria-label="Buscar">${ICON.search}</button></div>
-    <div class="small muted" style="margin:6px 2px 0">Receitas <b class="pos">${brl(rec)}</b> · Despesas <b>${brl(des)}</b>${aPagar || aReceber ? `<br>Previsto: a pagar <b>${brl(aPagar)}</b>${aReceber ? ` · a receber <b class="pos">${brl(aReceber)}</b>` : ''}` : ''}</div>
+    <div class="stats"><div><span>Receitas</span><b class="pos">${brl(rec)}</b></div><div><span>Despesas</span><b>${brl(des)}</b></div>${aPagar || aReceber ? `<div><span>${aReceber && !aPagar ? 'A receber' : 'A pagar'}</span><b class="${aReceber && !aPagar ? 'pos' : ''}">${brl(aPagar || aReceber)}</b></div>` : ''}</div>
     <div>${h || '<div class="empty">Nenhum lançamento encontrado.</div>'}</div>`;
   }
 
@@ -8470,7 +8472,7 @@
       ${aberto ? `<div class="orcg-b">${cl.map(linhaCat).join('')}${sl.length ? `<div class="orc-sem"><span class="small muted">Sem limite</span>${sl.map(c => `<button class="chipb" data-act="limit" data-id="${c.id}">${esc(c.nome)}${gp[c.id] || 0 ? ` · ${brl(gp[c.id])}` : ''}</button>`).join('')}</div>` : ''}</div>` : ''}</div>`;
     };
     return `${topo}
-    <button class="btn gold" style="width:100%;margin-bottom:12px" data-act="sugorc">Sugerir orçamento com base no meu histórico</button>
+    <button class="sugbar" data-act="sugorc"><span class="ic">${ICON.sliders}</span><span><b>Sugerir orçamento</b><small>Com base nas médias de 1, 3 e 6 meses</small></span><span class="go">${ICON.right}</span></button>
     ${grupos.length > 1 ? `<div class="orc-tools"><button class="chipb" data-act="orcall" data-v="1">Expandir tudo</button><button class="chipb" data-act="orcall" data-v="0">Recolher tudo</button></div>` : ''}
     ${grupos.map(bloco).join('') || '<div class="empty">Nenhuma categoria de despesa ativa.</div>'}
     <div class="actions"><button class="btn ghost" data-act="goto" data-to="cats">Escolher categorias</button><button class="btn" data-act="catnew" data-t="out">+ Nova categoria</button></div>`;
