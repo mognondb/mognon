@@ -7,7 +7,7 @@ import { createD1 } from '../src/d1shim.js';
 import * as model from '../src/model.js';
 
 const { create } = createRequire(import.meta.url)('../../app/sync.js');
-const sql = ['0001_init', '0002_account_kind'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
+const sql = ['0001_init', '0002_account_kind', '0003_household'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
 const seed = JSON.parse(readFileSync(new URL('../fixtures/app-db.json', import.meta.url), 'utf8'));
 const env = () => ({ DB: createD1([sql]), AUTH_PEPPER: 'p', ALLOWED_ORIGIN: '*', PBKDF2_ITER: '1000', SIGNUP_EMAILS: 'eu@x.com', PRO_EMAILS: 'eu@x.com' });
 const mem = () => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; };

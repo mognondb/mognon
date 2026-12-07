@@ -5,7 +5,7 @@ import worker from '../src/index.js';
 import { createD1 } from '../src/d1shim.js';
 import { toRows, fromRows } from '../src/model.js';
 
-const sql = ['0001_init', '0002_account_kind'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
+const sql = ['0001_init', '0002_account_kind', '0003_household'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
 const app = JSON.parse(readFileSync(new URL('../fixtures/app-db.json', import.meta.url), 'utf8'));
 const mk = () => ({ DB: createD1([sql]), DEV: '1', AUTH_PEPPER: 'p', ALLOWED_ORIGIN: 'https://app.exemplo.com', BILLING_WEBHOOK_SECRET: 'segredo' });
 const call = async (env, method, path, { token, body, headers } = {}) => {
@@ -220,4 +220,44 @@ test('relógio adiantado de um aparelho não vence as edições seguintes', asyn
   await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { accounts: [{ ...acc('a1'), name: 'Relógio adiantado', updated_at: futuro }] } } });
   const r = await call(env, 'POST', '/v1/sync', { token: t, body: { changes: { accounts: [{ ...acc('a1'), name: 'Edição correta', updated_at: Date.now() + 10000 }] } } });
   assert.equal(r.body.rejected.length, 0);
+});
+
+// ---------------------------------------------------------------- casa compartilhada (contas vinculadas)
+test('casa: convite por usuário ou e-mail, aceite, e cada um mostra só o que marcou', async () => {
+  const env = mkp({ SIGNUP_EMAILS: 'ana@x.com,bia@x.com,solo@x.com' });
+  const reg = (email, handle) => call(env, 'POST', '/v1/auth/register', { body: { email, password: 'senhaforte1', handle } });
+  const ana = (await reg('ana@x.com', 'ana.s')).body, bia = (await reg('bia@x.com', 'bia_m')).body; await reg('solo@x.com');
+  assert.equal(ana.user.handle, 'ana.s');
+  assert.equal((await reg('solo2@x.com', 'ana.s')).status, 403);                                         // e-mail fora da lista continua barrado
+  assert.equal((await call(env, 'POST', '/v1/me/handle', { token: bia.token, body: { handle: 'ANA.S' } })).status, 409);   // usuário único
+  assert.equal((await call(env, 'POST', '/v1/me/handle', { token: bia.token, body: { handle: 'x' } })).status, 400);
+  // Ana lança despesas: aluguel (1000) na conta a1, mercado (200) na conta pessoal a2
+  const tx = (id, conta, cat, valor, desc, extra = {}) => ({ id, date: '2026-12-01', description: desc, amount_cents: valor, category: cat, account_id: conta, kind: 'normal', updated_at: 100, ...extra });
+  await call(env, 'POST', '/v1/sync', { token: ana.token, body: { changes: { accounts: [acc('a1'), acc('a2')], transactions: [tx('t1', 'a1', 'moradia', -100000, 'Aluguel'), tx('t2', 'a2', 'mercado', -20000, 'Mercado da Ana'), tx('t3', 'a1', 'saude', -5000, 'Consulta', { extra: JSON.stringify({ share: false }) })] } } });
+  // sem casa: nada de feed
+  assert.equal((await call(env, 'GET', '/v1/household/feed', { token: ana.token })).status, 404);
+  // convite desconhecido não revela nada; convite real por @usuário
+  assert.equal((await call(env, 'POST', '/v1/household/invite', { token: ana.token, body: { to: 'ninguem@x.com' } })).status, 200);
+  assert.equal((await call(env, 'POST', '/v1/household/invite', { token: ana.token, body: { to: '@bia_m' } })).status, 200);
+  const bi = await call(env, 'GET', '/v1/household', { token: bia.token }); assert.equal(bi.body.invites.length, 1); assert.equal(bi.body.household, null);
+  assert.equal((await call(env, 'GET', '/v1/household/feed', { token: bia.token })).status, 404);      // convidado ainda não vê nada
+  assert.equal((await call(env, 'POST', '/v1/household/respond', { token: bia.token, body: { household_id: bi.body.invites[0].household_id, accept: true } })).status, 200);
+  // Ana ainda não marcou nada: privado por padrão
+  let f = await call(env, 'GET', '/v1/household/feed', { token: bia.token }); assert.equal(f.body.members.find(m => !m.me).tx.length, 0);
+  // Ana compartilha só a conta a1; a consulta ficou fora com share:false
+  assert.equal((await call(env, 'POST', '/v1/household/share', { token: ana.token, body: { accounts: ['a1'], cards: [], cats: null, nickname: 'Ana' } })).status, 200);
+  f = await call(env, 'GET', '/v1/household/feed', { token: bia.token });
+  const da = f.body.members.find(m => !m.me); assert.deepEqual(da.tx.map(t => t.desc), ['Aluguel']); assert.equal(da.nome, 'Ana'); assert.equal(da.tx[0].valor, -1000);
+  // filtro por categoria e esconder descrição
+  await call(env, 'POST', '/v1/household/share', { token: ana.token, body: { accounts: ['a1', 'a2'], cats: ['mercado'], detail: false } });
+  f = await call(env, 'GET', '/v1/household/feed', { token: bia.token }); const d2 = f.body.members.find(m => !m.me).tx; assert.equal(d2.length, 1); assert.equal(d2[0].cat, 'mercado'); assert.equal(d2[0].desc, '');
+  // quem não está na casa não vê; sair corta o acesso
+  const solo = (await call(env, 'POST', '/v1/auth/login', { body: { email: 'solo@x.com', password: 'senhaforte1' } })).body;
+  assert.equal((await call(env, 'GET', '/v1/household/feed', { token: solo.token })).status, 404);
+  assert.equal((await call(env, 'POST', '/v1/household/leave', { token: ana.token })).status, 200);
+  f = await call(env, 'GET', '/v1/household/feed', { token: bia.token }); assert.equal(f.body.members.length, 1);
+  // apagar a conta remove os vínculos
+  await call(env, 'POST', '/v1/household/invite', { token: bia.token, body: { to: 'ana@x.com' } });
+  assert.equal((await call(env, 'DELETE', '/v1/account', { token: bia.token, body: { confirm: 'EXCLUIR' } })).status, 200);
+  assert.equal((await env.DB.prepare('SELECT COUNT(*) n FROM household_members WHERE user_id = ?').bind(bia.user.id).first('n')), 0);
 });

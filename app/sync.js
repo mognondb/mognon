@@ -113,8 +113,8 @@
     function schedule(ms) { if (timer) clearTimeout(timer); timer = setTimeout(() => { timer = null; sync(); }, ms == null ? 1200 : ms); }
 
     // ---------------------------------------------------------------- conta
-    async function enter(kind, email, password, tipo) {
-      const j = await req('POST', '/v1/auth/' + kind, { email, password, device: o.device || '', ...(tipo ? { kind: tipo } : {}) }, false);
+    async function enter(kind, email, password, tipo, handle) {
+      const j = await req('POST', '/v1/auth/' + kind, { email, password, device: o.device || '', ...(tipo ? { kind: tipo } : {}), ...(handle ? { handle } : {}) }, false);
       store.setItem(K.tok, j.token);
       if (state.user && state.user !== j.user.id) state = { seq: 0, snap: {}, user: null }; // outra conta neste aparelho: começa limpo
       state.user = j.user.id; user = j.user; jset(K.user, user); persist(); return j.user;
@@ -140,7 +140,7 @@
 
     return {
       sync, schedule, enter, me, logout, firstLoad, uploadAll, req,
-      login: (e, p) => enter('login', e, p), register: (e, p, tipo) => enter('register', e, p, tipo),
+      login: (e, p) => enter('login', e, p), register: (e, p, tipo, handle) => enter('register', e, p, tipo, handle),
       loggedIn: () => !!store.getItem(K.tok), user: () => user, status: () => status, pending: () => pending,
       onStatus: fn => listeners.push(fn), setUser: u => { user = u; jset(K.user, u); },
       wipeRemote: () => req('POST', '/v1/data/wipe', { confirm: 'EXCLUIR' }),

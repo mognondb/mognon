@@ -22,7 +22,7 @@
 //            PBKDF2_ITER (padrão 100000, o máximo do Workers), RESEND_API_KEY e MAIL_FROM (login por código),
 //            BILLING_WEBHOOK_SECRET, DEV ("1" devolve o código no JSON, só em desenvolvimento)
 
-import { TABLES, SPEC, columnsOf, MEI_TABLES, toRows } from './model.js';
+import { TABLES, SPEC, columnsOf, MEI_TABLES, toRows, fromRows } from './model.js';
 
 const enc = new TextEncoder();
 const DAY = 864e5, SESSION_MS = 90 * DAY, CODE_MS = 10 * 60e3, SYNC_WINDOW = 200, MAX_ROWS = 2000, MAX_BODY = 5e6;
@@ -71,7 +71,7 @@ const emailOk = e => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@
 const audit = (env, userId, action, detail) => env.DB.prepare('INSERT INTO audit_log (user_id, at, action, detail) VALUES (?,?,?,?)').bind(userId, Date.now(), action, detail ? String(detail).slice(0, 500) : null).run();
 
 const isCm = (env, u) => list(env.CM_EMAILS).includes(String(u.email).toLowerCase());
-const meOf = (env, u) => ({ id: u.id, email: u.email, plan: planOf(env, u), kind: u.kind || 'independente', cm_access: u.cm_access ? 1 : 0, cm: isCm(env, u) });
+const meOf = (env, u) => ({ id: u.id, email: u.email, handle: u.handle || null, plan: planOf(env, u), kind: u.kind || 'independente', cm_access: u.cm_access ? 1 : 0, cm: isCm(env, u) });
 
 async function openSession(env, user, device) {
   const now = Date.now(), token = b64u(rand(32));
@@ -81,16 +81,17 @@ async function openSession(env, user, device) {
 }
 
 async function authRegister(env, req) {
-  const { email, password, device, kind } = await body(req); if (!emailOk(email)) throw bad('invalid_email'); if (!passwordOk(password)) throw bad('weak_password');
+  const { email, password, device, kind, handle } = await body(req); if (!emailOk(email)) throw bad('invalid_email'); if (!passwordOk(password)) throw bad('weak_password');
   const tipo = kind === 'acompanhada' ? 'acompanhada' : 'independente', acesso = tipo === 'acompanhada' ? 1 : 0;
   const em = email.trim().toLowerCase();
   if (!(list(env.SIGNUP_EMAILS).includes(em) || env.ALLOW_SIGNUP === '1')) throw forbid('signup_closed');
+  const hd = handle ? await handleCheck(env, handle, null) : null;
   const now = Date.now(); let user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(em).first();
   if (user && user.deleted_at) throw forbid('signup_closed');
   if (user && user.password_hash) throw new HttpError(409, 'email_taken');
   const ph = await hashPassword(env, password);
-  if (user) await env.DB.prepare('UPDATE users SET password_hash = ?, kind = ?, cm_access = ? WHERE id = ?').bind(ph, tipo, acesso, user.id).run();
-  else { user = { id: uuid(), email: em, plan: 'free', seq: 0, kind: tipo, cm_access: acesso }; await env.DB.prepare('INSERT INTO users (id, email, plan, password_hash, seq, created_at, kind, cm_access) VALUES (?,?,?,?,?,?,?,?)').bind(user.id, em, 'free', ph, 0, now, tipo, acesso).run(); }
+  if (user) await env.DB.prepare('UPDATE users SET password_hash = ?, kind = ?, cm_access = ?, handle = ? WHERE id = ?').bind(ph, tipo, acesso, hd, user.id).run();
+  else { user = { id: uuid(), email: em, plan: 'free', seq: 0, kind: tipo, cm_access: acesso, handle: hd }; await env.DB.prepare('INSERT INTO users (id, email, plan, password_hash, seq, created_at, kind, cm_access, handle) VALUES (?,?,?,?,?,?,?,?,?)').bind(user.id, em, 'free', ph, 0, now, tipo, acesso, hd).run(); }
   return openSession(env, user, device);
 }
 
@@ -149,10 +150,10 @@ async function authVerify(env, req) {
 async function authenticate(env, req) {
   const h = req.headers.get('Authorization') || '', m = /^Bearer (\S+)$/.exec(h); if (!m) throw new HttpError(401, 'unauthorized');
   const now = Date.now(), th = await sha256(m[1]);
-  const s = await env.DB.prepare('SELECT s.id sid, s.last_seen, u.id, u.email, u.plan, u.seq, u.deleted_at, u.kind, u.cm_access FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?').bind(th, now).first();
+  const s = await env.DB.prepare('SELECT s.id sid, s.last_seen, u.id, u.email, u.plan, u.seq, u.deleted_at, u.kind, u.cm_access, u.handle FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?').bind(th, now).first();
   if (!s || s.deleted_at) throw new HttpError(401, 'unauthorized');
   if (now - s.last_seen > 36e5) await env.DB.prepare('UPDATE sessions SET last_seen = ? WHERE id = ?').bind(now, s.sid).run();
-  return { id: s.id, email: s.email, plan: planOf(env, s), sid: s.sid, tokenHash: th, kind: s.kind, cm_access: s.cm_access };
+  return { id: s.id, email: s.email, plan: planOf(env, s), sid: s.sid, tokenHash: th, kind: s.kind, cm_access: s.cm_access, handle: s.handle };
 }
 
 /** Cabeçalho X-Acting-As: a equipe da CM abre os dados de um cliente que compartilhou a conta. Só leitura/escrita de dados. */
@@ -176,6 +177,90 @@ async function setShare(env, user, b) {
   const on = b.enabled ? 1 : 0;
   await env.DB.prepare('UPDATE users SET cm_access = ?, kind = ? WHERE id = ?').bind(on, on ? 'acompanhada' : 'independente', user.id).run();
   await audit(env, user.id, on ? 'share_on' : 'share_off'); return json({ ok: true, kind: on ? 'acompanhada' : 'independente', cm_access: on });
+}
+
+// ------------------------------------------------------------------ casa compartilhada
+const HANDLE_RE = /^[a-z0-9_.]{3,24}$/, MAX_CASA = 6;
+async function handleCheck(env, raw, selfId) {
+  const h = String(raw || '').trim().replace(/^@/, '').toLowerCase(); if (!HANDLE_RE.test(h)) throw bad('invalid_handle');
+  const o = await env.DB.prepare('SELECT id FROM users WHERE handle = ? COLLATE NOCASE').bind(h).first();
+  if (o && o.id !== selfId) throw new HttpError(409, 'handle_taken'); return h;
+}
+async function setHandle(env, user, b) {
+  const h = await handleCheck(env, b.handle, user.id);
+  await env.DB.prepare('UPDATE users SET handle = ? WHERE id = ?').bind(h, user.id).run(); await audit(env, user.id, 'handle_set'); return json({ ok: true, handle: h });
+}
+const casaAtiva = (env, uid) => env.DB.prepare("SELECT household_id FROM household_members WHERE user_id = ? AND status = 'active'").bind(uid).first('household_id');
+const shareOf = s => { try { const j = JSON.parse(s || 'null'); return j && typeof j === 'object' ? j : null; } catch (e) { return null; } };
+async function casaGet(env, user) {
+  const hid = await casaAtiva(env, user.id), out = { household: hid || null, members: [], invites: [], me: user.id };
+  if (hid) {
+    const r = await env.DB.prepare('SELECT m.user_id id, m.status, m.nickname, m.share, u.email, u.handle FROM household_members m JOIN users u ON u.id = m.user_id WHERE m.household_id = ? ORDER BY m.created_at').bind(hid).all();
+    out.members = r.results.map(m => ({ id: m.id, status: m.status, nickname: m.nickname, email: m.email, handle: m.handle, me: m.id === user.id, ...(m.id === user.id ? { share: shareOf(m.share) } : {}) }));
+  }
+  const inv = await env.DB.prepare("SELECT m.household_id, u.email, u.handle FROM household_members m JOIN users u ON u.id = m.invited_by WHERE m.user_id = ? AND m.status = 'invited'").bind(user.id).all();
+  out.invites = inv.results.map(i => ({ household_id: i.household_id, from: { email: i.email, handle: i.handle } }));
+  return json(out);
+}
+async function casaInvite(env, user, b) {
+  const to = String(b.to || '').trim().toLowerCase().replace(/^@/, ''); if (!to || to.length > 254) throw bad('invalid_target');
+  const n = await env.DB.prepare('SELECT COUNT(*) n FROM household_members WHERE invited_by = ? AND created_at > ?').bind(user.id, Date.now() - DAY).first('n');
+  if (n >= 10) throw new HttpError(429, 'too_many_invites');
+  let hid = await casaAtiva(env, user.id);
+  const total = hid ? await env.DB.prepare('SELECT COUNT(*) n FROM household_members WHERE household_id = ?').bind(hid).first('n') : 0; if (total >= MAX_CASA) throw bad('house_full');
+  const target = await env.DB.prepare('SELECT id FROM users WHERE deleted_at IS NULL AND (email = ? OR handle = ? COLLATE NOCASE)').bind(to, to).first();
+  // resposta idêntica exista a conta ou não: não revela quem tem conta
+  if (!target || target.id === user.id) return json({ ok: true });
+  const now = Date.now(), stmts = [];
+  if (!hid) { hid = uuid(); stmts.push(env.DB.prepare('INSERT INTO households (id, created_by, created_at) VALUES (?,?,?)').bind(hid, user.id, now), env.DB.prepare("INSERT INTO household_members (household_id, user_id, status, created_at) VALUES (?,?,'active',?)").bind(hid, user.id, now)); }
+  stmts.push(env.DB.prepare("INSERT OR IGNORE INTO household_members (household_id, user_id, status, invited_by, created_at) VALUES (?,?,'invited',?,?)").bind(hid, target.id, user.id, now));
+  await env.DB.batch(stmts); await audit(env, user.id, 'house_invite'); return json({ ok: true });
+}
+async function casaResponder(env, user, b) {
+  const row = await env.DB.prepare("SELECT household_id FROM household_members WHERE household_id = ? AND user_id = ? AND status = 'invited'").bind(String(b.household_id || ''), user.id).first();
+  if (!row) throw new HttpError(404, 'not_found');
+  if (!b.accept) { await env.DB.prepare('DELETE FROM household_members WHERE household_id = ? AND user_id = ?').bind(row.household_id, user.id).run(); return json({ ok: true }); }
+  if (await casaAtiva(env, user.id)) throw new HttpError(409, 'already_in_house');
+  const ativos = await env.DB.prepare("SELECT COUNT(*) n FROM household_members WHERE household_id = ? AND status = 'active'").bind(row.household_id).first('n'); if (ativos >= MAX_CASA) throw bad('house_full');
+  await env.DB.batch([env.DB.prepare("UPDATE household_members SET status = 'active' WHERE household_id = ? AND user_id = ?").bind(row.household_id, user.id), env.DB.prepare("DELETE FROM household_members WHERE user_id = ? AND status = 'invited'").bind(user.id)]);
+  await audit(env, user.id, 'house_join'); return json({ ok: true });
+}
+async function casaSair(env, user) {
+  const hid = await casaAtiva(env, user.id); if (!hid) throw new HttpError(404, 'not_found');
+  await env.DB.prepare('DELETE FROM household_members WHERE household_id = ? AND user_id = ?').bind(hid, user.id).run();
+  const resta = await env.DB.prepare("SELECT COUNT(*) n FROM household_members WHERE household_id = ? AND status = 'active'").bind(hid).first('n');
+  if (!resta) await env.DB.batch([env.DB.prepare('DELETE FROM household_members WHERE household_id = ?').bind(hid), env.DB.prepare('DELETE FROM households WHERE id = ?').bind(hid)]);
+  await audit(env, user.id, 'house_leave'); return json({ ok: true });
+}
+const strList = (v, max = 200) => Array.isArray(v) ? v.filter(x => typeof x === 'string' && x.length <= 64).slice(0, max) : [];
+async function casaShare(env, user, b) {
+  const hid = await casaAtiva(env, user.id); if (!hid) throw new HttpError(404, 'not_found');
+  const share = { accounts: strList(b.accounts), cards: strList(b.cards), cats: b.cats == null ? null : strList(b.cats), detail: b.detail !== false };
+  const nick = b.nickname == null ? null : String(b.nickname).trim().slice(0, 30) || null;
+  await env.DB.prepare('UPDATE household_members SET share = ?, nickname = ? WHERE household_id = ? AND user_id = ?').bind(JSON.stringify(share), nick, hid, user.id).run();
+  await audit(env, user.id, 'house_share'); return json({ ok: true, share });
+}
+/** O que a casa enxerga de cada pessoa: só despesas das contas/cartões/categorias que ela marcou (ou lançamentos marcados um a um). */
+export function visivelCasa(db, share) {
+  const s = share || { accounts: [], cards: [], cats: [], detail: true }, okCat = c => s.cats == null || s.cats.includes(c);
+  const tx = db.tx.filter(t => !t.transf && !t.fatura && !t.invest && !t.reemb && !t.ret && t.valor < 0 && !t.previsto && t.share !== false && (t.share === true || ((s.accounts || []).includes(t.conta) && okCat(t.cat))));
+  const compras = db.compras.filter(p => p.share !== false && (p.share === true || ((s.cards || []).includes(p.cartao) && okCat(p.cat))));
+  const cardIds = new Set(compras.map(p => p.cartao)), cards = db.cards.filter(c => cardIds.has(c.id)).map(({ final, ...c }) => c);
+  const strip = o => { const { anexo, tags, ...r } = o; if (s.detail === false) { r.desc = ''; } return r; };
+  return { tx: tx.map(strip), compras: compras.map(strip), cards };
+}
+async function casaFeed(env, user, url) {
+  const hid = await casaAtiva(env, user.id); if (!hid) throw new HttpError(404, 'not_found');
+  const hoje = new Date(), de = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('from') || '') ? url.searchParams.get('from') : new Date(hoje.getFullYear(), hoje.getMonth() - 12, 1).toISOString().slice(0, 10);
+  const ate = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : new Date(hoje.getFullYear() + 1, hoje.getMonth(), 28).toISOString().slice(0, 10);
+  const ms = (await env.DB.prepare("SELECT m.user_id id, m.nickname, m.share, u.email, u.handle FROM household_members m JOIN users u ON u.id = m.user_id WHERE m.household_id = ? AND m.status = 'active'").bind(hid).all()).results, membros = [];
+  for (const m of ms) {
+    const q = (t, extra = '', ...p) => env.DB.prepare(`SELECT * FROM ${t} WHERE user_id = ? AND deleted_at IS NULL ${extra}`).bind(m.id, ...p).all().then(r => r.results);
+    const rows = { transactions: await q('transactions', 'AND date >= ? AND date <= ? LIMIT 6000', de, ate), purchases: await q('purchases', 'AND date <= ? LIMIT 6000', ate), cards: await q('cards'), settings: await q('settings', "AND id = 'app'") };
+    const db = fromRows(rows), v = visivelCasa(db, shareOf(m.share));
+    membros.push({ id: m.id, me: m.id === user.id, nome: m.nickname || m.handle || String(m.email).split('@')[0], ...v, cats: (db.cats || []).map(c => ({ id: c.id, nome: c.nome, cor: c.cor, tipo: c.tipo })) });
+  }
+  return json({ from: de, to: ate, members: membros });
 }
 
 /** Aparelhos conectados: o dono vê as sessões abertas e pode encerrar qualquer uma. */
@@ -248,7 +333,7 @@ async function wipeData(env, user) {
 }
 async function wipeAccount(env, user) {
   const stmts = TABLES.map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user_id = ?`).bind(user.id));
-  stmts.push(env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id), env.DB.prepare('DELETE FROM subscriptions WHERE user_id = ?').bind(user.id),
+  stmts.push(env.DB.prepare('DELETE FROM household_members WHERE user_id = ?').bind(user.id), env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id), env.DB.prepare('DELETE FROM subscriptions WHERE user_id = ?').bind(user.id),
     env.DB.prepare('DELETE FROM login_codes WHERE email = ?').bind(user.email), env.DB.prepare('UPDATE users SET email = ?, name = NULL, deleted_at = ? WHERE id = ?').bind(`excluido+${user.id}@invalid`, Date.now(), user.id));
   await env.DB.batch(stmts); await audit(env, user.id, 'account_deleted');
 }
@@ -288,6 +373,13 @@ export default {
         else if (path === '/v1/cm/clients' && m === 'GET') res = await cmClients(env, user);
         else if (path === '/v1/cm/open' && m === 'POST') res = await cmOpen(env, user, await body(req));
         else if (path === '/v1/account/share' && m === 'POST') res = await setShare(env, user, await body(req));
+        else if (path === '/v1/me/handle' && m === 'POST') res = await setHandle(env, user, await body(req));
+        else if (path === '/v1/household' && m === 'GET') res = await casaGet(env, user);
+        else if (path === '/v1/household/invite' && m === 'POST') res = await casaInvite(env, user, await body(req));
+        else if (path === '/v1/household/respond' && m === 'POST') res = await casaResponder(env, user, await body(req));
+        else if (path === '/v1/household/leave' && m === 'POST') res = await casaSair(env, user);
+        else if (path === '/v1/household/share' && m === 'POST') res = await casaShare(env, user, await body(req));
+        else if (path === '/v1/household/feed' && m === 'GET') res = await casaFeed(env, user, url);
         else if (path === '/v1/sessions' && m === 'GET') res = await listSessions(env, user);
         else if (path === '/v1/sessions/others' && m === 'DELETE') res = await revokeOthers(env, user);
         else if (path.startsWith('/v1/sessions/') && m === 'DELETE') res = await revokeSession(env, user, decodeURIComponent(path.slice(13)));
