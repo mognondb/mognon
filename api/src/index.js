@@ -243,11 +243,12 @@ async function casaShare(env, user, b) {
 /** O que a casa enxerga de cada pessoa: só despesas das contas/cartões/categorias que ela marcou (ou lançamentos marcados um a um). */
 export function visivelCasa(db, share) {
   const s = share || { accounts: [], cards: [], cats: [], detail: true }, okCat = c => s.cats == null || s.cats.includes(c);
-  const tx = db.tx.filter(t => !t.transf && !t.fatura && !t.invest && !t.reemb && !t.ret && t.valor < 0 && !t.previsto && t.share !== false && (t.share === true || ((s.accounts || []).includes(t.conta) && okCat(t.cat))));
-  const compras = db.compras.filter(p => p.share !== false && (p.share === true || ((s.cards || []).includes(p.cartao) && okCat(p.cat))));
+  const sem = new Set((db.pessoas || []).filter(p => p.semApp).map(p => p.id));   // gastos de pessoas sem o app, lançados à mão: entram na casa por padrão
+  const tx = db.tx.filter(t => !t.transf && !t.fatura && !t.invest && !t.reemb && !t.ret && t.valor < 0 && !t.previsto && t.share !== false && (t.share === true || sem.has(t.quem) || ((s.accounts || []).includes(t.conta) && okCat(t.cat))));
+  const compras = db.compras.filter(p => p.share !== false && (p.share === true || sem.has(p.quem) || ((s.cards || []).includes(p.cartao) && okCat(p.cat))));
   const cardIds = new Set(compras.map(p => p.cartao)), cards = db.cards.filter(c => cardIds.has(c.id)).map(({ final, ...c }) => c);
   const strip = o => { const { anexo, tags, ...r } = o; if (s.detail === false) { r.desc = ''; } return r; };
-  return { tx: tx.map(strip), compras: compras.map(strip), cards };
+  return { tx: tx.map(strip), compras: compras.map(strip), cards, pessoas: (db.pessoas || []).filter(p => p.semApp).map(p => ({ id: p.id, nome: p.nome })) };
 }
 async function casaFeed(env, user, url) {
   const hid = await casaAtiva(env, user.id); if (!hid) throw new HttpError(404, 'not_found');
@@ -256,7 +257,7 @@ async function casaFeed(env, user, url) {
   const ms = (await env.DB.prepare("SELECT m.user_id id, m.nickname, m.share, u.email, u.handle FROM household_members m JOIN users u ON u.id = m.user_id WHERE m.household_id = ? AND m.status = 'active'").bind(hid).all()).results, membros = [];
   for (const m of ms) {
     const q = (t, extra = '', ...p) => env.DB.prepare(`SELECT * FROM ${t} WHERE user_id = ? AND deleted_at IS NULL ${extra}`).bind(m.id, ...p).all().then(r => r.results);
-    const rows = { transactions: await q('transactions', 'AND date >= ? AND date <= ? LIMIT 6000', de, ate), purchases: await q('purchases', 'AND date <= ? LIMIT 6000', ate), cards: await q('cards'), settings: await q('settings', "AND id = 'app'") };
+    const rows = { people: await q('people'), transactions: await q('transactions', 'AND date >= ? AND date <= ? LIMIT 6000', de, ate), purchases: await q('purchases', 'AND date <= ? LIMIT 6000', ate), cards: await q('cards'), settings: await q('settings', "AND id = 'app'") };
     const db = fromRows(rows), v = visivelCasa(db, shareOf(m.share));
     membros.push({ id: m.id, me: m.id === user.id, nome: m.nickname || m.handle || String(m.email).split('@')[0], ...v, cats: (db.cats || []).map(c => ({ id: c.id, nome: c.nome, cor: c.cor, tipo: c.tipo })) });
   }

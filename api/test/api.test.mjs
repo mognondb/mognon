@@ -248,9 +248,13 @@ test('casa: convite por usuário ou e-mail, aceite, e cada um mostra só o que m
   assert.equal((await call(env, 'POST', '/v1/household/share', { token: ana.token, body: { accounts: ['a1'], cards: [], cats: null, nickname: 'Ana' } })).status, 200);
   f = await call(env, 'GET', '/v1/household/feed', { token: bia.token });
   const da = f.body.members.find(m => !m.me); assert.deepEqual(da.tx.map(t => t.desc), ['Aluguel']); assert.equal(da.nome, 'Ana'); assert.equal(da.tx[0].valor, -1000);
+  // pessoa sem o app: o gasto lançado em nome dela aparece na casa mesmo numa conta não compartilhada
+  await call(env, 'POST', '/v1/sync', { token: ana.token, body: { changes: { people: [{ id: 'p1', name: 'Vó Lia', extra: JSON.stringify({ semApp: true }), updated_at: 200 }], transactions: [tx('t4', 'a2', 'saude', -3000, 'Farmácia da Vó', { updated_at: 200, extra: JSON.stringify({ quem: 'p1' }) })] } } });
+  f = await call(env, 'GET', '/v1/household/feed', { token: bia.token });
+  const dm = f.body.members.find(m => !m.me); assert.ok(dm.tx.some(t => t.desc === 'Farmácia da Vó')); assert.deepEqual(dm.pessoas, [{ id: 'p1', nome: 'Vó Lia' }]);
   // filtro por categoria e esconder descrição
   await call(env, 'POST', '/v1/household/share', { token: ana.token, body: { accounts: ['a1', 'a2'], cats: ['mercado'], detail: false } });
-  f = await call(env, 'GET', '/v1/household/feed', { token: bia.token }); const d2 = f.body.members.find(m => !m.me).tx; assert.equal(d2.length, 1); assert.equal(d2[0].cat, 'mercado'); assert.equal(d2[0].desc, '');
+  f = await call(env, 'GET', '/v1/household/feed', { token: bia.token }); const d2 = f.body.members.find(m => !m.me).tx.filter(t => t.cat !== 'saude' || t.id !== 't4'); assert.equal(d2.length, 1); assert.equal(d2[0].cat, 'mercado'); assert.equal(d2[0].desc, '');
   // quem não está na casa não vê; sair corta o acesso
   const solo = (await call(env, 'POST', '/v1/auth/login', { body: { email: 'solo@x.com', password: 'senhaforte1' } })).body;
   assert.equal((await call(env, 'GET', '/v1/household/feed', { token: solo.token })).status, 404);
