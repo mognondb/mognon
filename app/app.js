@@ -172,6 +172,7 @@ const WIDGETS = [
   { id: 'alertas', nome: 'Alertas e avisos' },
   { id: 'projecao', nome: 'Saldo projetado e quanto posso gastar' },
   { id: 'vale', nome: 'Vale alimentação / refeição' },
+  { id: 'casa', nome: 'Casa: gastos compartilhados' },
   { id: 'saldos', nome: 'Saldo por conta bancária' },
   { id: 'cartoes', nome: 'Cartões: limite e faturas' },
   { id: 'resumo', nome: 'Receitas, despesas e resultado do mês' },
@@ -198,7 +199,7 @@ const COLORS = ['#4f7a4a', '#3f4c39', '#2f6f8f', '#6a4c93', '#b5838d', '#a4553f'
 const themeOf = t => ({ preset: t.id || t.preset, p: t.p, a: t.a, bg: t.bg });
 function normPrefs(p) {
   p = p || {}; const ids = WIDGETS.map(w => w.id);
-  const order = (p.order || []).filter(i => ids.includes(i)); if (!order.includes('vale') && order.length) { const k = order.indexOf('projecao'); order.splice(k < 0 ? order.length : k + 1, 0, 'vale'); } ids.forEach(i => { if (!order.includes(i)) order.push(i); });
+  const order = (p.order || []).filter(i => ids.includes(i)); ['vale', 'casa'].forEach(w => { if (!order.includes(w) && order.length) { const k = order.indexOf('projecao'); order.splice(k < 0 ? order.length : k + 1, 0, w); } }); ids.forEach(i => { if (!order.includes(i)) order.push(i); });
   return { order, hidden: (p.hidden || DEF_HIDDEN).filter(i => ids.includes(i)), theme: { ...themeOf(PRESETS[0]), modo: 'claro', ...(p.theme || {}) }, catColors: p.catColors || {}, orcAberto: p.orcAberto || {}, oculto: !!p.oculto, familia: !!p.familia, pin: p.pin || null, ultBackup: p.ultBackup || null, avisos: !!p.avisos };
 }
 function applyTheme() {
@@ -753,6 +754,7 @@ function alertas() {
   occsValidas(key).filter(o => !o.real).forEach(o => { const dd = diffDays(TODAY, o.data), t = occPseudo(o); if (t.valor > 0) return;
     if (dd < 0) push('danger', `${t.desc} venceu há ${-dd} dia${-dd > 1 ? 's' : ''} (${brl(-t.valor)})`, 'agenda'); else if (dd <= 3) push('warn', `${t.desc} vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} (${brl(-t.valor)})`, 'agenda'); });
   if (db.accounts.length) { const pj = projecao(); if (pj.projetado < 0) push('danger', `Saldo projetado negativo no fim do mês: ${brl(pj.projetado)}`, 'agenda'); }
+  if (!AS && CASA && CASA.invites && CASA.invites.length) push('info', `${esc(CASA.invites[0].from.handle ? '@' + CASA.invites[0].from.handle : CASA.invites[0].from.email)} convidou você para uma casa compartilhada`, 'casa');
   valeContas().forEach(a => { const i = valeInfo(a); if (i.acaba) push('warn', `O vale ${esc(a.nome)} deve acabar antes do próximo crédito (saldo ${brl(i.saldoA)}). Tente gastar até ${brl(Math.max(0, i.porDia))} por dia.`, 'home'); });
   meiAlertas(push);
   db.invest.forEach(i => { if (i.auto) return; const h = (i.hist || []).slice(-1)[0]; if (i.atual > 0 && (!h || h.mes < keyAdd(curKey(), -1))) push('info', `Atualize o valor de ${esc(i.nome)}: o último registro é de ${h ? mesAno(h.mes) : 'antes de começar'}`, 'pat'); });
@@ -865,7 +867,7 @@ async function avisar() { try { if (!db.prefs.avisos || AS || !('Notification' i
   if (reg) reg.showNotification('CM Finanças', { body, tag: 'cm-alertas', icon: 'icons/icon-192.png' }); else new Notification('CM Finanças', { body }); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) avisar(); }); setTimeout(avisar, 2500);
 ACT.alertgo = (b, d) => { const a = alertas()[+d.i]; closeSheet(); if (!a) return; const g = a.go;
-  if (g.startsWith('card:')) { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: g.slice(5) }; fk = null; } else if (g === 'orc') { tab = 'plan'; planSeg = 'orc'; } else if (g === 'home') { tab = 'home'; } else if (g === 'pat') { tab = 'more'; sub = 'pat'; } else if (g === 'bkp') { tab = 'more'; sub = 'seg'; } else if (g === 'rev') { tab = 'more'; sub = 'revisao'; } else if (g === 'mei') { tab = 'more'; sub = 'mei'; meiSeg = 'res'; } else { tab = 'plan'; planSeg = 'agenda'; ym = { y: today.getFullYear(), m: today.getMonth() }; } goTop = true; };
+  if (g.startsWith('card:')) { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: g.slice(5) }; fk = null; } else if (g === 'orc') { tab = 'plan'; planSeg = 'orc'; } else if (g === 'home') { tab = 'home'; } else if (g === 'casa') { tab = 'more'; sub = 'pessoas'; } else if (g === 'pat') { tab = 'more'; sub = 'pat'; } else if (g === 'bkp') { tab = 'more'; sub = 'seg'; } else if (g === 'rev') { tab = 'more'; sub = 'revisao'; } else if (g === 'mei') { tab = 'more'; sub = 'mei'; meiSeg = 'res'; } else { tab = 'plan'; planSeg = 'agenda'; ym = { y: today.getFullYear(), m: today.getMonth() }; } goTop = true; };
 ACT.calday = (b, d) => { calDay = calDay === d.d ? null : d.d; };
 ACT.newrec = () => recSheet(); ACT.editrec = (b, d) => recSheet(d.id);
 ACT.confirmrec = (b, d) => confirmRecSheet(d.id);
@@ -896,14 +898,14 @@ function txSheet(o = {}) {
   const src = t || cp, editing = !!src, a0 = db.accounts[0].id, br = v => String(v).replace('.', ',');
   const S = { tipo: t ? (t.valor > 0 ? 'in' : 'out') : cp ? 'out' : (o.tipo || 'out'), val: t ? br(Math.abs(t.valor)) : cp ? br(cp.total) : '', desc: src ? src.desc : '', cat: src ? src.cat : null,
     forma: cp ? 'c:' + cp.cartao : t ? 'a:' + t.conta : (o.forma || 'a:' + a0), n: cp ? cp.n : 1, data: src ? src.data : TODAY, de: o.de || a0, para: '',
-    tags: src && src.tags ? src.tags.join(', ') : '', quem: src && src.quem ? src.quem : '', portador: cp && cp.portador ? cp.portador : '', anexo: src && src.anexo ? src.anexo : null,
+    tags: src && src.tags ? src.tags.join(', ') : '', share: src && src.share === true ? '1' : src && src.share === false ? '0' : '', quem: src && src.quem ? src.quem : '', portador: cp && cp.portador ? cp.portador : '', anexo: src && src.anexo ? src.anexo : null,
     rc: t ? rcDeTx(t) : RC0(), modo: src && src.parts ? 'parts' : src && src.rachar > 1 ? 'rachar' : 'nao', nr: src && src.rachar > 1 ? src.rachar : 2, parts: src && src.parts ? src.parts.map(p => ({ cat: p.cat, valor: br(p.valor) })) : [] };
   const rcAtivo = () => !S.forma.startsWith('c:') && S.tipo !== 'transf' && !(t && ((t.rec && !t.recq) || (t.divida && !t.parc)));
   let rcFut = 0;
   const pushTx = obj => { if (rcAtivo()) { if (t) { quebraLimpaDiv([t]); delete obj.parc; delete obj.recq; if (t.recq) { delete obj.rec; delete obj.recMes; } if (t.parc) { delete obj.divida; delete obj.recMes; obj.desc = obj.desc.replace(/\s*\(\d+\/\d+\)$/, ''); } }
       if (S.rc.parc || S.rc.rep) { const r = rcCriar(S.rc, { desc: obj.desc, v: Math.abs(obj.valor), cat: obj.cat, conta: obj.conta, tipo: obj.valor > 0 ? 'in' : 'out', data: obj.data, origem: obj.id }); Object.assign(obj, r.f); rcFut = r.futuras; if (S.rc.parc) obj.desc = `${obj.desc} (${S.rc.pn}/${S.rc.pm})`; } } db.tx.push(obj); };
   const capture0 = () => { const e = $('#f-cat'); const keep = S.cat; capture(); S.cat = keep; };
-  const capture = () => { if ($('#rc-h')) rcLer('rc', S.rc); ['val', 'desc', 'cat', 'forma', 'n', 'data', 'de', 'para', 'tags', 'quem', 'portador', 'modo', 'nr'].forEach(k => { const e = $('#f-' + k); if (e) S[k] = e.value; });
+  const capture = () => { if ($('#rc-h')) rcLer('rc', S.rc); ['val', 'desc', 'cat', 'forma', 'n', 'data', 'de', 'para', 'tags', 'quem', 'portador', 'modo', 'nr', 'share'].forEach(k => { const e = $('#f-' + k); if (e) S[k] = e.value; });
     if (S.modo === 'parts') { const r = []; for (let i = 0; $('#pt-c' + i); i++) r.push({ cat: $('#pt-c' + i).value, valor: $('#pt-v' + i).value }); if (r.length) S.parts = r; } };
   const catsOut = CATS.filter(c => c.tipo === 'out' && (!c.mei || meiOn())).map(c => [c.id, c.nome]);
   const draw = () => {
@@ -927,6 +929,7 @@ function txSheet(o = {}) {
       ${isCard ? `<div class="field"><label>Parcelas</label><select id="f-n">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${+S.n === i + 1 ? 'selected' : ''}>${i ? i + 1 + 'x' : 'À vista (1x)'}</option>`).join('')}</select></div>` : ''}
       ${isCard && card && card.adicionais && card.adicionais.length ? `<div class="field"><label>Quem usou o cartão</label><select id="f-portador">${opts([['', 'Titular'], ...card.adicionais.map(a => [a.id, 'Adicional — ' + a.nome])], S.portador)}</select></div>` : ''}
       ${fam ? `<div class="field"><label>Quem ${S.tipo === 'in' ? 'recebeu' : 'gastou'}</label><select id="f-quem">${opts([['', 'Automático (titular da conta)'], ...db.pessoas.map(p => [p.id, p.nome]), ['comum', 'Compartilhado']], S.quem)}</select></div>` : ''}
+      ${S.tipo === 'out' && casaOn() ? `<div class="field"><label>Casa compartilhada</label><select id="f-share">${opts([['', 'Seguir as minhas regras de compartilhamento'], ['1', 'Compartilhar este lançamento com a casa'], ['0', 'Não compartilhar (só eu vejo)']], S.share)}</select></div>` : ''}
       <div class="field"><label>${isCard ? 'Data da compra' : 'Data'}</label><input type="date" id="f-data" value="${S.data}"></div>${isCard ? '<div class="prevbox" id="prev"></div>' : ''}
       ${rcOn ? rcHtml('rc', S.rc, S.tipo === 'out', S.data, num(S.val)) : ''}<div class="field"><label>Tags (separadas por vírgula)</label><input id="f-tags" placeholder="Ex.: trabalho, viagem, família" value="${esc(S.tags)}"></div>${dividir}
       <div class="field"><label>Comprovante</label>${S.anexo ? `<div class="anx"><span>${ICON.clip} ${esc(S.anexo.nome)}</span><button type="button" class="btn sm ghost" id="an-ver">Ver</button><button type="button" class="btn sm danger" id="an-del">Remover</button></div>` : '<input type="file" id="an-file" accept="image/*,application/pdf">'}</div>`;
@@ -968,7 +971,7 @@ function txSheet(o = {}) {
     if (S.tipo === 'transf') { if (!S.de || !S.para || S.de === S.para) return toast('Escolha duas contas diferentes'); const g = 'x' + Date.now(), A = accOf(S.de), B = accOf(S.para), d = `${A.nome} → ${B.nome}`;
       db.tx.push({ id: 't' + Date.now() + 'a', data, desc: d, valor: -v, cat: 'transf', conta: A.id, transf: g }, { id: 't' + Date.now() + 'b', data, desc: d, valor: v, cat: 'transf', conta: B.id, transf: g }); }
     else { if (!S.desc.trim()) return toast('Informe a descrição'); if (cp && pagoAlguma(cp)) return toast('Compra com parcelas já pagas não pode ser alterada');
-      const ex = {}; const tg = parseTags(S.tags); if (tg.length) ex.tags = tg; if (S.anexo) ex.anexo = S.anexo; if (S.quem) ex.quem = S.quem; if (src && src.reembolsado) ex.reembolsado = true; if (src) ['emp', 'cliente', 'nf', 'dasMes', 'retg'].forEach(k => { if (src[k] !== undefined) ex[k] = src[k]; });
+      const ex = {}; const tg = parseTags(S.tags); if (tg.length) ex.tags = tg; if (S.anexo) ex.anexo = S.anexo; if (S.quem) ex.quem = S.quem; if (S.share === '1') ex.share = true; else if (S.share === '0') ex.share = false; if (src && src.reembolsado) ex.reembolsado = true; if (src) ['emp', 'cliente', 'nf', 'dasMes', 'retg'].forEach(k => { if (src[k] !== undefined) ex[k] = src[k]; });
       if (S.tipo === 'out' && S.modo === 'rachar' && +S.nr >= 2) ex.rachar = +S.nr;
       if (S.tipo === 'out' && S.modo === 'parts') { const ps = S.parts.map(p => ({ cat: p.cat, valor: num(p.valor) || 0 })).filter(p => p.valor > 0), tot = ps.reduce((s, p) => s + p.valor, 0); if (ps.length < 2 || Math.abs(tot - v) >= 0.01) return toast('A soma das categorias precisa ser igual ao valor total'); ex.parts = ps; }
       if (rcAtivo()) { const er = rcErro(S.rc); if (er) return toast(er); }
@@ -2325,7 +2328,7 @@ function syncTexto(curto) {
   const s = SYNC.status(), p = SYNC.pending();
   return s === 'syncing' ? 'Sincronizando…' : s === 'offline' ? 'Sem conexão' + (curto ? '' : ' — as alterações ficam neste aparelho e são enviadas quando a internet voltar') : s === 'auth' ? 'Sessão expirada' : s === 'plan' ? 'Plano Pro necessário para o MEI' : s === 'error' ? 'Erro ao sincronizar' : (p ? 'Enviando ' + p + ' alteração(ões)…' : 'Tudo salvo no servidor');
 }
-const AUTH_ERR = { invalid_credentials: 'E-mail ou senha incorretos.', signup_closed: 'Este e-mail não está autorizado a criar conta.', weak_password: 'A senha precisa ter pelo menos 8 caracteres.', email_taken: 'Este e-mail já tem conta. Use “Entrar”.', too_many_attempts: 'Muitas tentativas erradas. Aguarde 15 minutos.', offline: 'Sem conexão com o servidor. Verifique a internet.', invalid_email: 'E-mail inválido.', invalid_input: 'Preencha e-mail e senha.' };
+const AUTH_ERR = { invalid_credentials: 'E-mail ou senha incorretos.', signup_closed: 'Este e-mail não está autorizado a criar conta.', weak_password: 'A senha precisa ter pelo menos 8 caracteres.', invalid_handle: 'Usuário inválido: use 3 a 24 letras minúsculas, números, ponto ou _.', handle_taken: 'Este nome de usuário já está em uso.', email_taken: 'Este e-mail já tem conta. Use “Entrar”.', too_many_attempts: 'Muitas tentativas erradas. Aguarde 15 minutos.', offline: 'Sem conexão com o servidor. Verifique a internet.', invalid_email: 'E-mail inválido.', invalid_input: 'Preencha e-mail e senha.' };
 let authTipo = 'independente';
 function authScreen(modo) {
   modo = modo || 'login'; let ov = $('#auth'); if (!ov) { ov = document.createElement('div'); ov.id = 'auth'; ov.className = 'lock auth'; document.querySelector('.phone').appendChild(ov); }
@@ -2333,7 +2336,7 @@ function authScreen(modo) {
   ov.innerHTML = `<div class="obi"><img src="../assets/img/logo-cm.png" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>${reg ? 'Criar sua conta' : 'Entrar no CM Finanças'}</h2><p class="muted small" style="text-align:center">${reg ? 'Escolha o tipo de conta, use o e-mail autorizado pela CM e crie uma senha com 8 ou mais caracteres.' : 'Seus dados ficam guardados com segurança no servidor e aparecem em qualquer aparelho.'}</p>
     <form id="au-f" novalidate>${reg ? `<div class="field"><label>Tipo de conta</label><div class="tipoc">
       <label class="tc ${authTipo === 'independente' ? 'on' : ''}"><input type="radio" name="au-t" value="independente" ${authTipo === 'independente' ? 'checked' : ''}><b>Conta independente</b><span>Só você acessa seus dados. Você usa o app por conta própria.</span></label>
-      <label class="tc ${authTipo === 'acompanhada' ? 'on' : ''}"><input type="radio" name="au-t" value="acompanhada" ${authTipo === 'acompanhada' ? 'checked' : ''}><b>Conta acompanhada pela CM</b><span>Acesso compartilhado entre você e a equipe da CM, que cuida das suas finanças ou do seu MEI junto com você. Você pode encerrar o compartilhamento quando quiser.</span></label></div></div>` : ''}<div class="field"><label>E-mail</label><input id="au-e" type="email" autocomplete="username" inputmode="email" autocapitalize="none" required></div>
+      <label class="tc ${authTipo === 'acompanhada' ? 'on' : ''}"><input type="radio" name="au-t" value="acompanhada" ${authTipo === 'acompanhada' ? 'checked' : ''}><b>Conta acompanhada pela CM</b><span>Acesso compartilhado entre você e a equipe da CM, que cuida das suas finanças ou do seu MEI junto com você. Você pode encerrar o compartilhamento quando quiser.</span></label></div></div>` : ''}<div class="field"><label>E-mail</label><input id="au-e" type="email" autocomplete="username" inputmode="email" autocapitalize="none" required></div>${reg ? '<div class="field"><label>Nome de usuário (opcional)</label><input id="au-u" autocapitalize="none" autocomplete="off" placeholder="Ex.: ana.silva" maxlength="24"><div class="small muted" style="margin-top:2px">Letras, números, ponto e _. Serve para outra pessoa te encontrar e vincular a casa.</div></div>' : ''}
     <div class="field"><label>Senha</label><input id="au-p" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" required></div>
     <p class="neg small" id="au-err" role="alert" hidden></p><div class="actions"><button class="btn" id="au-ok" type="submit">${reg ? 'Criar conta e entrar' : 'Entrar'}</button></div></form>
     <p class="small" style="text-align:center;margin-top:12px"><a href="#" id="au-sw">${reg ? 'Já tenho conta' : 'Criar conta'}</a></p></div>`;
@@ -2342,7 +2345,7 @@ function authScreen(modo) {
   $('#au-sw').onclick = e => { e.preventDefault(); authScreen(reg ? 'login' : 'register'); };
   $('#au-f').onsubmit = async e => { e.preventDefault(); const em = $('#au-e').value.trim(), pw = $('#au-p').value; if (!em || !pw) return err(AUTH_ERR.invalid_input);
     const b = $('#au-ok'); b.disabled = true; b.textContent = 'Entrando…'; err('');
-    try { const u = await (reg ? SYNC.register(em, pw, authTipo) : SYNC.login(em, pw)); await depoisDoLogin(u); }
+    try { const u = await (reg ? SYNC.register(em, pw, authTipo, ($('#au-u') || {}).value) : SYNC.login(em, pw)); await depoisDoLogin(u); }
     catch (x) { err(AUTH_ERR[x.code] || 'Não foi possível entrar (' + (x.code || 'erro') + ').'); b.disabled = false; b.textContent = reg ? 'Criar conta e entrar' : 'Entrar'; } };
 }
 async function depoisDoLogin(u) {
@@ -2371,7 +2374,7 @@ function syncNote() { if (!REMOTE) return; const sh = document.querySelector('#s
 
 SUBS.conta = () => { const u = SYNC.user() || {};
   return `<h3 style="margin-bottom:10px">Conta e sincronização</h3>
-  <div class="card"><div class="item" style="cursor:default"><div class="mid"><b>${esc(u.email || '')}</b><span>${u.kind === 'acompanhada' ? 'Conta acompanhada pela CM' : 'Conta independente'} · Plano ${u.plan === 'pro' ? 'Pro' : 'Gratuito'}</span></div></div>
+  <div class="card"><div class="item" style="cursor:default"><div class="mid"><b>${esc(u.email || '')}</b><span>${u.handle ? '@' + esc(u.handle) + ' · ' : ''}${u.kind === 'acompanhada' ? 'Conta acompanhada pela CM' : 'Conta independente'} · Plano ${u.plan === 'pro' ? 'Pro' : 'Gratuito'}</span></div><button class="btn sm ghost" data-act="handleset">${u.handle ? 'Trocar usuário' : 'Criar usuário'}</button></div>
     <p class="small sync-line" style="margin:8px 0">${syncTexto()}</p>
     <div class="actions"><button class="btn" data-act="syncnow">Sincronizar agora</button></div></div>
   <div class="card"><h3>Acesso da CM à sua conta</h3><p class="small muted">${u.cm_access ? 'A equipe da CM pode abrir os seus dados para acompanhar e ajudar. Cada acesso fica registrado. Você pode encerrar quando quiser.' : 'Hoje só você acessa os seus dados. Se quiser que a CM acompanhe a sua conta, ative o compartilhamento.'}</p>
@@ -2385,6 +2388,64 @@ async function loadAparelhos() { const el = $('#aparelhos'); if (!el) return; tr
 ACT.sessout = async (b, d) => { try { await SYNC.req('DELETE', '/v1/sessions/' + encodeURIComponent(d.id)); toast('Aparelho desconectado'); } catch (x) { toast('Não foi possível desconectar'); } loadAparelhos(); };
 ACT.sessall = async () => { if (!confirm('Sair de todos os outros aparelhos?')) return; try { await SYNC.req('DELETE', '/v1/sessions/others'); toast('Outros aparelhos desconectados'); } catch (x) { toast('Não foi possível agora'); } loadAparelhos(); };
 ACT.shareset = async (b, d) => { const on = d.id === '1'; if (!on && !confirm('Encerrar o compartilhamento? A CM deixa de ver os seus dados.')) return; try { const r = await SYNC.req('POST', '/v1/account/share', { enabled: on }); SYNC.setUser({ ...SYNC.user(), kind: r.kind, cm_access: r.cm_access }); toast(on ? 'Compartilhamento ativado' : 'Compartilhamento encerrado'); } catch (x) { toast('Não foi possível alterar agora'); } };
+/* ---------- Casa compartilhada: contas vinculadas, cada pessoa com o seu app ---------- */
+let CASA = null, casaFeed = null, casaKey = null, casaCarregando = false, casaFeedAt = 0;
+const casaOn = () => REMOTE && !AS && !!(CASA && CASA.household && CASA.members.some(m => m.me && m.status === 'active'));
+const casaNome = m => m.nickname || (m.handle ? '@' + m.handle : (m.email || '').split('@')[0]);
+async function loadCasa() { if (!REMOTE || AS || !SYNC.loggedIn()) return; try { CASA = await SYNC.req('GET', '/v1/household'); casaFeed = null; if (!$('#auth')) render(); } catch (e) {} }
+async function loadFeed() { if (casaCarregando || !casaOn()) return; casaCarregando = true; try { casaFeed = await SYNC.req('GET', '/v1/household/feed'); } catch (e) { casaFeed = { members: [], erro: true }; } casaFeedAt = Date.now(); casaCarregando = false; render(); }
+function casaItens() { const out = []; if (!casaFeed) return out;
+  casaFeed.members.forEach(m => { m.tx.forEach(t => out.push({ ...t, quem: m.nome, meu: m.me })); m.cards.forEach(c => cardParcelas(c, m.compras.filter(p => p.cartao === c.id)).forEach(p => { if (!p.sintetico) out.push({ ...p, quem: m.nome, meu: m.me }); })); });
+  return out; }
+const casaCatNome = id => { for (const m of (casaFeed ? casaFeed.members : [])) { const c = m.cats.find(x => x.id === id); if (c) return c; } return catOf(id) || { nome: id, cor: '#999' }; };
+function casaResumo(key) { const it = casaItens().filter(t => compKey(t) === key), tot = it.reduce((s, t) => s - t.valor, 0), pessoas = {}, cats = {};
+  it.forEach(t => { pessoas[t.quem] = (pessoas[t.quem] || 0) - t.valor; cats[t.cat] = (cats[t.cat] || 0) - t.valor; });
+  return { it, tot, pessoas: Object.entries(pessoas).sort((a, b) => b[1] - a[1]), cats: Object.entries(cats).sort((a, b) => b[1] - a[1]) }; }
+MORE.push([52, 'goto', 'data-to="casa"', 'wallet', 'Visão da casa', 'Gastos compartilhados do casal ou da família', () => casaOn()]);
+SUBS.casa = () => { if (!casaOn()) return '<h3>Visão da casa</h3><div class="empty">Vincule a sua conta a outra pessoa em Casal e família para ver os gastos compartilhados.</div>';
+  if (!casaFeed) { loadFeed(); return '<h3>Visão da casa</h3><div class="small muted">Carregando…</div>'; }
+  if (Date.now() - casaFeedAt > 15000) loadFeed();
+  const key = casaKey || curKey(), r = casaResumo(key), mx = r.cats[0] ? r.cats[0][1] : 1, soEu = casaFeed.members.filter(m => !m.me), pn = soEu.length;
+  return `<h3 style="margin-bottom:6px">Visão da casa</h3><p class="small muted" style="margin:0 0 10px">Só entra aqui o que cada pessoa escolheu compartilhar. Na visão de cada um, aparece apenas a parte que é dele.</p>
+  <div class="pjchips" style="margin-bottom:10px"><button class="chip" data-act="casames" data-id="${keyAdd(key, -1)}">‹ ${mesAno(keyAdd(key, -1))}</button><button class="chip on">${mesAno(key)}</button>${key < curKey() ? `<button class="chip" data-act="casames" data-id="${keyAdd(key, 1)}">${mesAno(keyAdd(key, 1))} ›</button>` : ''}</div>
+  <div class="card"><div class="small muted">Gastos compartilhados em ${mesAno(key)}</div><div class="numbig">${brl(r.tot)}</div>
+    ${r.pessoas.map(([n, v]) => `<div class="prv" style="margin-top:8px"><div class="top"><span>${esc(n)}</span><b>${brl(v)} <em>${r.tot ? Math.round(v / r.tot * 100) : 0}%</em></b></div><div class="bar"><i style="width:${r.tot ? v / r.tot * 100 : 0}%"></i></div></div>`).join('') || '<div class="empty">Nada compartilhado neste mês.</div>'}
+    ${pn === 0 ? '<div class="small muted" style="margin-top:8px">A outra pessoa ainda não aceitou o convite.</div>' : ''}</div>
+  ${r.cats.length ? `<div class="card"><h3>Por categoria</h3>${r.cats.slice(0, 10).map(([id, v]) => { const c = casaCatNome(id); return `<div class="gr" style="cursor:default"><i class="gdot" style="background:${c.cor}"></i><div class="gr-m"><div class="gr-t"><b>${esc(c.nome)}</b><span>${brl(v)}</span></div><div class="gr-b"><i style="width:${Math.max(3, v / mx * 100)}%;background:${c.cor}"></i></div></div></div>`; }).join('')}</div>
+  <div class="card"><h3>Lançamentos</h3>${r.it.sort((a, b) => b.data.localeCompare(a.data)).slice(0, 60).map(t => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(t.desc || casaCatNome(t.cat).nome)}</b><span>${fmtD(t.data)} · ${esc(t.quem)}${t.meu ? ' (você)' : ''}</span></div><div class="val">${brl(-t.valor)}</div></div>`).join('')}</div>` : ''}`; };
+ACT.casames = (b, d) => { casaKey = d.id; };
+WR.casa = () => { if (!casaOn()) return ''; if (!casaFeed) { loadFeed(); return ''; } const r = casaResumo(curKey()); if (!r.tot) return '';
+  return card('Casa', link('goto', 'data-to="casa"', 'ver tudo'), `<div class="numbig">${brl(r.tot)} <span class="small muted">compartilhados no mês</span></div><div class="small muted" style="margin-top:4px">${r.pessoas.map(([n, v]) => `${esc(n)} ${brl(v)}`).join(' · ')}</div>`); };
+const _pessoasOld = SUBS.pessoas;
+const shDef = () => ({ accounts: [], cards: [], cats: null, detail: true });
+function casaCard() { if (!REMOTE || AS) return '';
+  const inv = (CASA && CASA.invites) || [];
+  const convites = inv.map(i => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(i.from.handle ? '@' + i.from.handle : i.from.email)} convidou você</b><span>Para ver gastos compartilhados, sem abrir mão da sua conta</span></div><button class="btn sm" data-act="hhok" data-id="${esc(i.household_id)}">Aceitar</button><button class="btn sm ghost" data-act="hhno" data-id="${esc(i.household_id)}">Recusar</button></div>`).join('');
+  if (!casaOn()) return `<div class="card"><h3>Casa compartilhada</h3><p class="small muted" style="margin:4px 0 10px">Cada pessoa continua com a sua própria conta e o seu próprio controle. Vincule a conta da outra pessoa para ver juntos só os gastos que vocês decidirem compartilhar, como aluguel e mercado. O resto continua privado.</p>${convites}
+    <div class="field"><label>E-mail ou usuário da outra pessoa</label><input id="hh-to" autocapitalize="none" placeholder="ex.: maria@email.com ou @maria"></div><div class="actions"><button class="btn" data-act="hhinvite">Enviar convite</button></div></div>`;
+  const eu = CASA.members.find(m => m.me), sh = Object.assign(shDef(), eu.share || {}), contas = db.accounts.filter(a => !a.mei), todasCats = sh.cats == null, outs = catsAtivas('out');
+  return `<div class="card"><h3>Casa compartilhada</h3>${convites}
+    ${CASA.members.map(m => `<div class="item" style="cursor:default"><div class="dot" style="background:var(--olive-dark)">${ini(casaNome(m))}</div><div class="mid"><b>${esc(casaNome(m))}${m.me ? ' (você)' : ''}</b><span>${m.status === 'invited' ? 'Convite pendente' : esc(m.email || '')}</span></div></div>`).join('')}
+    <div class="field" style="margin-top:8px"><label>Convidar mais alguém</label><input id="hh-to" autocapitalize="none" placeholder="e-mail ou @usuário"></div><div class="actions"><button class="btn ghost" data-act="hhinvite">Enviar convite</button><button class="btn danger" data-act="hhleave">Sair da casa</button></div></div>
+  <div class="card"><h3>O que eu compartilho</h3><p class="small muted" style="margin:4px 0 8px">Marque o que a casa pode ver. O que ficar desmarcado continua só seu. Dá para abrir exceções em cada lançamento.</p>
+    <div class="field"><label>Como você aparece</label><input id="sh-nick" maxlength="30" placeholder="Seu nome na casa" value="${esc(eu.nickname || '')}"></div>
+    <div class="small muted" style="margin:6px 0 2px">Contas</div>${contas.map(a => `<label class="chk"><input type="checkbox" class="sh-a" data-id="${esc(a.id)}" ${sh.accounts.includes(a.id) ? 'checked' : ''}> ${esc(a.nome)}</label>`).join('') || '<div class="small muted">Nenhuma conta.</div>'}
+    ${db.cards.length ? `<div class="small muted" style="margin:6px 0 2px">Cartões</div>${db.cards.map(c => `<label class="chk"><input type="checkbox" class="sh-c" data-id="${esc(c.id)}" ${sh.cards.includes(c.id) ? 'checked' : ''}> ${esc(c.nome)}</label>`).join('')}` : ''}
+    <div class="small muted" style="margin:6px 0 2px">Categorias de despesa</div><label class="chk"><input type="checkbox" id="sh-all" ${todasCats ? 'checked' : ''}> Todas as categorias</label>
+    <div id="sh-cats" ${todasCats ? 'hidden' : ''}>${outs.map(c => `<label class="chk"><input type="checkbox" class="sh-k" data-id="${esc(c.id)}" ${(sh.cats || []).includes(c.id) ? 'checked' : ''}> ${esc(c.nome)}</label>`).join('')}</div>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="sh-det" ${sh.detail ? 'checked' : ''}> Mostrar a descrição dos lançamentos (senão aparece só a categoria)</label>
+    <div class="actions" style="margin-top:10px"><button class="btn" data-act="hhsave">Salvar compartilhamento</button></div></div>`; }
+SUBS.pessoas = () => `${casaCard()}${REMOTE && !AS ? '<h3 style="margin:18px 0 6px">Dividir despesas dentro de um só app</h3>' : ''}${_pessoasOld()}`;
+ACT.hhinvite = async () => { const to = ($('#hh-to') || {}).value; if (!to || !to.trim()) return toast('Informe o e-mail ou usuário'); try { await SYNC.req('POST', '/v1/household/invite', { to: to.trim() }); toast('Convite enviado, se existir uma conta com esse e-mail ou usuário'); loadCasa(); } catch (x) { toast(x.code === 'too_many_invites' ? 'Muitos convites hoje. Tente amanhã.' : x.code === 'house_full' ? 'A casa está cheia' : 'Não foi possível convidar agora'); } };
+ACT.hhok = async (b, d) => { try { await SYNC.req('POST', '/v1/household/respond', { household_id: d.id, accept: true }); toast('Você entrou na casa'); } catch (x) { toast(x.code === 'already_in_house' ? 'Saia da sua casa atual antes de aceitar' : 'Não foi possível aceitar'); } loadCasa(); };
+ACT.hhno = async (b, d) => { try { await SYNC.req('POST', '/v1/household/respond', { household_id: d.id, accept: false }); toast('Convite recusado'); } catch (x) {} loadCasa(); };
+ACT.hhleave = async () => { if (!confirm('Sair da casa? Vocês deixam de ver os gastos um do outro. Os seus dados continuam com você.')) return; try { await SYNC.req('POST', '/v1/household/leave'); toast('Você saiu da casa'); } catch (x) { toast('Não foi possível sair agora'); } loadCasa(); };
+ACT.hhsave = async () => { const ids = c => [...document.querySelectorAll(c + ':checked')].map(x => x.dataset.id), todas = $('#sh-all').checked;
+  try { await SYNC.req('POST', '/v1/household/share', { accounts: ids('.sh-a'), cards: ids('.sh-c'), cats: todas ? null : ids('.sh-k'), detail: $('#sh-det').checked, nickname: ($('#sh-nick').value || '').trim() }); toast('Compartilhamento salvo'); casaFeed = null; loadCasa(); } catch (x) { toast('Não foi possível salvar agora'); } };
+document.addEventListener('change', e => { if (e.target.id === 'sh-all') { const c = $('#sh-cats'); if (c) c.hidden = e.target.checked; } });
+ACT.handleset = () => { sheet(`<h3>Nome de usuário<button data-act="close">×</button></h3><p class="small muted">Outras pessoas podem usar o seu usuário para vincular a casa. Use 3 a 24 letras minúsculas, números, ponto ou _.</p><div class="field"><input id="hd-i" autocapitalize="none" maxlength="24" value="${esc((SYNC.user() || {}).handle || '')}"></div><div class="actions"><button class="btn" id="hd-ok">Salvar</button></div>`);
+  $('#hd-ok').onclick = async () => { try { const r = await SYNC.req('POST', '/v1/me/handle', { handle: $('#hd-i').value }); SYNC.setUser({ ...SYNC.user(), handle: r.handle }); closeSheet(); toast('Usuário salvo'); render(); } catch (x) { toast(AUTH_ERR[x.code] || 'Não foi possível salvar'); } }; };
+if (REMOTE && !AS) { setTimeout(loadCasa, 1500); document.addEventListener('visibilitychange', () => { if (!document.hidden) loadCasa(); }); }
 /* ---- Revisão mensal da CM (checklist por competência; a CM edita, o cliente acompanha) ---- */
 let revKey = null;
 const REV_ITENS = () => [['ext', 'Extratos do mês importados'], ['cat', 'Lançamentos categorizados'], ['conc', 'Contas e cartões conciliados'], ['fat', 'Faturas e contas a pagar conferidas']].concat(meiOn() ? [['mei', 'Notas fiscais e DAS do MEI conferidos']] : []);
