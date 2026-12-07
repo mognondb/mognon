@@ -2921,25 +2921,25 @@ body {
 .item .mid span .cd {
   margin-right: 4px;
 }
-.item:has(> .btn.sm) {
+.item:has(> .val):has(> .btn.sm):not(:has(> .btn.sm ~ .btn.sm)) {
   display: grid;
   grid-template-columns: auto 1fr auto;
   column-gap: 12px;
   row-gap: 4px;
   align-items: center;
 }
-.item:has(> .btn.sm) > .dot {
+.item:has(> .val):has(> .btn.sm):not(:has(> .btn.sm ~ .btn.sm)) > .dot {
   grid-row: 1 / span 2;
 }
-.item:has(> .btn.sm) > .mid {
+.item:has(> .val):has(> .btn.sm):not(:has(> .btn.sm ~ .btn.sm)) > .mid {
   grid-row: 1 / span 2;
 }
-.item:has(> .btn.sm) > .val {
+.item:has(> .val):has(> .btn.sm):not(:has(> .btn.sm ~ .btn.sm)) > .val {
   grid-column: 3;
   grid-row: 1;
   text-align: right;
 }
-.item:has(> .btn.sm) > .btn.sm {
+.item:has(> .val):has(> .btn.sm):not(:has(> .btn.sm ~ .btn.sm)) > .btn.sm {
   grid-column: 3;
   grid-row: 2;
   justify-self: end;
