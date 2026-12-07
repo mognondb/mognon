@@ -18,5 +18,14 @@
    "type": "image/png",
    "purpose": "any maskable"
   }
- ]
+ ],
+ "share_target": {
+  "action": "./",
+  "method": "GET",
+  "params": {
+   "title": "t",
+   "text": "notif",
+   "url": "u"
+  }
+ }
 }

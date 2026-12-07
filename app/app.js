@@ -755,6 +755,7 @@ function alertas() {
     if (dd < 0) push('danger', `${t.desc} venceu há ${-dd} dia${-dd > 1 ? 's' : ''} (${brl(-t.valor)})`, 'agenda'); else if (dd <= 3) push('warn', `${t.desc} vence ${dd === 0 ? 'hoje' : dd === 1 ? 'amanhã' : 'em ' + dd + ' dias'} (${brl(-t.valor)})`, 'agenda'); });
   if (db.accounts.length) { const pj = projecao(); if (pj.projetado < 0) push('danger', `Saldo projetado negativo no fim do mês: ${brl(pj.projetado)}`, 'agenda'); }
   if (!AS && CASA && CASA.invites && CASA.invites.length) push('info', `${esc(CASA.invites[0].from.handle ? '@' + CASA.invites[0].from.handle : CASA.invites[0].from.email)} convidou você para uma casa compartilhada`, 'casa');
+  if (!AS && nPend().length) push('info', `${nPend().length} notificação${nPend().length > 1 ? 'ões' : ''} do banco para confirmar`, 'notif');
   valeContas().forEach(a => { const i = valeInfo(a); if (i.acaba) push('warn', `O vale ${esc(a.nome)} deve acabar antes do próximo crédito (saldo ${brl(i.saldoA)}). Tente gastar até ${brl(Math.max(0, i.porDia))} por dia.`, 'home'); });
   meiAlertas(push);
   db.invest.forEach(i => { if (i.auto) return; const h = (i.hist || []).slice(-1)[0]; if (i.atual > 0 && (!h || h.mes < keyAdd(curKey(), -1))) push('info', `Atualize o valor de ${esc(i.nome)}: o último registro é de ${h ? mesAno(h.mes) : 'antes de começar'}`, 'pat'); });
@@ -867,7 +868,7 @@ async function avisar() { try { if (!db.prefs.avisos || AS || !('Notification' i
   if (reg) reg.showNotification('CM Finanças', { body, tag: 'cm-alertas', icon: 'icons/icon-192.png' }); else new Notification('CM Finanças', { body }); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) avisar(); }); setTimeout(avisar, 2500);
 ACT.alertgo = (b, d) => { const a = alertas()[+d.i]; closeSheet(); if (!a) return; const g = a.go;
-  if (g.startsWith('card:')) { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: g.slice(5) }; fk = null; } else if (g === 'orc') { tab = 'plan'; planSeg = 'orc'; } else if (g === 'home') { tab = 'home'; } else if (g === 'casa') { tab = 'more'; sub = 'pessoas'; } else if (g === 'pat') { tab = 'more'; sub = 'pat'; } else if (g === 'bkp') { tab = 'more'; sub = 'seg'; } else if (g === 'rev') { tab = 'more'; sub = 'revisao'; } else if (g === 'mei') { tab = 'more'; sub = 'mei'; meiSeg = 'res'; } else { tab = 'plan'; planSeg = 'agenda'; ym = { y: today.getFullYear(), m: today.getMonth() }; } goTop = true; };
+  if (g.startsWith('card:')) { tab = 'acc'; accSeg = 'cartoes'; det = { tipo: 'card', id: g.slice(5) }; fk = null; } else if (g === 'orc') { tab = 'plan'; planSeg = 'orc'; } else if (g === 'home') { tab = 'home'; } else if (g === 'notif') { tab = 'more'; sub = 'notif'; } else if (g === 'casa') { tab = 'more'; sub = 'pessoas'; } else if (g === 'pat') { tab = 'more'; sub = 'pat'; } else if (g === 'bkp') { tab = 'more'; sub = 'seg'; } else if (g === 'rev') { tab = 'more'; sub = 'revisao'; } else if (g === 'mei') { tab = 'more'; sub = 'mei'; meiSeg = 'res'; } else { tab = 'plan'; planSeg = 'agenda'; ym = { y: today.getFullYear(), m: today.getMonth() }; } goTop = true; };
 ACT.calday = (b, d) => { calDay = calDay === d.d ? null : d.d; };
 ACT.newrec = () => recSheet(); ACT.editrec = (b, d) => recSheet(d.id);
 ACT.confirmrec = (b, d) => confirmRecSheet(d.id);
@@ -928,6 +929,7 @@ function txSheet(o = {}) {
       <div class="field"><label>${S.tipo === 'in' ? 'Conta de destino' : 'Pago com'}</label><select id="f-forma">${formaOpts}</select></div>
       ${isCard ? `<div class="field"><label>Parcelas</label><select id="f-n">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${+S.n === i + 1 ? 'selected' : ''}>${i ? i + 1 + 'x' : 'À vista (1x)'}</option>`).join('')}</select></div>` : ''}
       ${isCard && card && card.adicionais && card.adicionais.length ? `<div class="field"><label>Quem usou o cartão</label><select id="f-portador">${opts([['', 'Titular'], ...card.adicionais.map(a => [a.id, 'Adicional — ' + a.nome])], S.portador)}</select></div>` : ''}
+      ${!fam && casaOn() && manuais().length ? `<div class="field"><label>Quem ${S.tipo === 'in' ? 'recebeu' : 'gastou'}</label><select id="f-quem">${opts([['', 'Eu'], ...manuais().map(p => [p.id, p.nome + ' (sem o app)'])], S.quem)}</select></div>` : ''}
       ${fam ? `<div class="field"><label>Quem ${S.tipo === 'in' ? 'recebeu' : 'gastou'}</label><select id="f-quem">${opts([['', 'Automático (titular da conta)'], ...db.pessoas.map(p => [p.id, p.nome]), ['comum', 'Compartilhado']], S.quem)}</select></div>` : ''}
       ${S.tipo === 'out' && casaOn() ? `<div class="field"><label>Casa compartilhada</label><select id="f-share">${opts([['', 'Seguir as minhas regras de compartilhamento'], ['1', 'Compartilhar este lançamento com a casa'], ['0', 'Não compartilhar (só eu vejo)']], S.share)}</select></div>` : ''}
       <div class="field"><label>${isCard ? 'Data da compra' : 'Data'}</label><input type="date" id="f-data" value="${S.data}"></div>${isCard ? '<div class="prevbox" id="prev"></div>' : ''}
@@ -1534,11 +1536,11 @@ SUBS.pessoas = () => `<h3 style="margin-bottom:6px">Casal e família</h3><p clas
   <label class="chk"><input type="checkbox" id="fam" ${db.prefs.familia ? 'checked' : ''} data-act="famtoggle"> Ativar modo casal e família</label>
   <div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Pessoas</h3>${db.pessoas.map(p => `<div class="item" style="cursor:default"><div class="dot" style="background:var(--olive-dark)">${ini(p.nome)}</div><div class="mid"><b>${esc(p.nome)}</b><span>${db.accounts.filter(a => a.dono === p.id).length} conta(s) · ${db.cards.filter(c => c.dono === p.id).length} cartão(ões)</span></div><button class="btn sm ghost" data-act="pedit" data-id="${p.id}">Editar</button></div>`).join('')}</div>
   <button class="btn ghost" style="width:100%" data-act="pnew">Adicionar pessoa</button><p class="small muted" style="margin-top:10px">Defina o titular ao editar cada conta ou cartão. Em contas compartilhadas, cada lançamento pode indicar quem gastou.</p>`;
-function pessoaSheet(id) { const p = id ? db.pessoas.find(x => x.id === id) : null;
-  sheet(`<h3>${p ? 'Editar pessoa' : 'Nova pessoa'}<button data-act="close">×</button></h3><div class="field"><label>Nome</label><input id="pe-n" value="${p ? esc(p.nome) : ''}" placeholder="Ex.: Maria"></div><div class="actions">${p && db.pessoas.length > 1 ? '<button class="btn danger" id="pe-del">Remover</button>' : ''}<button class="btn" id="pe-ok">Salvar</button></div>`);
+function pessoaSheet(id, semApp) { const p = id ? db.pessoas.find(x => x.id === id) : null; semApp = semApp || !!(p && p.semApp);
+  sheet(`<h3>${p ? 'Editar pessoa' : semApp ? 'Pessoa sem o app' : 'Nova pessoa'}<button data-act="close">×</button></h3><div class="field"><label>Nome</label><input id="pe-n" value="${p ? esc(p.nome) : ''}" placeholder="Ex.: Maria"></div><div class="actions">${p && db.pessoas.length > 1 ? '<button class="btn danger" id="pe-del">Remover</button>' : ''}<button class="btn" id="pe-ok">Salvar</button></div>`);
   if (p && db.pessoas.length > 1) $('#pe-del').onclick = () => { if (db.accounts.some(a => a.dono === p.id) || db.cards.some(c => c.dono === p.id)) return toast('Mude o titular das contas e cartões antes de remover'); db.pessoas = db.pessoas.filter(x => x.id !== p.id); if (pessoa === p.id) pessoa = 'all'; save(); closeSheet(); render(); toast('Pessoa removida'); };
-  $('#pe-ok').onclick = () => { const n = $('#pe-n').value.trim(); if (!n) return toast('Informe o nome'); if (p) p.nome = n; else db.pessoas.push({ id: 'p' + Date.now(), nome: n }); save(); closeSheet(); render(); }; }
-ACT.famtoggle = (b) => { db.prefs.familia = b.checked; if (!b.checked) pessoa = 'all'; save(); }; ACT.pnew = () => pessoaSheet(); ACT.pedit = (b, d) => pessoaSheet(d.id);
+  $('#pe-ok').onclick = () => { const n = $('#pe-n').value.trim(); if (!n) return toast('Informe o nome'); if (p) p.nome = n; else db.pessoas.push({ id: 'p' + Date.now(), nome: n, ...(semApp ? { semApp: true } : {}) }); save(); closeSheet(); render(); }; }
+ACT.famtoggle = (b) => { db.prefs.familia = b.checked; if (!b.checked) pessoa = 'all'; save(); }; ACT.pnew = () => pessoaSheet(); ACT.pnewapp = () => pessoaSheet(null, true); ACT.pedit = (b, d) => pessoaSheet(d.id);
 MORE.push([50, 'goto', 'data-to="pessoas"', 'wallet', 'Casal e família', 'Pessoas, titulares e contas compartilhadas']);
 
 /* ---------- Segurança, privacidade e dados ---------- */
@@ -2321,7 +2323,7 @@ if (REMOTE) {
   ACT.prooff = () => toast('O plano é definido pela sua conta.');
 }
 const normDb = d => { d.prefs = normPrefs(d.prefs); ['recorr', 'dividas', 'invest', 'consent', 'agenda', 'accounts', 'cards', 'compras', 'tx', 'goals'].forEach(k => { d[k] = d[k] || []; }); d.faturas = d.faturas || {}; d.budgets = d.budgets || {};
-  d.pessoas = d.pessoas && d.pessoas.length ? d.pessoas : [{ id: 'p1', nome: 'Você' }]; normMei(d); d.regras = d.regras || {}; d.importacoes = d.importacoes || []; d.impMap = d.impMap || {}; d.revisoes = d.revisoes || {}; d.acertos = d.acertos || []; return ensureCats(d); };
+  d.pessoas = d.pessoas && d.pessoas.length ? d.pessoas : [{ id: 'p1', nome: 'Você' }]; normMei(d); d.regras = d.regras || {}; d.importacoes = d.importacoes || []; d.impMap = d.impMap || {}; d.revisoes = d.revisoes || {}; d.acertos = d.acertos || []; d.notifs = d.notifs || []; return ensureCats(d); };
 function adopt(d) { db = normDb(d); HIDE = !!db.prefs.oculto; try { LS.setItem(KEY, JSON.stringify(db)); } catch (e) {} applyTheme(); if (!$('#auth')) render(); }
 
 function syncTexto(curto) {
@@ -2352,7 +2354,7 @@ async function depoisDoLogin(u) {
   setPro(u.plan === 'pro'); const dono = LS.getItem(OWNER), ov = $('#auth'); let r;
   try { r = await SYNC.firstLoad(); } catch (x) { ov.querySelector('#au-err').textContent = AUTH_ERR[x.code] || 'Falha ao carregar seus dados.'; ov.querySelector('#au-err').hidden = false; return; }
   LS.setItem(OWNER, u.id);
-  const fim = () => { const a = $('#auth'); if (a) a.remove(); render(); startSync(); };
+  const fim = () => { const a = $('#auth'); if (a) a.remove(); render(); startSync(); drenaNotif(); };
   if (r.remote) { adopt(r.remote); fim(); toast('Dados carregados do servidor'); if (!db.onboarded) obStart(); return; }
   adopt(emptyDb(db.prefs)); db.onboarded = true; save(); fim();
 }
@@ -2388,14 +2390,58 @@ async function loadAparelhos() { const el = $('#aparelhos'); if (!el) return; tr
 ACT.sessout = async (b, d) => { try { await SYNC.req('DELETE', '/v1/sessions/' + encodeURIComponent(d.id)); toast('Aparelho desconectado'); } catch (x) { toast('Não foi possível desconectar'); } loadAparelhos(); };
 ACT.sessall = async () => { if (!confirm('Sair de todos os outros aparelhos?')) return; try { await SYNC.req('DELETE', '/v1/sessions/others'); toast('Outros aparelhos desconectados'); } catch (x) { toast('Não foi possível agora'); } loadAparelhos(); };
 ACT.shareset = async (b, d) => { const on = d.id === '1'; if (!on && !confirm('Encerrar o compartilhamento? A CM deixa de ver os seus dados.')) return; try { const r = await SYNC.req('POST', '/v1/account/share', { enabled: on }); SYNC.setUser({ ...SYNC.user(), kind: r.kind, cm_access: r.cm_access }); toast(on ? 'Compartilhamento ativado' : 'Compartilhamento encerrado'); } catch (x) { toast('Não foi possível alterar agora'); } };
+/* ---------- Notificações do banco: valores recebidos e possíveis compras ---------- */
+const nPend = () => (db.notifs || []).filter(n => n.status === 'pendente');
+function notifInd() { const itens = []; db.tx.forEach(t => { if (t.cat && t.cat !== 'outros' && t.cat !== 'extra' && t.valor && !t.previsto) itens.push({ desc: t.desc, v: t.valor, cat: t.cat }); });
+  db.compras.forEach(c => { if (c.cat && c.cat !== 'outros' && c.total) itens.push({ desc: c.desc, v: c.estorno ? c.total : -c.total, cat: c.cat }); }); return Aprende.construir(itens); }
+function notifAdd(texto) { db.notifs = db.notifs || []; let n = 0, ign = 0;
+  Notif.separar(texto).forEach(s => { const r = Notif.parse(s, TODAY); if (!r) { ign++; return; } if (db.notifs.some(x => x.status === 'pendente' && x.texto === r.texto)) { ign++; return; }
+    const cartao = r.final ? db.cards.find(c => String(c.final) === r.final) : null, forma = cartao ? 'c:' + cartao.id : (r.forma === 'credito' && db.cards.length && r.tipo === 'out' ? 'c:' + db.cards[0].id : 'a:' + ((db.accounts.find(a => a.tipo !== 'beneficio') || db.accounts[0] || {}).id || ''));
+    const sv = r.tipo === 'in' ? r.valor : -r.valor, prev = Aprende.prever(notifInd(), r.desc, sv), reg = db.regras && db.regras[impKey(r.desc)];
+    const cat = prev && CATS.some(c => c.id === prev.cat) ? prev.cat : reg && CATS.some(c => c.id === reg) ? reg : (sugere(r.desc) || (r.tipo === 'in' ? 'extra' : 'outros'));
+    const dup = db.tx.some(t => !t.previsto && Math.abs(t.valor - sv) < 0.005 && Math.abs(diffDays(t.data, r.data)) <= 1) || db.compras.some(c => Math.abs((c.estorno ? c.total : -c.total) - sv) < 0.005 && Math.abs(diffDays(c.data, r.data)) <= 1);
+    db.notifs.push({ id: 'nt' + Date.now() + n, ...r, cat, forma, dup, status: 'pendente', sug: cat, em: TODAY }); n++; });
+  if (n) save(); return { n, ign }; }
+MORE.push([58, 'goto', 'data-to="notif"', 'bell', 'Notificações do banco', () => nPend().length ? nPend().length + ' para confirmar' : 'Cole ou receba avisos de compras e Pix']);
+const notifLink = () => location.origin + location.pathname + '?notif=';
+SUBS.notif = () => { const pend = nPend();
+  const item = n => { const out = n.tipo === 'out', contas = [...db.accounts.map(a => ['a:' + a.id, a.nome]), ...db.cards.map(c => ['c:' + c.id, c.nome + ' (cartão)'])];
+    return `<div class="card nt" data-id="${n.id}"><div class="small muted">${out ? 'Possível compra' : 'Valor recebido'}${n.dup ? ' · <b class="neg">parece já lançado</b>' : ''} · ${fmtD(n.data)}</div>
+      <div class="two"><div class="field"><label>Descrição</label><input id="nt-d-${n.id}" value="${esc(n.desc)}"></div><div class="field"><label>Valor</label><input id="nt-v-${n.id}" inputmode="decimal" value="${String(n.valor).replace('.', ',')}"></div></div>
+      <div class="two"><div class="field"><label>${out ? 'Pago com' : 'Entrou em'}</label><select id="nt-f-${n.id}">${opts(contas, n.forma)}</select></div><div class="field"><label>Categoria</label><select id="nt-c-${n.id}">${catOpts(out ? 'out' : 'in', n.cat)}</select></div></div>
+      <div class="small muted" style="margin-bottom:8px">“${esc(n.texto.slice(0, 110))}${n.texto.length > 110 ? '…' : ''}”</div>
+      <div class="actions"><button class="btn" data-act="ntok" data-id="${n.id}">${out ? 'Lançar despesa' : 'Lançar receita'}</button><button class="btn ghost" data-act="ntno" data-id="${n.id}">Descartar</button></div></div>`; };
+  return `<h3 style="margin-bottom:6px">Notificações do banco</h3><p class="small muted" style="margin:0 0 10px">Cole o texto das notificações ou SMS do banco. O app entende compras e Pix (enviados ou recebidos), sugere a categoria e deixa para você confirmar antes de lançar. Nada entra sozinho.</p>
+  <div class="card"><div class="field"><label>Texto da notificação</label><textarea id="nt-txt" rows="4" placeholder="Ex.: Compra aprovada no valor de R$ 45,90 em PADARIA CENTRAL.&#10;&#10;Pix recebido de MARIA SILVA R$ 100,00"></textarea></div>
+    <div class="actions"><button class="btn" data-act="ntadd">Ler notificações</button><button class="btn ghost" data-act="ntpaste">Colar da área de transferência</button></div></div>
+  ${pend.length ? `<h3 style="margin:14px 0 6px">Para confirmar <small>${pend.length}</small></h3>${pend.map(item).join('')}` : '<div class="empty" style="margin:12px 0">Nenhuma notificação pendente.</div>'}
+  <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">Receber automaticamente (iPhone e Android)</summary><div class="small" style="margin-top:8px;line-height:1.5">
+    O navegador não lê as notificações do celular, mas dá para mandar o texto para cá automaticamente. O app abre este endereço com o texto:<br><code style="word-break:break-all;font-size:.72rem">${esc(notifLink())}TEXTO</code>
+    <p style="margin:8px 0 2px"><b>iPhone (Atalhos):</b> crie uma automação “Quando eu receber uma mensagem” (SMS do banco) ou “E-mail” do banco. Ação: “Abrir URL” com o endereço acima e a “Mensagem” codificada para URL no lugar de TEXTO.</p>
+    <p style="margin:8px 0 2px"><b>Android:</b> use o app MacroDroid ou Tasker: gatilho “Notificação recebida” do app do banco, ação “Abrir endereço” com o endereço acima e o texto da notificação. Com o app instalado, também dá para usar “Compartilhar” em um texto e escolher o CM Finanças.</p>
+    <p class="muted" style="margin:8px 0 0">Seu banco precisa enviar o aviso por notificação, SMS ou e-mail. O app nunca pede a senha do banco.</p></div></details>`; };
+ACT.ntadd = () => { const t = ($('#nt-txt') || {}).value; if (!t || !t.trim()) return toast('Cole o texto da notificação'); const r = notifAdd(t); toast(r.n ? `${r.n} notificação${r.n > 1 ? 'ões' : ''} para confirmar` + (r.ign ? ` · ${r.ign} ignorada${r.ign > 1 ? 's' : ''}` : '') : 'Não reconheci compras ou valores nesse texto'); };
+ACT.ntpaste = async () => { try { const t = await navigator.clipboard.readText(); if (!t) return toast('A área de transferência está vazia'); const r = notifAdd(t); toast(r.n ? `${r.n} notificação${r.n > 1 ? 'ões' : ''} para confirmar` : 'Não reconheci compras ou valores no texto copiado'); } catch (e) { toast('Não consegui ler a área de transferência. Cole no campo acima.'); } };
+ACT.ntno = (b, d) => { const n = db.notifs.find(x => x.id === d.id); if (n) { n.status = 'descartada'; save(); toast('Descartada'); } };
+ACT.ntok = (b, d) => { const n = db.notifs.find(x => x.id === d.id); if (!n) return; const id = d.id, v = num($('#nt-v-' + id).value), desc = $('#nt-d-' + id).value.trim(), f = $('#nt-f-' + id).value, cat = $('#nt-c-' + id).value;
+  if (!(v > 0) || !desc || !f) return toast('Confira descrição, valor e conta'); const out = n.tipo === 'out';
+  if (f.startsWith('c:')) db.compras.push({ id: 'p' + Date.now(), cartao: f.slice(2), data: n.data, desc, total: v, n: 1, cat, ...(out ? {} : { estorno: true }) });
+  else db.tx.push({ id: 't' + Date.now(), data: n.data, desc, valor: out ? -v : v, cat, conta: f.slice(2) });
+  if (cat !== n.sug) { db.regras = db.regras || {}; const k = impKey(desc); if (k) db.regras[k] = cat; }
+  n.status = 'lancada'; save(); toast(out ? 'Despesa lançada' : 'Receita lançada'); };
+/** Texto que chega pelo endereço (?notif=...), por atalho do celular ou pelo “Compartilhar” */
+(() => { try { const q = new URLSearchParams(location.search), t = q.get('notif'); if (t) { if (!AS) LS.setItem('cm-notif-q', t); q.delete('notif'); q.delete('t'); q.delete('u'); history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '')); } } catch (e) {} })();
+function drenaNotif() { try { const t = !AS && LS.getItem('cm-notif-q'); if (!t) return; LS.removeItem('cm-notif-q'); const r = notifAdd(t); tab = 'more'; sub = 'notif'; render(); toast(r.n ? `${r.n} notificação${r.n > 1 ? 'ões' : ''} para confirmar` : 'Não reconheci compras ou valores nesse aviso'); } catch (e) {} }
 /* ---------- Casa compartilhada: contas vinculadas, cada pessoa com o seu app ---------- */
+const manuais = () => db.pessoas.filter(p => p.semApp);
 let CASA = null, casaFeed = null, casaKey = null, casaCarregando = false, casaFeedAt = 0;
 const casaOn = () => REMOTE && !AS && !!(CASA && CASA.household && CASA.members.some(m => m.me && m.status === 'active'));
 const casaNome = m => m.nickname || (m.handle ? '@' + m.handle : (m.email || '').split('@')[0]);
 async function loadCasa() { if (!REMOTE || AS || !SYNC.loggedIn()) return; try { CASA = await SYNC.req('GET', '/v1/household'); casaFeed = null; if (!$('#auth')) render(); } catch (e) {} }
 async function loadFeed() { if (casaCarregando || !casaOn()) return; casaCarregando = true; try { casaFeed = await SYNC.req('GET', '/v1/household/feed'); } catch (e) { casaFeed = { members: [], erro: true }; } casaFeedAt = Date.now(); casaCarregando = false; render(); }
 function casaItens() { const out = []; if (!casaFeed) return out;
-  casaFeed.members.forEach(m => { m.tx.forEach(t => out.push({ ...t, quem: m.nome, meu: m.me })); m.cards.forEach(c => cardParcelas(c, m.compras.filter(p => p.cartao === c.id)).forEach(p => { if (!p.sintetico) out.push({ ...p, quem: m.nome, meu: m.me }); })); });
+  casaFeed.members.forEach(m => { const nm = t => { const p = (m.pessoas || []).find(x => x.id === t.quem); return p ? p.nome + ' (sem o app)' : m.nome; };
+    m.tx.forEach(t => out.push({ ...t, quem: nm(t), por: m.nome, meu: m.me })); m.cards.forEach(c => cardParcelas(c, m.compras.filter(p => p.cartao === c.id)).forEach(p => { if (!p.sintetico) out.push({ ...p, quem: nm(p), por: m.nome, meu: m.me }); })); });
   return out; }
 const casaCatNome = id => { for (const m of (casaFeed ? casaFeed.members : [])) { const c = m.cats.find(x => x.id === id); if (c) return c; } return catOf(id) || { nome: id, cor: '#999' }; };
 function casaResumo(key) { const it = casaItens().filter(t => compKey(t) === key), tot = it.reduce((s, t) => s - t.valor, 0), pessoas = {}, cats = {};
@@ -2412,7 +2458,7 @@ SUBS.casa = () => { if (!casaOn()) return '<h3>Visão da casa</h3><div class="em
     ${r.pessoas.map(([n, v]) => `<div class="prv" style="margin-top:8px"><div class="top"><span>${esc(n)}</span><b>${brl(v)} <em>${r.tot ? Math.round(v / r.tot * 100) : 0}%</em></b></div><div class="bar"><i style="width:${r.tot ? v / r.tot * 100 : 0}%"></i></div></div>`).join('') || '<div class="empty">Nada compartilhado neste mês.</div>'}
     ${pn === 0 ? '<div class="small muted" style="margin-top:8px">A outra pessoa ainda não aceitou o convite.</div>' : ''}</div>
   ${r.cats.length ? `<div class="card"><h3>Por categoria</h3>${r.cats.slice(0, 10).map(([id, v]) => { const c = casaCatNome(id); return `<div class="gr" style="cursor:default"><i class="gdot" style="background:${c.cor}"></i><div class="gr-m"><div class="gr-t"><b>${esc(c.nome)}</b><span>${brl(v)}</span></div><div class="gr-b"><i style="width:${Math.max(3, v / mx * 100)}%;background:${c.cor}"></i></div></div></div>`; }).join('')}</div>
-  <div class="card"><h3>Lançamentos</h3>${r.it.sort((a, b) => b.data.localeCompare(a.data)).slice(0, 60).map(t => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(t.desc || casaCatNome(t.cat).nome)}</b><span>${fmtD(t.data)} · ${esc(t.quem)}${t.meu ? ' (você)' : ''}</span></div><div class="val">${brl(-t.valor)}</div></div>`).join('')}</div>` : ''}`; };
+  <div class="card"><h3>Lançamentos</h3>${r.it.sort((a, b) => b.data.localeCompare(a.data)).slice(0, 60).map(t => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(t.desc || casaCatNome(t.cat).nome)}</b><span>${fmtD(t.data)} · ${esc(t.quem)}${t.meu && t.quem === t.por ? ' (você)' : t.quem !== t.por ? ' · lançado por ' + esc(t.por) : ''}</span></div><div class="val">${brl(-t.valor)}</div></div>`).join('')}</div>` : ''}`; };
 ACT.casames = (b, d) => { casaKey = d.id; };
 WR.casa = () => { if (!casaOn()) return ''; if (!casaFeed) { loadFeed(); return ''; } const r = casaResumo(curKey()); if (!r.tot) return '';
   return card('Casa', link('goto', 'data-to="casa"', 'ver tudo'), `<div class="numbig">${brl(r.tot)} <span class="small muted">compartilhados no mês</span></div><div class="small muted" style="margin-top:4px">${r.pessoas.map(([n, v]) => `${esc(n)} ${brl(v)}`).join(' · ')}</div>`); };
@@ -2427,6 +2473,9 @@ function casaCard() { if (!REMOTE || AS) return '';
   return `<div class="card"><h3>Casa compartilhada</h3>${convites}
     ${CASA.members.map(m => `<div class="item" style="cursor:default"><div class="dot" style="background:var(--olive-dark)">${ini(casaNome(m))}</div><div class="mid"><b>${esc(casaNome(m))}${m.me ? ' (você)' : ''}</b><span>${m.status === 'invited' ? 'Convite pendente' : esc(m.email || '')}</span></div></div>`).join('')}
     <div class="field" style="margin-top:8px"><label>Convidar mais alguém</label><input id="hh-to" autocapitalize="none" placeholder="e-mail ou @usuário"></div><div class="actions"><button class="btn ghost" data-act="hhinvite">Enviar convite</button><button class="btn danger" data-act="hhleave">Sair da casa</button></div></div>
+  <div class="card"><h3>Pessoas sem o app</h3><p class="small muted" style="margin:4px 0 8px">Filhos, pais ou quem mais divide despesas com vocês e não usa o app. Você lança os gastos deles escolhendo o nome em “Quem gastou”, e eles aparecem na visão da casa.</p>
+    ${manuais().map(p => `<div class="item" data-act="pedit" data-id="${p.id}"><div class="dot" style="background:var(--olive-dark)">${ini(p.nome)}</div><div class="mid"><b>${esc(p.nome)}</b><span>Sem o app · lançamentos feitos por você</span></div></div>`).join('') || '<div class="small muted">Ninguém ainda.</div>'}
+    <div class="actions" style="margin-top:8px"><button class="btn ghost" data-act="pnewapp">Adicionar pessoa sem o app</button></div></div>
   <div class="card"><h3>O que eu compartilho</h3><p class="small muted" style="margin:4px 0 8px">Marque o que a casa pode ver. O que ficar desmarcado continua só seu. Dá para abrir exceções em cada lançamento.</p>
     <div class="field"><label>Como você aparece</label><input id="sh-nick" maxlength="30" placeholder="Seu nome na casa" value="${esc(eu.nickname || '')}"></div>
     <div class="small muted" style="margin:6px 0 2px">Contas</div>${contas.map(a => `<label class="chk"><input type="checkbox" class="sh-a" data-id="${esc(a.id)}" ${sh.accounts.includes(a.id) ? 'checked' : ''}> ${esc(a.nome)}</label>`).join('') || '<div class="small muted">Nenhuma conta.</div>'}
@@ -2478,5 +2527,5 @@ if (AS && REMOTE && SYNC.loggedIn()) {
   SYNC.firstLoad().then(r => { if (!r.remote) throw 0; adopt(r.remote); db.onboarded = true; $('#asload').remove(); render(); startSync(); })
     .catch(() => { $('#asload').innerHTML = '<div class="obi"><p class="muted">Não foi possível abrir esta conta. Ela pode ter encerrado o compartilhamento.</p><button class="btn" data-act="sairdocli">Voltar</button></div>'; });
 } else if (REMOTE && !SYNC.loggedIn()) authScreen();
-else { if (!AS) rendeInvest(); render(); if (!db.onboarded) obStart(); else if (db.prefs.pin && !AS) showLock(); if (REMOTE) startSync(); }
+else { if (!AS) rendeInvest(); render(); if (!db.onboarded) obStart(); else if (db.prefs.pin && !AS) showLock(); if (REMOTE) startSync(); drenaNotif(); }
 })();
