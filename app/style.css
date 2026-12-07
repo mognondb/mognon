@@ -3008,3 +3008,26 @@ body {
   box-shadow: none;
   border-color: transparent transparent var(--olive-dark);
 }
+/* iOS: campos de data com o texto centralizado na vertical e alinhado à esquerda */
+input[type='date'],
+input[type='month'],
+input[type='time'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-height: 46px;
+  line-height: normal;
+  text-align: left;
+}
+input[type='date']::-webkit-date-and-time-value,
+input[type='month']::-webkit-date-and-time-value,
+input[type='time']::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+  min-height: 1.4em;
+}
+input[type='date']::-webkit-datetime-edit,
+input[type='month']::-webkit-datetime-edit,
+input[type='time']::-webkit-datetime-edit {
+  padding: 0;
+}
