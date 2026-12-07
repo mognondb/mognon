@@ -1,4 +1,4 @@
-/* CM Finanças — sincronização com o servidor (login + banco de dados).
+/* Juno — sincronização com o servidor (login + banco de dados).
  * O app continua guardando uma cópia local (funciona sem internet); cada alteração é comparada com o último
  * estado conhecido do servidor e só o que mudou é enviado. Tudo o que muda em outro aparelho chega no pull.
  * Funciona no navegador (window.CMSync) e no Node (testes). */
@@ -367,6 +367,7 @@
         user = u;
         jset(K.user, u);
       },
+      deleteAccount: () => req('DELETE', '/v1/account', { confirm: 'EXCLUIR' }),
       wipeRemote: () => req('POST', '/v1/data/wipe', { confirm: 'EXCLUIR' }),
       reset: () => {
         state = { seq: 0, snap: {}, user: state.user };

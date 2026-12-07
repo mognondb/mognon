@@ -1,4 +1,4 @@
-/* CM Finanças — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
+/* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
@@ -1482,7 +1482,7 @@
     const sem = soCarteira(),
       vazio = !db.tx.length && !db.compras.length;
     if (!sem && !vazio) return '';
-    return `<div class="card welcome"><h3>${sem ? 'Bem-vindo ao CM Finanças' : 'Sua conta está pronta'}</h3>
+    return `<div class="card welcome"><h3>${sem ? 'Bem-vindo ao Juno' : 'Sua conta está pronta'}</h3>
     <p class="small muted" style="margin:4px 0 12px">${sem ? 'Comece pelo que for mais fácil para você. Você pode fazer tudo depois, em qualquer ordem.' : 'Agora é só lançar seus gastos ou trazer o extrato do banco.'}</p>
     <div class="actions" style="flex-direction:column;gap:8px">${sem ? '<button class="btn" data-act="newacc">Adicionar conta bancária</button><button class="btn ghost" data-act="newcard">Adicionar cartão de crédito</button>' : '<button class="btn" data-act="quick">Lançar receita ou despesa</button>'}
     <button class="btn ghost" data-act="goto" data-to="import">Importar extrato (OFX, CSV ou PDF)</button></div>${sem ? '<p class="small muted" style="margin-top:10px">Ao importar um extrato, a conta é criada para você se ainda não existir.</p>' : ''}</div>`;
@@ -2075,6 +2075,11 @@
   };
 
   /* ---------- Recorrentes, agenda, projeção e alertas ---------- */
+  const keyAddDays = (d, n) => {
+    const t = new Date(d + 'T12:00:00');
+    t.setDate(t.getDate() + n);
+    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  };
   const diffDays = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
   const curKey = () => ymKey(today.getFullYear(), today.getMonth());
   const monthsBetween = (a, b) => {
@@ -2620,7 +2625,7 @@
   function alertasSheet() {
     const al = alertas();
     sheet(
-      `<h3>Alertas e avisos<button data-act="close">×</button></h3>${al.map(alertRow).join('') || '<div class="empty">Tudo em ordem por aqui.</div>'}<div class="small muted" style="margin-top:10px">Avisamos sobre faturas e contas a vencer, limite do cartão acima de 80%, orçamento estourando e saldo projetado negativo. ${'Notification' in window ? `<div class="actions" style="margin-top:8px"><button class="btn ${db.prefs.avisos ? 'ghost' : ''}" data-act="avisos">${db.prefs.avisos ? 'Desativar avisos neste aparelho' : 'Ativar avisos neste aparelho'}</button></div><p class="small muted">Os avisos aparecem quando você abre o app no dia (contas vencendo, faturas, orçamento). Avisos com o app fechado exigem um serviço de envio no servidor.</p>` : ''}</div>`
+      `<h3>Alertas e avisos<button data-act="close">×</button></h3>${al.map(alertRow).join('') || '<div class="empty">Tudo em ordem por aqui.</div>'}<div class="small muted" style="margin-top:10px">Avisamos sobre faturas e contas a vencer, limite do cartão acima de 80%, orçamento estourando e saldo projetado negativo. ${'Notification' in window || JunoNative.is ? `<div class="actions" style="margin-top:8px"><button class="btn ${db.prefs.avisos ? 'ghost' : ''}" data-act="avisos">${db.prefs.avisos ? 'Desativar avisos neste aparelho' : 'Ativar avisos neste aparelho'}</button></div><p class="small muted">${JunoNative.is ? 'O Juno lembra de faturas e contas na véspera e no dia do vencimento, às 9h, mesmo com o app fechado.' : 'Os avisos aparecem quando você abre o app no dia (contas vencendo, faturas, orçamento). Avisos com o app fechado exigem um serviço de envio no servidor.'}</p>` : ''}</div>`
     );
   }
   ACT.bell = () => alertasSheet();
@@ -2632,7 +2637,7 @@
       return;
     }
     try {
-      const r = await Notification.requestPermission();
+      const r = JunoNative.is ? ((await JunoNative.pedirAvisos()) ? 'granted' : 'denied') : await Notification.requestPermission();
       db.prefs.avisos = r === 'granted';
       save();
       toast(r === 'granted' ? 'Avisos ativados neste aparelho' : 'Permissão negada no navegador');
@@ -2641,7 +2646,28 @@
       toast('Não foi possível ativar os avisos');
     }
   };
+  /** No app nativo: agenda lembretes locais (véspera e dia do vencimento, às 9h) para os próximos 30 dias. */
+  async function agendaNativa() {
+    if (!JunoNative.is || AS) return;
+    try {
+      if (!db.prefs.avisos) return JunoNative.agendar([]);
+      const lim = keyAddDays(TODAY, 30),
+        itens = [];
+      compromissos(1)
+        .filter(o => o.tipo !== 'in' && o.data >= TODAY && o.data <= lim)
+        .forEach(o => {
+          const quando = (d, h) => new Date(`${d}T${h}:00`),
+            vesp = keyAddDays(o.data, -1),
+            txt = `${o.nome} · ${brl(o.valor)}`;
+          itens.push({ title: 'Vence amanhã', body: txt, at: quando(vesp, '09') });
+          itens.push({ title: 'Vence hoje', body: txt, at: quando(o.data, '09') });
+        });
+      await JunoNative.agendar(itens.sort((x, y) => x.at - y.at));
+    } catch (e) {}
+  }
   async function avisar() {
+    agendaNativa();
+    if (JunoNative.is) return;
     try {
       if (
         !db.prefs.avisos ||
@@ -2660,8 +2686,8 @@
             .slice(0, 3)
             .map(x => x.txt.replace(/<[^>]+>/g, ''))
             .join('\n') + (al.length > 3 ? `\n+${al.length - 3} aviso(s)` : '');
-      if (reg) reg.showNotification('CM Finanças', { body, tag: 'cm-alertas', icon: 'icons/icon-192.png' });
-      else new Notification('CM Finanças', { body });
+      if (reg) reg.showNotification('Juno', { body, tag: 'cm-alertas', icon: 'icons/icon-192.png' });
+      else new Notification('Juno', { body });
     } catch (e) {}
   }
   document.addEventListener('visibilitychange', () => {
@@ -5037,6 +5063,10 @@
       }
     };
     $('#ex-dl').onclick = () => {
+      if (JunoNative.is) {
+        JunoNative.salvar(nome, (mime === 'text/csv' ? '\ufeff' : '') + texto).catch(() => toast('Não foi possível salvar o arquivo'));
+        return;
+      }
       try {
         const bl = new Blob([(mime === 'text/csv' ? '﻿' : '') + texto], { type: mime + ';charset=utf-8' }),
           u = URL.createObjectURL(bl),
@@ -5104,7 +5134,7 @@
     const d = relDados(),
       s = saude();
     imprimir(
-      `<h1>CM Finanças — Relatório financeiro</h1><p>${d.titulo} · ${periodoTxt()} · gerado em ${fmtD(TODAY)}/${today.getFullYear()}</p>${tabelaH(d)}<h2>Saúde financeira: ${s.score}/100 (${s.nivel})</h2><ul>${s.ind.map(i => `<li><b>${i.nome}:</b> ${i.valor} (${i.meta})</li>`).join('')}</ul><p style="font-size:11px;color:#666">Documento gerado pelo app. Dados informados pelo próprio usuário.</p>`
+      `<h1>Juno — Relatório financeiro</h1><p>${d.titulo} · ${periodoTxt()} · gerado em ${fmtD(TODAY)}/${today.getFullYear()}</p>${tabelaH(d)}<h2>Saúde financeira: ${s.score}/100 (${s.nivel})</h2><ul>${s.ind.map(i => `<li><b>${i.nome}:</b> ${i.valor} (${i.meta})</li>`).join('')}</ul><p style="font-size:11px;color:#666">Documento gerado pelo app. Dados informados pelo próprio usuário.</p>`
     );
   };
   MORE.push([
@@ -5520,7 +5550,7 @@
     }
     let pin = '';
     const draw = (msg = '') => {
-      el.innerHTML = `<img src="../assets/img/logo-cm.png" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>CM Finanças</h2><p class="muted small">${msg || 'Digite seu PIN para entrar'}</p><div class="pdots">${[0, 1, 2, 3].map(i => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>
+      el.innerHTML = `<img src="../assets/img/logo-cm.png" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>Juno</h2><p class="muted small">${msg || 'Digite seu PIN para entrar'}</p><div class="pdots">${[0, 1, 2, 3].map(i => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>
     <div class="kp">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => (k ? `<button data-k="${k}">${k}</button>` : '<span></span>')).join('')}</div>`;
       el.querySelectorAll('[data-k]').forEach(
         b =>
@@ -5590,7 +5620,9 @@
     <label class="chk" style="margin-top:8px"><input type="checkbox" ${db.prefs.oculto ? 'checked' : ''} data-act="eyetoggle"> Ocultar valores ao abrir o app</label></div>
   <div class="card"><h3>Meus dados (LGPD)</h3><p class="small muted">${REMOTE && SYNC && SYNC.user() ? 'Seus dados ficam na sua conta (servidor) e uma cópia neste aparelho.' : 'Seus dados ficam apenas neste aparelho. Baixe um backup de vez em quando.'} Você pode baixar ou excluir tudo quando quiser.</p>
     <div class="actions" style="margin-bottom:8px"><button class="btn ghost" data-act="backup">Baixar meus dados (JSON)</button></div><div class="field"><label>Restaurar backup</label><input type="file" id="bk-file" accept=".json,application/json"></div>
-    <div class="actions"><button class="btn ghost" data-act="obstart">Começar do zero</button><button class="btn danger" data-act="wipe">Excluir todos os dados</button></div></div>
+    <div class="actions"><button class="btn ghost" data-act="obstart">Começar do zero</button><button class="btn danger" data-act="wipe">Excluir todos os dados</button></div>
+    ${REMOTE && SYNC && SYNC.user() && !AS ? '<div class="actions" style="margin-top:8px"><button class="btn danger" data-act="delacct">Excluir minha conta</button></div><p class="small muted" style="margin-top:6px">Apaga a sua conta, os dados no servidor e os de todos os seus aparelhos. Não dá para desfazer.</p>' : ''}
+    <p class="small" style="margin-top:10px"><a href="privacidade.html" target="_blank" rel="noopener">Política de privacidade</a></p></div>
   <div class="card"><h3>Compartilhamento com a CM</h3>${
     db.consent
       .filter(c => c.status === 'ativo')
@@ -5622,6 +5654,24 @@
       `cm-financas-backup-${TODAY}.json`,
       'application/json'
     );
+  };
+  ACT.delacct = () => {
+    sheet(
+      `<h3>Excluir minha conta<button data-act="close">×</button></h3><p class="muted">Isso apaga a sua conta e todos os dados guardados no servidor, em todos os aparelhos. Se você está em uma casa compartilhada, sai dela. Não dá para desfazer.</p><div class="field"><label>Digite EXCLUIR para confirmar</label><input id="da" autocapitalize="characters"></div><div class="actions"><button class="btn danger" id="da-ok">Excluir minha conta</button></div>`
+    );
+    $('#da-ok').onclick = async () => {
+      if ($('#da').value.trim().toUpperCase() !== 'EXCLUIR') return toast('Digite EXCLUIR para confirmar');
+      try {
+        await SYNC.deleteAccount();
+      } catch (e) {
+        return toast('Não foi possível excluir agora. Tente de novo em instantes.');
+      }
+      try {
+        await SYNC.logout();
+        LS.removeItem(KEY);
+      } catch (e) {}
+      location.reload();
+    };
   };
   ACT.wipe = () => {
     sheet(
@@ -5724,7 +5774,7 @@
       `<div class="actions" style="margin-top:14px">${st > 1 ? '<button class="btn ghost" id="ob-b">Voltar</button>' : ''}${skip ? '<button class="btn ghost" id="ob-s">Pular</button>' : ''}<button class="btn" id="ob-n">${next || 'Continuar'}</button></div>`;
     let h;
     if (st === 0)
-      h = `<img src="../assets/img/logo-cm.png" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>Bem-vindo ao CM Finanças</h2><p class="muted">Controle suas contas, cartões, parcelas, dívidas e metas em um só lugar. Em 2 minutos deixamos tudo pronto.</p><div class="actions" style="flex-direction:column"><button class="btn" id="ob-zero">Começar do zero</button><button class="btn ghost" id="ob-demo">Explorar com dados de exemplo</button></div><p class="small muted" style="margin-top:12px">Seus dados ficam neste aparelho. Nada é enviado à CM sem a sua autorização.</p>`;
+      h = `<img src="../assets/img/logo-cm.png" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>Bem-vindo ao Juno</h2><p class="muted">Controle suas contas, cartões, parcelas, dívidas e metas em um só lugar. Em 2 minutos deixamos tudo pronto.</p><div class="actions" style="flex-direction:column"><button class="btn" id="ob-zero">Começar do zero</button><button class="btn ghost" id="ob-demo">Explorar com dados de exemplo</button></div><p class="small muted" style="margin-top:12px">Seus dados ficam neste aparelho. Nada é enviado à CM sem a sua autorização.</p>`;
     else if (st === 1)
       h = `<h2>Sua primeira conta</h2><p class="muted small">Cadastre a conta que você mais usa. Depois você pode adicionar outras.</p><div class="field"><label>Nome da conta</label><input id="o-n" placeholder="Ex.: Conta Corrente"></div><div class="field"><label>Banco</label><input id="o-b" placeholder="Ex.: Banco Verde"></div><div class="field"><label>Saldo atual</label><input class="amount" id="o-s" inputmode="decimal" placeholder="0,00"></div>${nav()}`;
     else if (st === 2)
@@ -5891,10 +5941,10 @@
       `<h3>Instalar no celular<button data-act="close">×</button></h3><p class="muted">O app funciona como PWA: abre em tela cheia, com ícone próprio, e guarda os dados no aparelho.</p><div class="card"><b>iPhone (Safari)</b><div class="small muted">Toque em Compartilhar e depois em "Adicionar à Tela de Início".</div></div><div class="card"><b>Android (Chrome)</b><div class="small muted">Abra o menu ⋮ e toque em "Instalar app" ou "Adicionar à tela inicial".</div></div><p class="small muted">A instalação só aparece quando o app está publicado em um endereço seguro (https), como o do site da CM.</p><div class="actions"><button class="btn" data-act="close">Entendi</button></div>`
     );
   };
-  MORE.push([90, 'install', '', 'upload', 'Instalar no celular', 'Use como aplicativo, em tela cheia']);
+  MORE.push([90, 'install', '', 'upload', 'Instalar no celular', 'Use como aplicativo, em tela cheia', () => !JunoNative.is]);
   try {
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol))
-      navigator.serviceWorker.register('sw.js').catch(() => {});
+      if (!JunoNative.is) navigator.serviceWorker.register('sw.js').catch(() => {});
   } catch (e) {}
 
   /* ---------- MEI: controle da empresa para quem presta serviço autônomo ---------- */
@@ -8578,7 +8628,7 @@
       document.querySelector('.phone').appendChild(ov);
     }
     const reg = modo === 'register';
-    ov.innerHTML = `<div class="obi"><img src="../assets/img/logo-cm.png" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>${reg ? 'Criar sua conta' : 'Entrar no CM Finanças'}</h2><p class="muted small" style="text-align:center">${reg ? 'Escolha o tipo de conta, use o e-mail autorizado pela CM e crie uma senha com 8 ou mais caracteres.' : 'Seus dados ficam guardados com segurança no servidor e aparecem em qualquer aparelho.'}</p>
+    ov.innerHTML = `<div class="obi"><img src="../assets/img/logo-cm.png" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>${reg ? 'Criar sua conta' : 'Entrar no Juno'}</h2><p class="muted small" style="text-align:center">${reg ? 'Escolha o tipo de conta, use o e-mail autorizado pela CM e crie uma senha com 8 ou mais caracteres.' : 'Seus dados ficam guardados com segurança no servidor e aparecem em qualquer aparelho.'}</p>
     <form id="au-f" novalidate>${
       reg
         ? `<div class="field"><label>Tipo de conta</label><div class="tipoc">
@@ -8890,7 +8940,7 @@
   <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">iPhone: SMS do banco (Pix, compras, depósitos)</summary><div class="small" style="margin-top:8px;line-height:1.5">
     <ol style="margin:0 0 6px;padding-left:18px"><li>Atalhos → Automação → <b>+</b> → <b>Mensagem</b>; em “Mensagem contém”, coloque uma palavra do SMS do banco (ex.: o nome do banco) ou o remetente.</li><li>Marque “Executar imediatamente”.</li><li>Ação <b>Abrir URL</b> com o endereço abaixo, usando a “Mensagem” (codificada para URL) no lugar de TEXTO.</li></ol>
     <code style="word-break:break-all;font-size:.72rem">${esc(notifLink())}TEXTO</code></div></details>
-  <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">Android</summary><div class="small" style="margin-top:8px;line-height:1.5">Use o MacroDroid ou o Tasker: gatilho “SMS recebido” (ou “Notificação recebida” do app do banco), ação “Abrir endereço” com o link do SMS acima e o texto no lugar de TEXTO. Também dá para usar “Compartilhar” em um texto e escolher o CM Finanças.<p class="muted" style="margin:8px 0 0">O app nunca pede a senha do banco e nada é lançado sem a sua confirmação.</p></div></details>`;
+  <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">Android</summary><div class="small" style="margin-top:8px;line-height:1.5">Use o MacroDroid ou o Tasker: gatilho “SMS recebido” (ou “Notificação recebida” do app do banco), ação “Abrir endereço” com o link do SMS acima e o texto no lugar de TEXTO. Também dá para usar “Compartilhar” em um texto e escolher o Juno.<p class="muted" style="margin:8px 0 0">O app nunca pede a senha do banco e nada é lançado sem a sua confirmação.</p></div></details>`;
   };
   ACT.ntno = (b, d) => {
     const n = db.notifs.find(x => x.id === d.id);
