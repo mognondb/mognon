@@ -38,3 +38,13 @@ O app grava um resumo já formatado (itens em falta e contas dos próximos 7 dia
 - **Android** (`android/app/src/main/java/.../Juno*Widget.java`): três widgets — Atalhos (despesa, receita, o que falta), O que falta? e A vencer. O plugin próprio `JunoWidget` guarda o resumo e atualiza os widgets na hora; além disso o Android atualiza a cada 30 min.
 - **iOS** (`ios/JunoWidgets/`): os mesmos três em WidgetKit. O alvo é criado por `scripts/add-ios-widget.rb` (o workflow já roda). O app e o widget dividem o App Group `group.br.com.cmsolucoes.juno`, que precisa ser criado na conta Apple Developer. O iOS atualiza o widget por conta própria (cerca de a cada 15 min).
 - No navegador (PWA) não existem widgets; no lugar, o ícone do app tem atalhos de pressionar e segurar: nova despesa, nova receita, O que falta? e contas a vencer.
+
+## TestFlight (iPhone, como numa loja)
+
+1. Conta no Apple Developer Program (US$ 99/ano). Anote o **Team ID** (developer.apple.com > Account > Membership).
+2. Em developer.apple.com > Identifiers, crie o **App ID** `br.com.cmsolucoes.juno` e o `br.com.cmsolucoes.juno.widgets`, e um **App Group** `group.br.com.cmsolucoes.juno` ligado aos dois.
+3. Em appstoreconnect.apple.com > Apps > "+" > Novo app: iOS, nome Juno, idioma Português (Brasil), bundle `br.com.cmsolucoes.juno`.
+4. Em App Store Connect > Usuários e acesso > Integrações > Chaves da App Store Connect: gere uma chave com acesso **Admin** (ou App Manager). Baixe o `.p8` (só dá para baixar uma vez) e anote o **Key ID** e o **Issuer ID**.
+5. No GitHub, em Settings > Secrets and variables > Actions, crie: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` e `ASC_KEY_P8` (o conteúdo inteiro do arquivo .p8).
+6. Actions > Aplicativo > Run workflow. O job `ios-testflight` assina, envia e, em alguns minutos, o build aparece em App Store Connect > TestFlight.
+7. Em TestFlight, adicione você como testador interno, instale o app **TestFlight** no iPhone e abra o convite.

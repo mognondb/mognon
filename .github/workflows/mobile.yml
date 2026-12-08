@@ -56,23 +56,57 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build
 
-  # Pacote para instalar no próprio iPhone com Sideloadly ou AltStore (conta Apple gratuita, vale 7 dias).
-  # Sai sem assinatura e sem os widgets (eles exigem o App Group da conta paga); quem assina é o Sideloadly/AltStore.
-  ios-ipa:
+  # Envia o Juno para o TestFlight (instalação no iPhone pelo app TestFlight, como numa loja).
+  # Precisa da conta Apple Developer e destes segredos do repositório:
+  #   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (conteúdo do arquivo .p8 da chave da App Store Connect)
+  ios-testflight:
     runs-on: macos-latest
     defaults: { run: { working-directory: mobile } }
+    env:
+      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      KEY_P8: ${{ secrets.ASC_KEY_P8 }}
     steps:
+      - name: Conferir segredos
+        run: |
+          for v in TEAM KEY_ID ISSUER KEY_P8; do
+            if [ -z "${!v}" ]; then echo "::error::Falta o segredo do repositório correspondente a $v (veja mobile/README.md)"; exit 1; fi
+          done
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci
       - run: npm run web && npx cap sync ios
-      - run: |
+      - run: ruby scripts/add-ios-widget.rb
+      - name: Chave da App Store Connect
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s' "$KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8"
+      - name: Arquivar (assinatura automática pela chave da App Store Connect)
+        run: |
           xcodebuild -workspace ios/App/App.xcworkspace -scheme App -configuration Release \
-            -sdk iphoneos -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Juno.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" archive
-          mkdir -p "$RUNNER_TEMP/ipa/Payload"
-          cp -R "$RUNNER_TEMP/Juno.xcarchive/Products/Applications/App.app" "$RUNNER_TEMP/ipa/Payload/"
-          (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/mobile/Juno.ipa" Payload)
-      - uses: actions/upload-artifact@v4
-        with: { name: juno-ios-sideload-ipa, path: mobile/Juno.ipa }
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/Juno.xcarchive" \
+            DEVELOPMENT_TEAM="$TEAM" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER" \
+            archive
+      - name: Exportar e enviar ao TestFlight
+        run: |
+          cat > "$RUNNER_TEMP/export.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>destination</key><string>upload</string>
+            <key>uploadSymbols</key><true/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Juno.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/export.plist" -exportPath "$RUNNER_TEMP/out" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey_$KEY_ID.p8" \
+            -authenticationKeyID "$KEY_ID" -authenticationKeyIssuerID "$ISSUER"
