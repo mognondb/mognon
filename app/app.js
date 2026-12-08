@@ -1912,6 +1912,7 @@
       a11y();
     });
   }).observe(document.body, { childList: true, subtree: true });
+  let skipRender = false; /* ação que já atualizou a tela no lugar (sem redesenhar tudo) */
   function render() {
     if (db.cats) rebuildCats(db.cats);
     header();
@@ -1919,7 +1920,10 @@
     const el = $('#view'),
       st = el.scrollTop,
       tela = [tab, sub, planSeg, det && det.id].join('/');
-    el.innerHTML = v;
+    if (el._h !== v) {
+      el.innerHTML = v;
+      el._h = v;
+    }
     if (tela !== telaAnterior) {
       telaAnterior = tela;
       el.classList.remove('enter');
@@ -8164,7 +8168,8 @@
       d = b.dataset;
     if (ACT[a]) {
       ACT[a](b, d);
-      render();
+      if (skipRender) skipRender = false;
+      else render();
       return;
     }
     if (a === 'tab') {
@@ -8948,20 +8953,31 @@
     const m = db.prefs.orcAberto || {};
     return g in m ? !!m[g] : total <= 5;
   };
+  const orcMarca = (g, aberto) => {
+    document.querySelectorAll('.orcg').forEach(el => {
+      const h = el.querySelector('.orcg-h');
+      if (h && h.dataset.g === g) {
+        el.classList.toggle('open', aberto);
+        h.setAttribute('aria-expanded', aberto);
+      }
+    });
+  };
   ACT.orcgrp = (b, d) => {
     db.prefs.orcAberto = db.prefs.orcAberto || {};
-    const outs = catsAtivas('out').length;
-    db.prefs.orcAberto[d.g] = !grupoAberto(d.g, outs);
+    const aberto = !grupoAberto(d.g, catsAtivas('out').length);
+    db.prefs.orcAberto[d.g] = aberto;
     save();
-    render();
+    orcMarca(d.g, aberto);
+    skipRender = true;
   };
   ACT.orcall = (b, d) => {
     db.prefs.orcAberto = {};
     gruposOut().forEach(g => {
       db.prefs.orcAberto[g] = d.v === '1';
+      orcMarca(g, d.v === '1');
     });
     save();
-    render();
+    skipRender = true;
   };
   /* ---------- Sugestão de orçamento: médias de 1, 3 e 6 meses, o que subiu, o que desceu ---------- */
   let sgEst = 'eq';
@@ -9153,7 +9169,7 @@
       const cor = catOf(o.cats[0].id).cor;
       return `<div class="orcg ${aberto ? 'open' : ''}"><div class="orcg-h" data-act="orcgrp" data-g="${esc(o.g)}" role="button" aria-expanded="${aberto}">${GRUPO_IC[o.g] ? grpIc(o.g, cor, 36) : catIc(catOf(o.cats[0].id), 36)}<div class="mid"><b>${esc(o.g)}</b><span class="small muted">${o.cats.length} categoria${o.cats.length > 1 ? 's' : ''}${estoura ? ' · <b class="neg">acima do limite</b>' : ''}</span></div><div class="val"><b class="${estoura ? 'neg' : ''}">${brl(G)}</b>${L ? `<span class="small muted">de ${brl(L)}</span>` : ''}</div><span class="chev">›</span></div>
       ${L ? `<div class="bar orcg-bar"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div>` : ''}
-      ${aberto ? `<div class="orcg-b">${cl.map(linhaCat).join('')}${sl.length ? `<div class="orc-sem"><span class="small muted">Sem limite</span>${sl.map(c => `<button class="chipb" data-act="limit" data-id="${c.id}">${esc(c.nome)}${gp[c.id] || 0 ? ` · ${brl(gp[c.id])}` : ''}</button>`).join('')}</div>` : ''}</div>` : ''}</div>`;
+      <div class="orcg-b">${cl.map(linhaCat).join('')}${sl.length ? `<div class="orc-sem"><span class="small muted">Sem limite</span>${sl.map(c => `<button class="chipb" data-act="limit" data-id="${c.id}">${esc(c.nome)}${gp[c.id] || 0 ? ` · ${brl(gp[c.id])}` : ''}</button>`).join('')}</div>` : ''}</div></div>`;
     };
     return `${topo}
     <button class="sugbar" data-act="sugorc"><span class="ic">${ICON.sliders}</span><span><b>Sugerir orçamento</b><small>Com base nas médias de 1, 3 e 6 meses</small></span><span class="go">${ICON.right}</span></button>
