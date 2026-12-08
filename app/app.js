@@ -392,7 +392,9 @@
       theme: {
         ...themeOf(PRESETS[0]),
         modo: 'claro',
-        ...(!p.temaJuno && p.theme && p.theme.preset === 'oliva' ? { modo: p.theme.modo || 'claro' } : p.theme || {})
+        ...(!p.temaJuno && p.theme && p.theme.preset === 'oliva'
+          ? { modo: p.theme.modo || 'claro' }
+          : p.theme || {})
       },
       catColors: p.catColors || {},
       orcAberto: p.orcAberto || {},
@@ -2643,7 +2645,11 @@
       return;
     }
     try {
-      const r = JunoNative.is ? ((await JunoNative.pedirAvisos()) ? 'granted' : 'denied') : await Notification.requestPermission();
+      const r = JunoNative.is
+        ? (await JunoNative.pedirAvisos())
+          ? 'granted'
+          : 'denied'
+        : await Notification.requestPermission();
       db.prefs.avisos = r === 'granted';
       save();
       toast(r === 'granted' ? 'Avisos ativados neste aparelho' : 'Permissão negada no navegador');
@@ -2754,7 +2760,7 @@
   /** Grupos do menu "Mais": cada entrada cai no primeiro grupo que a reconhece (por destino ou ação). */
   const MORE_GRUPOS = [
     ['Minha vida financeira', ['pat', 'rel', 'ir', 'saude', 'acerto']],
-    ['Organizar', ['cats', 'regras', 'notif', 'import']],
+    ['Organizar', ['lista', 'cats', 'regras', 'notif', 'import']],
     ['Casa e empresa', ['pessoas', 'mei']],
     ['Com a CM', ['cm', 'plano']],
     ['Aplicativo', ['seg', 'install', 'histsim', 'reset']]
@@ -2776,7 +2782,10 @@
     if (resto.length) grupos.push(['Outros', resto]);
     return grupos
       .filter(([, l]) => l.length)
-      .map(([nome, l]) => `<section class="mgrp"><h4>${nome}</h4><div class="mlist">${l.map(moreRow).join('')}</div></section>`)
+      .map(
+        ([nome, l]) =>
+          `<section class="mgrp"><h4>${nome}</h4><div class="mlist">${l.map(moreRow).join('')}</div></section>`
+      )
       .join('');
   }
   MORE.push(
@@ -5070,7 +5079,9 @@
     };
     $('#ex-dl').onclick = () => {
       if (JunoNative.is) {
-        JunoNative.salvar(nome, (mime === 'text/csv' ? '\ufeff' : '') + texto).catch(() => toast('Não foi possível salvar o arquivo'));
+        JunoNative.salvar(nome, (mime === 'text/csv' ? '\ufeff' : '') + texto).catch(() =>
+          toast('Não foi possível salvar o arquivo')
+        );
         return;
       }
       try {
@@ -5523,7 +5534,7 @@
       render();
     };
   }
-    ACT.pnew = () => pessoaSheet();
+  ACT.pnew = () => pessoaSheet();
   ACT.pnewapp = () => pessoaSheet(null, true);
   ACT.pedit = (b, d) => pessoaSheet(d.id);
   MORE.push([
@@ -5947,7 +5958,15 @@
       `<h3>Instalar no celular<button data-act="close">×</button></h3><p class="muted">O app funciona como PWA: abre em tela cheia, com ícone próprio, e guarda os dados no aparelho.</p><div class="card"><b>iPhone (Safari)</b><div class="small muted">Toque em Compartilhar e depois em "Adicionar à Tela de Início".</div></div><div class="card"><b>Android (Chrome)</b><div class="small muted">Abra o menu ⋮ e toque em "Instalar app" ou "Adicionar à tela inicial".</div></div><p class="small muted">A instalação só aparece quando o app está publicado em um endereço seguro (https), como o do site da CM.</p><div class="actions"><button class="btn" data-act="close">Entendi</button></div>`
     );
   };
-  MORE.push([90, 'install', '', 'upload', 'Instalar no celular', 'Use como aplicativo, em tela cheia', () => !JunoNative.is]);
+  MORE.push([
+    90,
+    'install',
+    '',
+    'upload',
+    'Instalar no celular',
+    'Use como aplicativo, em tela cheia',
+    () => !JunoNative.is
+  ]);
   try {
     if ('serviceWorker' in navigator && /^https?:/.test(location.protocol))
       if (!JunoNative.is) navigator.serviceWorker.register('sw.js').catch(() => {});
@@ -8581,6 +8600,8 @@
     d.revisoes = d.revisoes || {};
     d.acertos = d.acertos || [];
     d.notifs = d.notifs || [];
+    d.listas = d.listas || [];
+    d.listaHist = d.listaHist || {};
     return ensureCats(d);
   };
   function adopt(d) {
@@ -8843,6 +8864,471 @@
       toast('Não foi possível alterar agora');
     }
   };
+  /* ---------- Lista de mercado: individual ou compartilhada com a casa ---------- */
+  const SETORES = [
+    ['hort', 'Hortifruti'],
+    ['pad', 'Padaria'],
+    ['aco', 'Açougue e peixaria'],
+    ['lac', 'Laticínios e frios'],
+    ['mer', 'Mercearia'],
+    ['beb', 'Bebidas'],
+    ['lim', 'Limpeza'],
+    ['hig', 'Higiene'],
+    ['pet', 'Pet'],
+    ['out', 'Outros']
+  ];
+  const SETOR_PALAVRAS = [
+    [
+      'hort',
+      /(alface|tomate|cebola|alho|batata|cenoura|banana|maca|laranja|limao|abacate|fruta|verdura|legume|pepino|abobrinha|mamao|melancia|uva|manga|brocolis|couve|ovo)/
+    ],
+    ['pad', /(pao|bolo|biscoito|torrada|bisnaga|broa|rosca)/],
+    [
+      'aco',
+      /(carne|frango|peixe|linguica|bife|file|costela|presunto|bacon|salsicha|peito|coxa|moida|camarao)/
+    ],
+    ['lac', /(leite|queijo|iogurte|manteiga|requeijao|creme de leite|nata|margarina|mussarela|cream)/],
+    ['beb', /(agua|suco|refri|cerveja|vinho|cafe|cha |energetico|refrigerante|guarana)/],
+    [
+      'lim',
+      /(detergente|sabao|amaciante|desinfetante|agua sanitaria|esponja|saco de lixo|multiuso|limpa|alvejante|papel aluminio)/
+    ],
+    [
+      'hig',
+      /(shampoo|sabonete|creme dental|pasta de dente|escova|papel higienico|absorvente|desodorante|fralda|condicionador|fio dental)/
+    ],
+    ['pet', /(racao|areia|petisco)/],
+    [
+      'mer',
+      /(arroz|feijao|macarrao|acucar|sal|oleo|farinha|molho|extrato|milho|ervilha|cereal|aveia|azeite|vinagre|tempero|lentilha|grao)/
+    ]
+  ];
+  const setorDe = nome => {
+    const n = ' ' + impNorm(nome) + ' ';
+    const h = SETOR_PALAVRAS.find(([, re]) => re.test(n));
+    return h ? h[0] : 'out';
+  };
+  const setorNome = k => (SETORES.find(s => s[0] === k) || SETORES[SETORES.length - 1])[1];
+  let listaSel = null,
+    listaCasa = null,
+    listaCasaAt = 0,
+    listaBusy = false,
+    listaTimer = null;
+  const listaId = () => 'l' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const itemId = () => 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const euNome = () => {
+    const m = CASA && CASA.members && CASA.members.find(x => x.me);
+    return m ? casaNome(m) : '';
+  };
+  /** Todas as listas visíveis: as minhas (no aparelho e na conta) e as da casa (no servidor). */
+  function listasTodas() {
+    const minhas = (db.listas || []).map(l => ({ id: l.id, nome: l.nome, itens: l.itens, casa: false })),
+      casa = casaOn()
+        ? (listaCasa || []).map(l => ({
+            id: l.id,
+            nome: l.name,
+            itens: l.items.filter(i => !i.d),
+            casa: true
+          }))
+        : [];
+    return [...minhas, ...casa];
+  }
+  function listaAtual() {
+    const ls = listasTodas();
+    return ls.find(l => l.id === listaSel) || ls[0] || null;
+  }
+  async function loadListasCasa(forca) {
+    if (!casaOn() || listaBusy || (!forca && Date.now() - listaCasaAt < 6000)) return;
+    listaBusy = true;
+    try {
+      const r = await SYNC.req('GET', '/v1/household/lists');
+      // não derruba uma edição que ainda não chegou ao servidor
+      const pend = new Map((listaCasa || []).filter(l => l.pend).map(l => [l.id, l]));
+      listaCasa = r.lists.map(l =>
+        pend.has(l.id) ? { ...l, items: juntaLocal(l.items, pend.get(l.id).items), pend: true } : l
+      );
+      listaCasaAt = Date.now();
+    } catch (e) {
+      listaCasaAt = Date.now();
+    }
+    listaBusy = false;
+    if (tab === 'more' && sub === 'lista' && $('#sheet').hidden && !emDigitacao()) render();
+  }
+  const emDigitacao = () => {
+    const a = document.activeElement;
+    return !!(a && a.id === 'ls-add' && a.value);
+  };
+  /** Junta dois conjuntos de itens: vale a edição mais recente de cada um. */
+  function juntaLocal(a, b) {
+    const m = new Map(a.map(i => [i.id, i]));
+    b.forEach(i => {
+      const x = m.get(i.id);
+      if (!x || i.u >= x.u) m.set(i.id, i);
+    });
+    return [...m.values()];
+  }
+  let listaPushT = null;
+  /** Empurra a lista compartilhada para o servidor (junta as edições de todos). */
+  function listaPush(id) {
+    clearTimeout(listaPushT);
+    listaPushT = setTimeout(async () => {
+      const l = (listaCasa || []).find(x => x.id === id);
+      if (!l) return;
+      try {
+        const r = await SYNC.req('PUT', '/v1/household/lists/' + encodeURIComponent(id), {
+          name: l.name,
+          items: l.items
+        });
+        const i = listaCasa.findIndex(x => x.id === id);
+        if (i >= 0) listaCasa[i] = r;
+        if (tab === 'more' && sub === 'lista' && $('#sheet').hidden && !emDigitacao()) render();
+      } catch (e) {
+        if (l) l.pend = true;
+        toast('Sem conexão: a lista será enviada quando voltar');
+      }
+    }, 350);
+  }
+  /** Aplica uma mudança nos itens da lista atual, individual ou da casa. */
+  function listaMut(l, fn) {
+    const agora = Date.now();
+    if (l.casa) {
+      const c = listaCasa.find(x => x.id === l.id);
+      if (!c) return;
+      const novos =
+        fn(
+          c.items.filter(i => !i.d).map(i => ({ ...i })),
+          agora
+        ) || [];
+      // o que sumiu vira "apagado"; o que mudou leva a hora da edição
+      const antes = new Map(c.items.map(i => [i.id, i])),
+        saiu = c.items
+          .filter(i => !i.d && !novos.some(n => n.id === i.id))
+          .map(i => ({ id: i.id, d: 1, u: agora }));
+      novos.forEach(n => {
+        const o = antes.get(n.id);
+        if (!o || JSON.stringify({ ...o, u: 0 }) !== JSON.stringify({ ...n, u: 0 })) n.u = agora;
+      });
+      c.items = juntaLocal(c.items, [...novos, ...saiu]);
+      c.pend = true;
+      listaPush(l.id);
+    } else {
+      const m = db.listas.find(x => x.id === l.id);
+      m.itens =
+        fn(
+          m.itens.map(i => ({ ...i })),
+          agora
+        ) || [];
+      save();
+    }
+  }
+  const itensTotal = l => l.itens.filter(i => i.p > 0).reduce((s, i) => s + i.p * (i.q || 1), 0);
+  function parseItem(txt) {
+    let t = txt.trim().replace(/\s+/g, ' '),
+      q = 1,
+      m;
+    if ((m = /^(\d+(?:[.,]\d+)?)\s*(?:x|un|und|kg|g|l|ml)?\s+(.+)$/i.exec(t))) {
+      q = parseFloat(m[1].replace(',', '.')) || 1;
+      t = m[2];
+    } else if ((m = /^(.+?)\s*[x×]\s*(\d+(?:[.,]\d+)?)$/i.exec(t))) {
+      q = parseFloat(m[2].replace(',', '.')) || 1;
+      t = m[1];
+    }
+    return { n: t.charAt(0).toUpperCase() + t.slice(1), q };
+  }
+  const fmtQ = q => (q && q !== 1 ? String(q).replace('.', ',') + '×' : '');
+  function listaTexto(l) {
+    const pend = l.itens.filter(i => !i.f);
+    return (
+      `${l.nome}\n` + pend.map(i => `• ${fmtQ(i.q) ? fmtQ(i.q) + ' ' : ''}${i.n}`).join('\n') + '\n\nvia Juno'
+    );
+  }
+  function listaItemHtml(i, casa) {
+    const quem =
+      casa && (i.f ? i.fb : i.by) ? `${i.f ? 'marcou' : 'adicionou'} ${esc(i.f ? i.fb : i.by)}` : '';
+    return `<div class="ls-item ${i.f ? 'done' : ''}"><button class="ls-check" data-act="lstoggle" data-id="${i.id}" aria-label="${i.f ? 'Desmarcar' : 'Marcar'} ${esc(i.n)}" aria-pressed="${i.f ? 'true' : 'false'}">${i.f ? '✓' : ''}</button><div class="ls-mid" data-act="lsedit" data-id="${i.id}"><b>${esc(i.n)}</b><span>${[fmtQ(i.q).replace('×', ' un.'), i.p > 0 ? brl(i.p * (i.q || 1)) : '', quem].filter(Boolean).join(' · ') || '&nbsp;'}</span></div></div>`;
+  }
+  SUBS.lista = () => {
+    if (casaOn() && Date.now() - listaCasaAt > 6000) loadListasCasa();
+    if (!listaInit) {
+      listaInit = true;
+      listaTimer = setInterval(() => {
+        if (tab === 'more' && sub === 'lista' && !document.hidden) loadListasCasa(true);
+      }, 8000);
+    }
+    if (!(db.listas || []).length && !(casaOn() && (listaCasa || []).length)) {
+      db.listas = [{ id: listaId(), nome: 'Mercado', itens: [] }];
+      save();
+    }
+    const l = listaAtual();
+    if (!l) return '<h3>Lista de mercado</h3><div class="small muted">Carregando…</div>';
+    listaSel = l.id;
+    const chips =
+        listasTodas()
+          .map(
+            x =>
+              `<button class="chip ${x.id === l.id ? 'on' : ''}" data-act="lssel" data-id="${x.id}">${x.casa ? '<i class="ls-dot"></i>' : ''}${esc(x.nome)}</button>`
+          )
+          .join('') + `<button class="chip" data-act="lsnova">+ Nova</button>`,
+      pend = l.itens.filter(i => !i.f),
+      feitos = l.itens.filter(i => i.f),
+      porSetor = {};
+    pend.forEach(i => {
+      const s = i.s || setorDe(i.n);
+      (porSetor[s] = porSetor[s] || []).push(i);
+    });
+    const secoes = SETORES.filter(([k]) => porSetor[k])
+      .map(
+        ([k, nm]) =>
+          `<div class="ls-sec">${nm}</div><div class="mlist">${porSetor[k].map(i => listaItemHtml(i, l.casa)).join('')}</div>`
+      )
+      .join('');
+    const hist = Object.entries(db.listaHist || {})
+      .filter(([n]) => !l.itens.some(i => impNorm(i.n) === impNorm(n)))
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 8);
+    const tot = itensTotal(l),
+      gp = gastosPorCat(fluxMonth()),
+      lim = db.budgets && db.budgets.mercado,
+      resto = lim ? lim - (gp.mercado || 0) : null;
+    return `<h3 style="margin-bottom:8px">Lista de mercado</h3>
+    <div class="chips scroll" style="margin-bottom:10px">${chips}</div>
+    ${l.casa ? `<div class="small muted" style="margin:-2px 2px 8px"><span class="ls-dot"></span> Lista da casa: todos veem e editam, e as marcações aparecem na hora para os outros.</div>` : ''}
+    <div class="ls-add"><input id="ls-add" placeholder="Adicionar item (ex.: 2 leite)" autocomplete="off" enterkeyhint="done"><button class="btn" data-act="lsadd">Adicionar</button></div>
+    ${hist.length ? `<div class="chips scroll" style="margin:8px 0 4px">${hist.map(([n]) => `<button class="chip sm" data-act="lssug" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>` : ''}
+    ${l.itens.length ? `<div class="stats" style="margin:10px 0"><div><span>Faltam</span><b>${pend.length} ${pend.length === 1 ? 'item' : 'itens'}</b></div><div><span>No carrinho</span><b>${feitos.length}</b></div><div><span>Estimado</span><b>${tot ? brl(tot) : '—'}</b></div></div>` : ''}
+    ${resto != null && tot ? `<div class="small ${tot > resto ? 'neg' : 'muted'}" style="margin:0 2px 8px">Orçamento de mercado do mês: ${resto >= 0 ? `ainda ${brl(resto)}` : `estourado em ${brl(-resto)}`}${tot > resto ? ' · esta lista passa do que sobra' : ''}</div>` : ''}
+    ${secoes || (feitos.length ? '<div class="empty">Tudo no carrinho. Falta só concluir a compra.</div>' : '<div class="empty">A lista está vazia. Digite o primeiro item acima.</div>')}
+    ${feitos.length ? `<div class="ls-sec">No carrinho (${feitos.length})</div><div class="mlist">${feitos.map(i => listaItemHtml(i, l.casa)).join('')}</div>` : ''}
+    <div class="actions" style="margin-top:14px;flex-wrap:wrap">${feitos.length ? '<button class="btn" data-act="lsfim">Concluir compra</button>' : ''}${pend.length ? '<button class="btn ghost" data-act="lssend">Enviar a lista</button>' : ''}<button class="btn ghost" data-act="lsopc">Opções da lista</button></div>`;
+  };
+  let listaInit = false;
+  const addItem = txt => {
+    const l = listaAtual();
+    if (!l) return false;
+    txt = (txt || '').trim();
+    if (!txt) return false;
+    // vários itens de uma vez: separados por vírgula ou linha
+    const partes = txt
+      .split(/[,;\n]+/)
+      .map(s => s.trim())
+      .filter(Boolean)
+      .slice(0, 30);
+    listaMut(l, (itens, agora) => {
+      partes.forEach(p => {
+        const { n, q } = parseItem(p),
+          ja = itens.find(i => !i.f && impNorm(i.n) === impNorm(n));
+        if (ja) ja.q = (ja.q || 1) + q;
+        else
+          itens.push({ id: itemId(), n, q, p: 0, s: setorDe(n), f: 0, u: agora, by: l.casa ? euNome() : '' });
+      });
+      return itens;
+    });
+    return true;
+  };
+  ACT.lsadd = () => {
+    const i = $('#ls-add');
+    if (addItem(i && i.value)) setTimeout(() => $('#ls-add') && $('#ls-add').focus(), 30);
+  };
+  document.addEventListener('keydown', e => {
+    if (e.target && e.target.id === 'ls-add' && e.key === 'Enter') {
+      e.preventDefault();
+      ACT.lsadd();
+      render();
+    }
+  });
+  ACT.lssug = (b, d) => {
+    addItem(d.n);
+  };
+  ACT.lssel = (b, d) => {
+    listaSel = d.id;
+  };
+  ACT.lstoggle = (b, d) => {
+    const l = listaAtual();
+    if (!l) return;
+    listaMut(l, (itens, agora) => {
+      const i = itens.find(x => x.id === d.id);
+      if (i) {
+        i.f = i.f ? 0 : 1;
+        i.fb = i.f && l.casa ? euNome() : '';
+        i.u = agora;
+      }
+      return itens;
+    });
+  };
+  ACT.lsedit = (b, d) => {
+    const l = listaAtual(),
+      i = l && l.itens.find(x => x.id === d.id);
+    if (!i) return;
+    sheet(`<h3>Item<button data-act="close">×</button></h3>
+    <div class="field"><label>Nome</label><input id="li-n" value="${esc(i.n)}"></div>
+    <div class="two"><div class="field"><label>Quantidade</label><input id="li-q" inputmode="decimal" value="${String(i.q || 1).replace('.', ',')}"></div><div class="field"><label>Preço de cada (opcional)</label><input id="li-p" inputmode="decimal" placeholder="0,00" value="${i.p > 0 ? String(i.p).replace('.', ',') : ''}"></div></div>
+    <div class="field"><label>Setor</label><select id="li-s">${opts(SETORES, i.s || setorDe(i.n))}</select></div>
+    <div class="actions"><button class="btn" id="li-ok">Salvar</button><button class="btn danger" id="li-del">Remover</button></div>`);
+    $('#li-ok').onclick = () => {
+      const n = $('#li-n').value.trim();
+      if (!n) return toast('Informe o nome');
+      listaMut(l, itens => {
+        const x = itens.find(y => y.id === d.id);
+        if (x)
+          Object.assign(x, {
+            n,
+            q: num($('#li-q').value) || 1,
+            p: num($('#li-p').value) || 0,
+            s: $('#li-s').value
+          });
+        return itens;
+      });
+      closeSheet();
+      render();
+    };
+    $('#li-del').onclick = () => {
+      listaMut(l, itens => itens.filter(y => y.id !== d.id));
+      closeSheet();
+      render();
+    };
+  };
+  ACT.lsnova = () => {
+    sheet(`<h3>Nova lista<button data-act="close">×</button></h3><div class="field"><label>Nome</label><input id="ln-n" placeholder="Ex.: Feira, Atacadão, Farmácia"></div>
+    ${casaOn() ? '<label class="chk"><input type="checkbox" id="ln-c" checked> Compartilhar com a casa</label><p class="small muted" style="margin:4px 0 8px">Quem está na sua casa vê e edita esta lista. As suas contas continuam privadas.</p>' : ''}
+    <div class="actions"><button class="btn" id="ln-ok">Criar lista</button></div>`);
+    $('#ln-ok').onclick = async () => {
+      const nome = ($('#ln-n').value || '').trim() || 'Lista de mercado',
+        casa = !!($('#ln-c') && $('#ln-c').checked),
+        id = listaId();
+      if (casa) {
+        try {
+          const r = await SYNC.req('PUT', '/v1/household/lists/' + id, { name: nome, items: [] });
+          listaCasa = [...(listaCasa || []), r];
+          listaCasaAt = Date.now();
+        } catch (e) {
+          return toast('Não foi possível criar a lista da casa agora');
+        }
+      } else {
+        db.listas.push({ id, nome, itens: [] });
+        save();
+      }
+      listaSel = id;
+      closeSheet();
+      render();
+    };
+  };
+  ACT.lsopc = () => {
+    const l = listaAtual();
+    if (!l) return;
+    sheet(`<h3>Opções da lista<button data-act="close">×</button></h3>
+    <div class="field"><label>Nome</label><input id="lo-n" value="${esc(l.nome)}"></div>
+    <div class="actions" style="flex-wrap:wrap"><button class="btn" id="lo-ok">Salvar nome</button>${l.itens.some(i => i.f) ? '<button class="btn ghost" id="lo-clr">Limpar marcados</button>' : ''}<button class="btn danger" id="lo-del">Excluir lista</button></div>`);
+    $('#lo-ok').onclick = async () => {
+      const nome = $('#lo-n').value.trim();
+      if (!nome) return toast('Informe o nome');
+      if (l.casa) {
+        const c = listaCasa.find(x => x.id === l.id);
+        c.name = nome;
+        c.pend = true;
+        listaPush(l.id);
+      } else {
+        db.listas.find(x => x.id === l.id).nome = nome;
+        save();
+      }
+      closeSheet();
+      render();
+    };
+    if ($('#lo-clr'))
+      $('#lo-clr').onclick = () => {
+        listaMut(l, itens => itens.filter(i => !i.f));
+        closeSheet();
+        render();
+      };
+    $('#lo-del').onclick = async () => {
+      if (!confirm(`Excluir a lista "${l.nome}"?${l.casa ? ' Ela some para todos da casa.' : ''}`)) return;
+      if (l.casa) {
+        try {
+          await SYNC.req('DELETE', '/v1/household/lists/' + encodeURIComponent(l.id));
+          listaCasa = listaCasa.filter(x => x.id !== l.id);
+        } catch (e) {
+          return toast('Não foi possível excluir agora');
+        }
+      } else {
+        db.listas = db.listas.filter(x => x.id !== l.id);
+        save();
+      }
+      listaSel = null;
+      closeSheet();
+      render();
+    };
+  };
+  ACT.lssend = async () => {
+    const l = listaAtual();
+    if (!l) return;
+    const texto = listaTexto(l);
+    try {
+      if (JunoNative.is && JunoNative.compartilhar) return await JunoNative.compartilhar(texto);
+      if (navigator.share) return await navigator.share({ text: texto });
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+    }
+    window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
+  };
+  ACT.lsfim = () => {
+    const l = listaAtual();
+    if (!l) return;
+    const feitos = l.itens.filter(i => i.f),
+      soma = feitos.filter(i => i.p > 0).reduce((s, i) => s + i.p * (i.q || 1), 0),
+      contas = [
+        ...db.accounts.map(a => ['a:' + a.id, a.nome]),
+        ...db.cards.map(c => ['c:' + c.id, c.nome + ' (cartão)'])
+      ];
+    sheet(`<h3>Concluir compra<button data-act="close">×</button></h3><p class="small muted" style="margin:0 0 10px">${feitos.length} ${feitos.length === 1 ? 'item' : 'itens'} no carrinho. Informe o valor da nota para lançar a despesa.</p>
+    <div class="field"><label>Valor pago</label><input id="lf-v" class="amount" inputmode="decimal" placeholder="0,00" value="${soma ? String(soma.toFixed(2)).replace('.', ',') : ''}"></div>
+    <div class="field"><label>Pago com</label><select id="lf-f">${opts(contas, contas[0] && contas[0][0])}</select></div>
+    <div class="field"><label>Categoria</label><select id="lf-c">${catOpts('out', 'mercado')}</select></div>
+    <div class="field"><label>Data</label><input id="lf-d" type="date" value="${TODAY}"></div>
+    <label class="chk"><input type="checkbox" id="lf-r" checked> Tirar os itens comprados da lista</label>
+    <div class="actions" style="margin-top:10px"><button class="btn" id="lf-ok">Lançar despesa</button><button class="btn ghost" id="lf-sem">Só limpar a lista</button></div>`);
+    const limpa = () => {
+      db.listaHist = db.listaHist || {};
+      feitos.forEach(i => {
+        db.listaHist[i.n] = (db.listaHist[i.n] || 0) + 1;
+      });
+      const top = Object.entries(db.listaHist)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 40);
+      db.listaHist = Object.fromEntries(top);
+      if ($('#lf-r').checked) listaMut(l, itens => itens.filter(i => !i.f));
+      else listaMut(l, itens => itens.map(i => ({ ...i, f: 0, fb: '' })));
+      save();
+    };
+    $('#lf-sem').onclick = () => {
+      limpa();
+      closeSheet();
+      toast('Lista atualizada');
+      render();
+    };
+    $('#lf-ok').onclick = () => {
+      const v = num($('#lf-v').value),
+        f = $('#lf-f').value,
+        cat = $('#lf-c').value,
+        data = $('#lf-d').value || TODAY;
+      if (!(v > 0) || !f) return toast('Informe o valor e a conta');
+      const desc = 'Compra de mercado' + (l.nome && l.nome !== 'Mercado' ? ' · ' + l.nome : '');
+      if (f.startsWith('c:'))
+        db.compras.push({ id: 'p' + Date.now(), cartao: f.slice(2), data, desc, total: v, n: 1, cat });
+      else db.tx.push({ id: 't' + Date.now(), data, desc, valor: -v, cat, conta: f.slice(2) });
+      limpa();
+      closeSheet();
+      toast('Despesa lançada');
+      render();
+    };
+  };
+  MORE.push([
+    53,
+    'goto',
+    'data-to="lista"',
+    'list',
+    'Lista de mercado',
+    'Compre sem esquecer, sozinho ou com a casa'
+  ]);
+
   /* ---------- Notificações do banco: valores recebidos e possíveis compras ---------- */
   const nPend = () => (db.notifs || []).filter(n => n.status === 'pendente');
   function notifInd() {

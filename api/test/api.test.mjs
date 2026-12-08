@@ -5,7 +5,7 @@ import worker from '../src/index.js';
 import { createD1 } from '../src/d1shim.js';
 import { toRows, fromRows } from '../src/model.js';
 
-const sql = ['0001_init', '0002_account_kind', '0003_household'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
+const sql = ['0001_init', '0002_account_kind', '0003_household', '0004_household_lists'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
 const app = JSON.parse(readFileSync(new URL('../fixtures/app-db.json', import.meta.url), 'utf8'));
 const mk = () => ({ DB: createD1([sql]), DEV: '1', AUTH_PEPPER: 'p', ALLOWED_ORIGIN: 'https://app.exemplo.com', BILLING_WEBHOOK_SECRET: 'segredo' });
 const call = async (env, method, path, { token, body, headers } = {}) => {
@@ -264,4 +264,40 @@ test('casa: convite por usuário ou e-mail, aceite, e cada um mostra só o que m
   await call(env, 'POST', '/v1/household/invite', { token: bia.token, body: { to: 'ana@x.com' } });
   assert.equal((await call(env, 'DELETE', '/v1/account', { token: bia.token, body: { confirm: 'EXCLUIR' } })).status, 200);
   assert.equal((await env.DB.prepare('SELECT COUNT(*) n FROM household_members WHERE user_id = ?').bind(bia.user.id).first('n')), 0);
+});
+
+// ---------------------------------------------------------------- lista de mercado da casa
+test('lista da casa: só membros, edições de duas pessoas se juntam item a item, apagar vira marca', async () => {
+  const env = mkp({ SIGNUP_EMAILS: 'ana@x.com,bia@x.com,solo@x.com' });
+  const reg = (email, handle) => call(env, 'POST', '/v1/auth/register', { body: { email, password: 'senhaforte1', handle } });
+  const ana = (await reg('ana@x.com', 'ana.s')).body, bia = (await reg('bia@x.com', 'bia_m')).body, solo = (await reg('solo@x.com')).body;
+  const L = (tk, m, p, body) => call(env, m, p, { token: tk, body });
+  assert.equal((await L(ana.token, 'GET', '/v1/household/lists')).status, 404);                          // sem casa não há lista
+  await L(ana.token, 'POST', '/v1/household/invite', { to: '@bia_m' });
+  const inv = (await L(bia.token, 'GET', '/v1/household')).body.invites[0].household_id;
+  await L(bia.token, 'POST', '/v1/household/respond', { household_id: inv, accept: true });
+  const agora = Date.now();
+  let r = await L(ana.token, 'PUT', '/v1/household/lists/mercado-1', { name: 'Mercado', items: [{ id: 'i1', n: 'Leite', q: 2, u: agora, by: 'ana' }, { id: 'i2', n: 'Pão', u: agora }] });
+  assert.equal(r.status, 200); assert.equal(r.body.items.length, 2);
+  // a Bia marca o leite e acrescenta arroz, enquanto a Ana apaga o pão: nada se perde
+  r = await L(bia.token, 'PUT', '/v1/household/lists/mercado-1', { items: [{ id: 'i1', n: 'Leite', q: 2, f: 1, u: agora + 10, fb: 'bia' }, { id: 'i3', n: 'Arroz', u: agora + 10 }] });
+  r = await L(ana.token, 'PUT', '/v1/household/lists/mercado-1', { items: [{ id: 'i2', d: 1, u: agora + 20 }] });
+  const lst = (await L(bia.token, 'GET', '/v1/household/lists')).body.lists[0];
+  assert.equal(lst.name, 'Mercado');
+  assert.deepEqual(lst.items.filter(i => !i.d).map(i => i.n).sort(), ['Arroz', 'Leite']);
+  assert.equal(lst.items.find(i => i.id === 'i1').f, 1);
+  assert.equal(lst.items.find(i => i.id === 'i2').d, 1);                                                 // marca de apagado viaja junto
+  // edição mais antiga não vence a mais nova
+  r = await L(ana.token, 'PUT', '/v1/household/lists/mercado-1', { items: [{ id: 'i1', n: 'Leite velho', u: agora - 5000 }] });
+  assert.equal(r.body.items.find(i => i.id === 'i1').n, 'Leite');
+  // texto é limpo e limitado
+  r = await L(ana.token, 'PUT', '/v1/household/lists/mercado-1', { items: [{ id: 'i9', n: 'x'.repeat(500), q: 99999, p: -3, u: agora + 30 }, { id: '../x', n: 'ruim' }, { n: 'sem id' }] });
+  const i9 = r.body.items.find(i => i.id === 'i9'); assert.equal(i9.n.length, 80); assert.equal(i9.q, 999); assert.equal(i9.p, 0); assert.equal(r.body.items.length, 4);
+  // quem não está na casa não lê nem escreve, nem acerta o id de outra casa
+  assert.equal((await L(solo.token, 'GET', '/v1/household/lists')).status, 404);
+  assert.equal((await L(solo.token, 'PUT', '/v1/household/lists/mercado-1', { items: [] })).status, 404);
+  // apagar a lista e sair da casa limpam tudo
+  assert.equal((await L(bia.token, 'DELETE', '/v1/household/lists/mercado-1')).status, 200);
+  assert.equal((await L(ana.token, 'GET', '/v1/household/lists')).body.lists.length, 0);
+  assert.equal((await L(ana.token, 'PUT', '/v1/household/lists/mercado-1', { items: [] })).status, 410);
 });

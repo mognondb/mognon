@@ -2761,7 +2761,9 @@ body {
 }
 .mgrp h4 {
   margin: 0 4px var(--sp-2);
-  font: 600 0.72rem Inter, sans-serif;
+  font:
+    600 0.72rem Inter,
+    sans-serif;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -3041,12 +3043,32 @@ input[type='time']::-webkit-datetime-edit {
 }
 
 /* Identidade Juno */
-h1,h2,h3{font-weight:600}
-h3{font-size:1.15em}
-.fab{background:var(--olive-dark);box-shadow:0 6px 16px rgba(14,124,134,.35)}
-.casa-hero{background:var(--iris);color:#fff;border:0}
-.btn.gold{background:var(--iris)}
-.wordmark{font-family:Outfit,Inter,sans-serif;font-weight:600;letter-spacing:-.03em;text-transform:lowercase}
+h1,
+h2,
+h3 {
+  font-weight: 600;
+}
+h3 {
+  font-size: 1.15em;
+}
+.fab {
+  background: var(--olive-dark);
+  box-shadow: 0 6px 16px rgba(14, 124, 134, 0.35);
+}
+.casa-hero {
+  background: var(--iris);
+  color: #fff;
+  border: 0;
+}
+.btn.gold {
+  background: var(--iris);
+}
+.wordmark {
+  font-family: Outfit, Inter, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+  text-transform: lowercase;
+}
 /* Cormorant é mais miúda que a fonte anterior: compensa o tamanho */
 #top h2 {
   font-size: 1.95rem;
@@ -3103,4 +3125,98 @@ h3{font-size:1.15em}
 .obi .wordmark.brand + h2 {
   font-size: 1.5rem;
 }
-#tabs button.on::after{background:var(--olive-dark)}
+#tabs button.on::after {
+  background: var(--olive-dark);
+}
+
+/* ---------- Lista de mercado ---------- */
+.ls-add {
+  display: flex;
+  gap: 8px;
+}
+.ls-add input {
+  flex: 1;
+  min-width: 0;
+}
+.ls-sec {
+  font: 600 12px/1 var(--sans, Inter, sans-serif);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted, #6b7a8a);
+  margin: 16px 2px 6px;
+}
+.ls-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--line, rgba(0, 0, 0, 0.07));
+}
+.ls-item:last-child {
+  border-bottom: 0;
+}
+.ls-mid {
+  flex: 1;
+  min-width: 0;
+  cursor: pointer;
+}
+.ls-mid b {
+  display: block;
+  font-weight: 600;
+}
+.ls-mid span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted, #6b7a8a);
+}
+.ls-check {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--olive-dark);
+  background: transparent;
+  color: #fff;
+  font-size: 15px;
+  line-height: 1;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.ls-item.done .ls-check {
+  background: var(--olive-dark);
+}
+.ls-item.done .ls-mid b {
+  text-decoration: line-through;
+  opacity: 0.55;
+}
+.ls-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--iris, #6d5bd0);
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.chips.scroll {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.chips.scroll .chip {
+  flex: none;
+}
+.ls-add input {
+  border: 1px solid var(--line, rgba(0, 0, 0, 0.12));
+  border-radius: 12px;
+  padding: 0 14px;
+  height: 46px;
+  font: inherit;
+  background: #fff;
+}
+.ls-add input:focus {
+  outline: 2px solid var(--olive-dark);
+  outline-offset: -1px;
+}
