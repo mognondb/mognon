@@ -147,6 +147,9 @@ test('senha: só e-mail autorizado cria conta, entra, e senha errada é recusada
   const env = mkp();
   assert.equal((await call(env, 'POST', '/v1/auth/register', { body: { email: 'outro@x.com', password: 'senhaforte1' } })).status, 403);
   assert.equal((await call(env, 'POST', '/v1/auth/register', { body: { email: 'eu@exemplo.com', password: 'curta' } })).status, 400);
+  // senhas fracas: só números, só letras, comum, ou com o começo do e-mail
+  for (const fraca of ['12345678', 'somenteletras', 'password1', 'exemplo12345'])
+    assert.equal((await call(env, 'POST', '/v1/auth/register', { body: { email: 'exemplo@x.com', password: fraca } })).status, fraca === 'exemplo12345' ? 400 : 400);
   const r = await call(env, 'POST', '/v1/auth/register', { body: { email: 'Eu@Exemplo.com', password: 'senhaforte1' } });
   assert.equal(r.status, 200); assert.equal(r.body.user.plan, 'pro');
   assert.equal((await call(env, 'POST', '/v1/auth/register', { body: { email: 'eu@exemplo.com', password: 'senhaforte1' } })).status, 409);
