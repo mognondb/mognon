@@ -33,6 +33,8 @@ ext.build_configurations.each do |c|
   s['SKIP_INSTALL'] = 'YES'
   s['LD_RUNPATH_SEARCH_PATHS'] = '$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks'
   s['GENERATE_INFOPLIST_FILE'] = 'NO'
+  s['CURRENT_PROJECT_VERSION'] = '1'
+  s['MARKETING_VERSION'] = '1.0'
 end
 
 app.build_configurations.each do |c|
