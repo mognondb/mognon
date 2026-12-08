@@ -1541,10 +1541,34 @@
       if (!dias.length || dias[dias.length - 1].d !== t.data) dias.push({ d: t.data, l: [] });
       dias[dias.length - 1].l.push(t);
     });
+    /* saldo no fim de cada dia (contas do filtro atual): saldo inicial + lançamentos até aquela data */
+    const comSaldo = !acc.startsWith('c:') && !(db.prefs.familia && pessoa !== 'all'),
+      cont = db.accounts.filter(a => acc === 'all' || acc === 'a:' + a.id),
+      cum = [];
+    if (comSaldo && cont.length) {
+      const ids = new Set(cont.map(a => a.id)),
+        porData = {};
+      db.tx
+        .filter(t => ids.has(t.conta) && (!t.previsto || t.data > TODAY))
+        .forEach(t => (porData[t.data] = (porData[t.data] || 0) + t.valor));
+      let c = sum(cont.map(a => ({ valor: a.inicial })));
+      Object.keys(porData)
+        .sort()
+        .forEach(d => cum.push([d, (c += porData[d])]));
+      cum.base = sum(cont.map(a => ({ valor: a.inicial })));
+    }
+    const saldoAte = d => {
+      let v = cum.base;
+      for (const [x, c] of cum)
+        if (x <= d) v = c;
+        else break;
+      return Math.round(v * 100) / 100;
+    };
     const h = dias
       .map(({ d, l: itens }) => {
-        const net = sum(itens.filter(t => !t.previsto && isFlux(t)));
-        return `<section class="dia"><div class="day"><span>${fmtDay(d)}</span>${net ? `<em class="${net > 0 ? 'pos' : ''}">${net > 0 ? '+' : '−'}${brl(Math.abs(net))}</em>` : ''}</div><div class="mlist">${itens.map(txItem).join('')}</div></section>`;
+        const net = sum(itens.filter(t => !t.previsto && isFlux(t))),
+          sd = comSaldo && cont.length && d <= TODAY ? saldoAte(d) : null;
+        return `<section class="dia"><div class="day"><span>${fmtDay(d)}${sd != null ? ` <small class="sdia">saldo ${brl(sd)}</small>` : ''}</span>${net ? `<em class="${net > 0 ? 'pos' : ''}">${net > 0 ? '+' : '−'}${brl(Math.abs(net))}</em>` : ''}</div><div class="mlist">${itens.map(txItem).join('')}</div></section>`;
       })
       .join('');
     return `${chipsFiltro()}${showSearch || busca ? `<input class="search" id="q" placeholder="Buscar por descrição, categoria ou #tag" value="${esc(busca)}">` : ''}
