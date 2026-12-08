@@ -1828,7 +1828,24 @@
     toast.t = setTimeout(() => (t.hidden = true), Math.min(7000, 2400 + String(m).length * 45));
   }
   const num = s => {
-    const v = parseFloat(String(s).replace(/\./g, '').replace(',', '.'));
+    const t = String(s).trim();
+    if (/^[\d.,]+\s*[-+*/×÷x−]\s*[\d.,(-]|^-?\(/.test(t)) {
+      const e = t
+        .replace(/\./g, '')
+        .replace(/,/g, '.')
+        .replace(/[×x]/g, '*')
+        .replace(/÷/g, '/')
+        .replace(/−/g, '-');
+      if (/^[\d.+\-*/() ]+$/.test(e))
+        try {
+          const v = Function('"use strict";return (' + e + ')')();
+          return isFinite(v) ? Math.round(v * 100) / 100 : NaN;
+        } catch (x) {
+          return NaN;
+        }
+      return NaN;
+    }
+    const v = parseFloat(t.replace(/\./g, '').replace(',', '.'));
     return isNaN(v) ? NaN : v;
   };
   const swatches = sel =>
@@ -2993,10 +3010,14 @@
       const rcOn = rcAtivo();
       if (S.tipo === 'in') S.rc.parc = false;
       const formaOpts = `<optgroup label="Contas">${db.accounts.map(a => `<option value="a:${a.id}" ${S.forma === 'a:' + a.id ? 'selected' : ''}>${esc(a.nome)} — ${esc(a.banco)}</option>`).join('')}</optgroup>${S.tipo === 'out' && db.cards.length ? `<optgroup label="Cartões de crédito">${db.cards.map(c => `<option value="c:${c.id}" ${S.forma === 'c:' + c.id ? 'selected' : ''}>${esc(c.nome)} •• ${esc(c.final)}</option>`).join('')}</optgroup>` : ''}`;
-      const valor = `<div class="field"><label>${isCard ? 'Valor total da compra' : 'Valor'}</label><input class="amount" id="f-val" inputmode="decimal" placeholder="0,00" value="${esc(S.val)}"></div>`;
+      const calcBtn = `<button type="button" class="calc-t ${S.calc ? 'on' : ''}" id="calc-t" aria-label="Calculadora" title="Calculadora"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg></button>`;
+      const calcPad = S.calc
+        ? `<div class="calc-pad" id="calc-pad">${['C', '⌫', '(', ')', '7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', ',', '=', '+'].map(k => `<button type="button" data-k="${k}" class="${'÷×−+='.includes(k) ? 'op' : ''}">${k}</button>`).join('')}</div><div class="small muted" style="margin:-6px 0 10px">Ex.: 150 − 47,90. Toque em = para usar o resultado.</div>`
+        : '';
+      const valor = `<div class="field"><label>${isCard ? 'Valor total da compra' : 'Valor'}</label><div class="calc-r"><input class="amount" id="f-val" inputmode="decimal" placeholder="0,00" value="${esc(S.val)}">${calcBtn}</div></div>${calcPad}`;
       let body;
       if (S.tipo === 'ini')
-        body = `<div class="field"><label>Valor do saldo inicial</label><input class="amount" id="f-val" inputmode="decimal" placeholder="0,00" value="${esc(S.val)}"></div><div class="field"><label>Conta</label><select id="f-forma">${db.accounts.map(a => `<option value="a:${a.id}" ${S.forma === 'a:' + a.id ? 'selected' : ''}>${esc(a.nome)} — ${esc(a.banco)}</option>`).join('')}</select></div><p class="small muted">Sem data: o saldo inicial vale desde antes de qualquer movimentação da conta. Substitui o saldo inicial atual (${brl((accOf(S.forma.slice(2)) || {}).inicial || 0)}).</p>`;
+        body = `<div class="field"><label>Valor do saldo inicial</label><div class="calc-r"><input class="amount" id="f-val" inputmode="decimal" placeholder="0,00" value="${esc(S.val)}">${calcBtn}</div></div>${calcPad}<div class="field"><label>Conta</label><select id="f-forma">${db.accounts.map(a => `<option value="a:${a.id}" ${S.forma === 'a:' + a.id ? 'selected' : ''}>${esc(a.nome)} — ${esc(a.banco)}</option>`).join('')}</select></div><p class="small muted">Sem data: o saldo inicial vale desde antes de qualquer movimentação da conta. Substitui o saldo inicial atual (${brl((accOf(S.forma.slice(2)) || {}).inicial || 0)}).</p>`;
       else if (S.tipo === 'transf')
         body =
           db.accounts.length < 2
@@ -3195,6 +3216,29 @@
           toast('Lançamento excluído');
         };
       $('#f-ok').onclick = save1;
+      const ct = $('#calc-t');
+      if (ct)
+        ct.onclick = () => {
+          capture();
+          S.calc = !S.calc;
+          draw();
+        };
+      const cpad = $('#calc-pad');
+      if (cpad)
+        cpad.onclick = e => {
+          const b = e.target.closest('button[data-k]');
+          if (!b) return;
+          const inp = $('#f-val'),
+            k = b.dataset.k;
+          if (k === 'C') inp.value = '';
+          else if (k === '⌫') inp.value = inp.value.slice(0, -1);
+          else if (k === '=') {
+            const v = num(inp.value);
+            if (isNaN(v)) return toast('Conta inválida');
+            inp.value = String(v).replace('.', ',');
+          } else inp.value += k;
+          prev();
+        };
       if (o.quick && !editing && !draw.done) {
         const v = $('#f-val');
         if (v) v.focus();
