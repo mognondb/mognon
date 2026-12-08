@@ -3903,3 +3903,20 @@ button:focus-visible,
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
+
+/* cabeçalho do dia: rótulo e total alinhados com o conteúdo dos cartões */
+.dia .day {
+  margin-left: 0;
+  margin-right: 0;
+  padding: 0 14px;
+  gap: 10px;
+}
+.dia .day em {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.dia .day em.pos {
+  color: var(--green);
+}
