@@ -3888,3 +3888,18 @@ button:focus-visible,
 .catp-o.novo {
   color: var(--gold);
 }
+
+/* totais: o valor sempre cabe no quadro (encolhe conforme a largura disponível) */
+.stats > div,
+.tiles:not(.dois) > div {
+  container-type: inline-size;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+.stats b,
+.tiles:not(.dois) b {
+  display: block;
+  font-size: clamp(0.62rem, 13.5cqw, 0.95rem);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
