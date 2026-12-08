@@ -53,5 +53,16 @@
 	<string>O Juno usa o Face ID para desbloquear o app.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>br.com.cmsolucoes.juno</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>juno</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

@@ -22,7 +22,12 @@
       lista = itens.filter(i => i.at.getTime() > agora).slice(0, 60);
     if (lista.length)
       await LN.schedule({
-        notifications: lista.map((i, n) => ({ id: 1000 + n, title: i.title, body: i.body, schedule: { at: i.at } }))
+        notifications: lista.map((i, n) => ({
+          id: 1000 + n,
+          title: i.title,
+          body: i.body,
+          schedule: { at: i.at }
+        }))
       });
   }
 
@@ -36,6 +41,33 @@
     await SH.share({ title: nome, url: uri, dialogTitle: 'Salvar ou enviar' });
   }
 
-  root.JunoNative = { is, pedirAvisos, agendar, salvar };
+  /** Entrega os números dos widgets da tela inicial (Android: plugin próprio; iOS: grupo de apps compartilhado com o widget). */
+  const GRUPO = 'group.br.com.cmsolucoes.juno';
+  let cfg = false;
+  async function widget(dados) {
+    const json = JSON.stringify(dados);
+    if (P.JunoWidget) return P.JunoWidget.salvar({ json });
+    if (P.Preferences) {
+      if (!cfg) {
+        cfg = true;
+        try {
+          await P.Preferences.configure({ group: GRUPO });
+        } catch (e) {}
+      }
+      await P.Preferences.set({ key: 'juno.widget', value: json });
+    }
+  }
+
+  /** Avisa quando o app é aberto por um link juno://… (toque num widget). */
+  function aoAbrirUrl(cb) {
+    const A = P.App;
+    if (!A) return;
+    A.addListener('appUrlOpen', e => cb(e && e.url));
+    A.getLaunchUrl()
+      .then(r => r && r.url && cb(r.url))
+      .catch(() => {});
+  }
+
+  root.JunoNative = { is, pedirAvisos, agendar, salvar, widget, aoAbrirUrl };
   if (is) document.documentElement.classList.add('native');
 })(window);

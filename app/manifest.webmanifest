@@ -19,6 +19,12 @@
    "purpose": "any maskable"
   }
  ],
+ "shortcuts": [
+  {"name": "Nova despesa", "short_name": "Despesa", "url": "./?acao=despesa", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
+  {"name": "Nova receita", "short_name": "Receita", "url": "./?acao=receita", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
+  {"name": "O que falta?", "short_name": "O que falta?", "url": "./?acao=falta", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]},
+  {"name": "Contas a vencer", "short_name": "A vencer", "url": "./?acao=vencer", "icons": [{"src": "icons/icon-192.png", "sizes": "192x192"}]}
+ ],
  "share_target": {
   "action": "./",
   "method": "GET",
