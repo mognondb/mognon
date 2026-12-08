@@ -1966,6 +1966,78 @@
     s.onclick = e => {
       if (e.target === s) closeSheet();
     };
+    calcPlugAll(s);
+  }
+  /* calculadora em qualquer campo de valor das folhas: monta a conta, usa o resultado ou escolhe um dos números dela */
+  function calcPlugAll(raiz) {
+    raiz.querySelectorAll('input[inputmode="decimal"]').forEach(inp => {
+      if (
+        inp.dataset.calc ||
+        inp.closest('.calc-r, .lim-r') ||
+        inp.closest('[id^=q-]') ||
+        /^(q-|lm-|mv-|rn-)/.test(inp.id)
+      )
+        return;
+      inp.dataset.calc = '1';
+      const w = document.createElement('div');
+      w.className = 'calc-w';
+      inp.replaceWith(w);
+      w.appendChild(inp);
+      const bt = document.createElement('button');
+      bt.type = 'button';
+      bt.className = 'calc-t calc-sm';
+      bt.setAttribute('aria-label', 'Calculadora');
+      bt.innerHTML =
+        '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01"/></svg>';
+      w.appendChild(bt);
+      let pad = null;
+      const termos = () => {
+        const v = inp.value,
+          ts = [...new Set((v.match(/\d[\d.]*(?:,\d+)?/g) || []).filter(t => !isNaN(num(t))))],
+          r = /[+\-−×÷*/()]/.test(v.replace(/^\s*-/, '')) ? num(v) : NaN,
+          box = pad.querySelector('.calc-ts');
+        box.innerHTML =
+          (!isNaN(r)
+            ? `<button type="button" class="chip on" data-v="${String(Math.round(r * 100) / 100).replace('.', ',')}">= ${brl(r)} · usar resultado</button>`
+            : '') +
+          (ts.length > 1 || (ts.length === 1 && !isNaN(r))
+            ? ts.map(t => `<button type="button" class="chip" data-v="${t}">usar ${t}</button>`).join('')
+            : '');
+      };
+      bt.onclick = () => {
+        if (pad) {
+          pad.remove();
+          pad = null;
+          bt.classList.remove('on');
+          return;
+        }
+        bt.classList.add('on');
+        pad = document.createElement('div');
+        pad.className = 'calc-box';
+        pad.innerHTML = `<div class="calc-pad">${['C', '⌫', '(', ')', '7', '8', '9', '÷', '4', '5', '6', '×', '1', '2', '3', '−', '0', ',', '=', '+'].map(k => `<button type="button" data-k="${k}" class="${'÷×−+='.includes(k) ? 'op' : ''}">${k}</button>`).join('')}</div><div class="calc-ts chips" style="flex-wrap:wrap;margin-bottom:8px"></div><div class="small muted" style="margin:-2px 0 8px">Ex.: 1500 − 320,50 + 80. Toque em um resultado ou em um dos números para usá-lo como valor.</div>`;
+        w.after(pad);
+        termos();
+        pad.onclick = e => {
+          const t = e.target.closest('.chip[data-v]');
+          if (t) {
+            inp.value = t.dataset.v;
+            return termos();
+          }
+          const b = e.target.closest('button[data-k]');
+          if (!b) return;
+          const k = b.dataset.k;
+          if (k === 'C') inp.value = '';
+          else if (k === '⌫') inp.value = inp.value.slice(0, -1);
+          else if (k === '=') {
+            const v = num(inp.value);
+            if (isNaN(v)) return toast('Conta inválida');
+            inp.value = String(Math.round(v * 100) / 100).replace('.', ',');
+          } else inp.value += k;
+          termos();
+        };
+      };
+      inp.addEventListener('input', () => pad && termos());
+    });
   }
   function closeSheet() {
     document.querySelector('.phone').classList.remove('sheet-open');
