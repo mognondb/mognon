@@ -3685,3 +3685,98 @@ button:focus-visible,
 .alert .alx:hover {
   opacity: 1;
 }
+
+/* orçamento: resumo com ritmo, linhas com barra própria, edição do limite */
+.orc-sum-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.orc-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--olive) 18%, transparent);
+  color: var(--olive-dark);
+  white-space: nowrap;
+}
+.orc-pill.warn {
+  background: color-mix(in srgb, var(--gold) 22%, transparent);
+  color: #8a5a12;
+}
+.orc-pill.over {
+  background: color-mix(in srgb, var(--red) 16%, transparent);
+  color: var(--red);
+}
+.orc-barw {
+  position: relative;
+}
+.orc-barw .bar {
+  height: 12px;
+}
+.orc-tick {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 18px;
+  margin-left: -1px;
+  background: var(--heading, #16405a);
+  border-radius: 2px;
+  opacity: 0.55;
+}
+.orc-sum-f {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 0.86rem;
+}
+.orc-s {
+  font-size: 0.76rem;
+  color: var(--muted);
+  margin-top: 4px;
+}
+.orc-r {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.orc-r:last-child {
+  border-bottom: 0;
+}
+.orc-r:active {
+  background: var(--bg-alt);
+  border-radius: 10px;
+}
+.lim-r {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.lim-r .amount {
+  flex: 1;
+  min-width: 0;
+}
+.lim-b {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--olive-dark);
+}
+.lim-b:active {
+  background: var(--bg-alt);
+}
+
+.orc-sum-f b {
+  white-space: nowrap;
+}
+.orc-sum-f .muted {
+  min-width: 0;
+}

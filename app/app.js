@@ -1478,6 +1478,7 @@
       );
     },
     orcamento: () => {
+      if (db.prefs.orcOff) return '';
       const l = fluxMonth(),
         gp = gastosPorCat(l),
         cats = catsAtivas('out').filter(c => db.budgets[c.id] > 0);
@@ -2493,7 +2494,7 @@
         );
     });
     const gp = gastosPorCat(allTx().filter(t => compKey(t) === key));
-    CATS.filter(c => c.tipo === 'out' && db.budgets[c.id]).forEach(c => {
+    CATS.filter(c => !db.prefs.orcOff && c.tipo === 'out' && db.budgets[c.id]).forEach(c => {
       const pc = ((gp[c.id] || 0) / db.budgets[c.id]) * 100;
       if (pc >= 100) push('danger', `Orçamento de ${c.nome} estourado (${Math.round(pc)}%)`, 'orc');
       else if (pc >= 85) push('warn', `Orçamento de ${c.nome} em ${Math.round(pc)}%`, 'orc');
@@ -4712,7 +4713,7 @@
         .sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor));
     const linha = ([id, v], gm) => {
       const c = catOf(id),
-        lim = db.budgets[id],
+        lim = db.prefs.orcOff ? undefined : db.budgets[id],
         aberto = gdSel === id,
         ts = aberto ? txsDe(id) : [];
       return `<div class="gd-r ${aberto ? 'on' : ''}" data-act="gdsel" data-id="${id}">${catIc(c, 30)}<div class="gr-m"><div class="gr-t"><b>${esc(c.nome)}</b><span>${brl(v)} <em>${pct(v)}</em></span></div><div class="gr-b"><i style="width:${Math.max(3, (v / gm) * 100)}%;background:${c.cor}"></i></div><div class="gd-s">${delta(v, gq[id] || 0)}${lim > 0 ? `<span class="gd-d ${v > lim ? 'up' : ''}">${Math.round((v / lim) * 100)}% do limite (${brl(lim)})</span>` : ''}</div></div></div>${aberto ? `<div class="gd-tx"><div class="small muted" style="padding:4px 0">${ts.length} lançamento${ts.length === 1 ? '' : 's'}${ts.length ? ` · média ${brl(v / ts.length)}` : ''}</div>${ts.slice(0, 15).map(txItem).join('')}${ts.length > 15 ? `<div class="small muted" style="padding:6px 0">+ ${ts.length - 15} lançamentos menores. Veja todos em Lançamentos.</div>` : ''}</div>` : ''}`;
@@ -5685,7 +5686,7 @@
       dica: 'Evite concentrar parcelas no cartão: antecipe parcelas com desconto e mantenha folga de limite.'
     });
     const gp = gastosPorCat(allTx().filter(t => compKey(t) === key)),
-      cs = CATS.filter(c => c.tipo === 'out' && db.budgets[c.id] && (gp[c.id] || 0) > 0),
+      cs = CATS.filter(c => !db.prefs.orcOff && c.tipo === 'out' && db.budgets[c.id] && (gp[c.id] || 0) > 0),
       ok = cs.filter(c => gp[c.id] <= db.budgets[c.id]).length;
     ind.push({
       id: 'orc',
@@ -8224,7 +8225,7 @@
       unpay(id, d.k);
       toast('Pagamento desfeito');
     } else if (a === 'close') return closeSheet();
-    else if (a === 'limit') return catSheet(id);
+    else if (a === 'limit') return limSheet(id);
     else if (a === 'aporte') {
       const g = db.goals.find(x => x.id === id);
       return valueSheet('Aportar em ' + g.nome, 'Valor do aporte', '', v => {
@@ -9080,22 +9081,49 @@
         n++;
       }
     });
+    if (n) db.prefs.orcOff = false;
     save();
     closeSheet();
     toast(n ? `Orçamento atualizado em ${n} categoria${n > 1 ? 's' : ''}` : 'Nenhuma categoria selecionada');
   };
+  const orcOn = () => !db.prefs.orcOff;
+  ACT.orcoff = () => {
+    db.prefs.orcOff = true;
+    save();
+    toast('Orçamento desligado. Seus limites ficam guardados.');
+  };
+  ACT.orcon = () => {
+    db.prefs.orcOff = false;
+    save();
+  };
   function vBud() {
+    if (!orcOn())
+      return `<div class="card orc-vazio"><h3>Orçamento desligado</h3><p class="small muted" style="margin:4px 0 12px">Sem orçamento por enquanto: nenhum alerta de limite aparece e o painel não mostra esse card. ${Object.keys(db.budgets).length ? 'Os limites que você já definiu ficam guardados.' : 'Quando quiser, é só ligar e definir os limites.'}</p><div class="actions"><button class="btn" data-act="orcon">Ligar orçamento</button></div></div>`;
     const gp = gastosPorCat(fluxMonth()),
       outs = catsAtivas('out'),
       com = outs.filter(c => db.budgets[c.id] > 0);
     const lim = com.reduce((s, c) => s + db.budgets[c.id], 0),
       gas = com.reduce((s, c) => s + (gp[c.id] || 0), 0),
       p = lim ? Math.min(100, (gas / lim) * 100) : 0;
+    const diasMes = new Date(ym.y, ym.m + 1, 0).getDate(),
+      cur = ym.y === today.getFullYear() && ym.m === today.getMonth(),
+      dia = cur ? today.getDate() : diasMes,
+      esperado = lim * (dia / diasMes),
+      resta = lim - gas,
+      estourou = com.length > 0 && gas > lim,
+      acima = !estourou && cur && gas > esperado * 1.1 && gas > 0,
+      pill = estourou
+        ? ['over', 'Estourou']
+        : acima
+          ? ['warn', 'Acima do ritmo']
+          : ['ok', cur ? 'No ritmo' : 'Dentro do limite'],
+      porDia = cur && resta > 0 ? resta / (diasMes - dia + 1) : 0;
     const topo = com.length
-      ? `<div class="card"><div class="small muted">Gasto no mês nas categorias com limite</div><div class="numbig">${brl(gas)} <span class="small muted">de ${brl(lim)}</span></div>
-      <div class="bar" style="margin:10px 0 6px"><i class="${gas > lim ? 'over' : p > 85 ? 'warn' : ''}" style="width:${p}%"></i></div>
-      <div class="small ${lim - gas < 0 ? 'neg' : 'muted'}">${lim - gas >= 0 ? `Ainda disponível: ${brl(lim - gas)}` : `Estourou ${brl(gas - lim)}`}</div></div>`
-      : `<div class="card"><h3>Monte seu orçamento</h3><p class="small muted" style="margin:4px 0 0">Defina um teto mensal para as categorias em que você quer controlar os gastos. Abra um grupo e toque em uma categoria para colocar o limite.</p></div>`;
+      ? `<div class="card orc-sum"><div class="orc-sum-top"><div><span class="small muted">Gasto no mês</span><div class="numbig">${brl(gas)}</div></div><span class="orc-pill ${pill[0]}">${pill[1]}</span></div>
+      <div class="orc-barw"><div class="bar"><i class="${estourou ? 'over' : acima || p > 85 ? 'warn' : ''}" style="width:${p}%"></i></div>${cur && !estourou ? `<b class="orc-tick" style="left:${Math.min(100, (dia / diasMes) * 100)}%" title="Onde você deveria estar hoje"></b>` : ''}</div>
+      <div class="orc-sum-f"><span class="muted">de ${brl(lim)} em ${com.length} categoria${com.length > 1 ? 's' : ''}</span><b class="${resta < 0 ? 'neg' : ''}">${resta >= 0 ? `restam ${brl(resta)}` : `passou ${brl(-resta)}`}</b></div>
+      ${porDia ? `<div class="small muted" style="margin-top:6px">Dá para gastar cerca de <b>${brl(porDia)}</b> por dia até o fim do mês. O traço na barra marca onde você deveria estar hoje.</div>` : ''}</div>`
+      : `<div class="card orc-vazio"><h3>Monte seu orçamento</h3><p class="small muted" style="margin:4px 0 12px">Defina um teto mensal para as categorias em que você quer controlar os gastos. Toque em uma categoria para colocar o limite.</p><div class="actions" style="flex-direction:column;gap:8px"><button class="btn" data-act="sugorc">Sugerir com base no meu histórico</button><button class="btn ghost" data-act="orcoff">Não vou usar orçamento agora</button></div></div>`;
     const grupos = [];
     outs.forEach(c => {
       const g = c.g || grupoBase(c.id);
@@ -9108,8 +9136,10 @@
       const v = gp[c.id] || 0,
         L = db.budgets[c.id],
         cc = catOf(c.id),
-        pc = (v / L) * 100;
-      return `<div class="orc-r" data-act="limit" data-id="${c.id}"><div class="orc-t"><span class="orc-n">${catIc(cc, 26)}${esc(c.nome)}</span><em class="${pc > 100 ? 'neg' : v ? '' : 'muted'}">${brl(v)} <small>/ ${brl(L)}</small></em></div><div class="bar thin"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%;${pc <= 85 ? 'background:' + cc.cor : ''}"></i></div></div>`;
+        pc = (v / L) * 100,
+        est = v > L,
+        cls = est ? 'over' : pc > 85 ? 'warn' : '';
+      return `<div class="orc-r" data-act="limit" data-id="${c.id}"><div class="orc-t"><span class="orc-n">${catIc(cc, 26)}${esc(c.nome)}</span><em class="${est ? 'neg' : v ? '' : 'muted'}">${brl(v)} <small>/ ${brl(L)}</small></em></div><div class="bar thin"><i class="${cls}" style="width:${Math.min(100, pc)}%"></i></div><div class="orc-s ${est ? 'neg' : ''}">${est ? `Passou ${brl(v - L)}` : `Restam ${brl(L - v)}`}</div></div>`;
     };
     const bloco = o => {
       const aberto = grupoAberto(o.g, total),
@@ -9129,7 +9159,56 @@
     <button class="sugbar" data-act="sugorc"><span class="ic">${ICON.sliders}</span><span><b>Sugerir orçamento</b><small>Com base nas médias de 1, 3 e 6 meses</small></span><span class="go">${ICON.right}</span></button>
     ${grupos.length > 1 ? `<div class="orc-tools"><button class="chipb" data-act="orcall" data-v="1">Expandir tudo</button><button class="chipb" data-act="orcall" data-v="0">Recolher tudo</button></div>` : ''}
     ${grupos.map(bloco).join('') || '<div class="empty">Nenhuma categoria de despesa ativa.</div>'}
-    <div class="actions"><button class="btn ghost" data-act="goto" data-to="cats">Escolher categorias</button><button class="btn" data-act="catnew" data-t="out">+ Nova categoria</button></div>`;
+    <div class="actions"><button class="btn ghost" data-act="goto" data-to="cats">Escolher categorias</button><button class="btn" data-act="catnew" data-t="out">+ Nova categoria</button></div>
+    <button class="btn ghost sm" data-act="orcoff" style="width:100%;margin-top:10px">Desligar orçamento (não vou usar agora)</button>`;
+  }
+  /* edição rápida do limite: valor com − / +, atalhos pelo histórico e remover */
+  function limSheet(id) {
+    const c = catOf(id),
+      v0 = gastosPorCat(fluxMonth())[id] || 0,
+      sug = (sugOrc() || { linhas: [] }).linhas.find(l => l.c.id === id);
+    let L = db.budgets[id] || 0;
+    const atalhos = [
+      sug && sug.a3 > 0 ? ['Média de 3 meses', Math.ceil(sug.a3 / 10) * 10] : null,
+      sug && sug.v1 > 0 ? ['Último mês', Math.ceil(sug.v1 / 10) * 10] : null,
+      v0 > 0 ? ['Gasto atual', Math.ceil(v0 / 10) * 10] : null
+    ].filter(Boolean);
+    sheet(`<h3>${esc(c.nome)}<button data-act="close">×</button></h3>
+    <p class="small muted" style="margin:0 0 10px">Gasto neste mês: <b>${brl(v0)}</b>${L ? ` · limite atual ${brl(L)}` : ' · sem limite'}</p>
+    <div class="field"><label>Limite mensal</label><div class="lim-r"><button type="button" class="lim-b" id="lm-m" aria-label="Diminuir">−</button><input class="amount" id="lm-v" inputmode="decimal" placeholder="Sem limite" value="${L ? String(L).replace('.', ',') : ''}"><button type="button" class="lim-b" id="lm-p" aria-label="Aumentar">+</button></div></div>
+    ${atalhos.length ? `<div class="chips" style="flex-wrap:wrap;margin-bottom:12px">${atalhos.map(([n, v]) => `<button type="button" class="chip" data-lv="${v}">${n} · ${brl(v)}</button>`).join('')}</div>` : ''}
+    <div class="actions">${db.budgets[id] ? '<button class="btn ghost" id="lm-x">Sem limite</button>' : ''}<button class="btn" id="lm-ok">Salvar</button></div>
+    <button class="btn ghost sm" data-act="limitx" data-id="${id}" style="width:100%;margin-top:8px">Editar categoria (nome, ícone, grupo)</button>`);
+    const inp = $('#lm-v'),
+      lido = () => {
+        const x = num(inp.value);
+        return isNaN(x) ? 0 : x;
+      },
+      passo = () => (lido() >= 1000 ? 100 : 50),
+      poe = x => (inp.value = x > 0 ? String(Math.round(x * 100) / 100).replace('.', ',') : '');
+    $('#lm-m').onclick = () => poe(Math.max(0, lido() - passo()));
+    $('#lm-p').onclick = () => poe(lido() + passo());
+    document.querySelectorAll('[data-lv]').forEach(b => (b.onclick = () => poe(+b.dataset.lv)));
+    const fim = () => {
+      save();
+      closeSheet();
+      render();
+    };
+    $('#lm-ok').onclick = () => {
+      const x = lido();
+      if (x > 0) db.budgets[id] = x;
+      else delete db.budgets[id];
+      fim();
+      toast(x > 0 ? 'Limite salvo' : 'Limite removido');
+    };
+    const rx = $('#lm-x');
+    if (rx)
+      rx.onclick = () => {
+        delete db.budgets[id];
+        fim();
+        toast('Limite removido');
+      };
+    inp.focus();
   }
   ACT.limitx = (b, d) => catSheet(d.id);
 
