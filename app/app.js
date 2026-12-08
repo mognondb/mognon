@@ -8686,14 +8686,18 @@
     });
   /** Botões "Continuar com Apple/Google": só aparecem se o servidor tiver os provedores configurados. */
   async function authSocialInit(ov, err) {
-    if (JunoNative.is) return; // no app nativo isso entra com os plugins de Apple/Google do sistema
     try {
       authProv = authProv || (await SYNC.req('GET', '/v1/auth/providers', null, false));
     } catch (e) {
       return;
     }
+    const nat = JunoNative.is,
+      ios = nat && JunoNative.plataforma() === 'ios',
+      // no app nativo: Apple só no iPhone (no Android exigiria um site de retorno); Google no iPhone só com o ID do iOS
+      temApple = !!authProv.apple && (!nat || ios),
+      temGoogle = !!authProv.google && (!nat || !ios || !!authProv.googleIos);
     const box = ov.querySelector('#au-social');
-    if (!box || !(authProv.google || authProv.apple)) return;
+    if (!box || !(temApple || temGoogle)) return;
     const entra = async (prov, idToken) => {
       err('');
       try {
@@ -8705,9 +8709,19 @@
         );
       }
     };
-    box.innerHTML = `${authProv.apple ? `<button type="button" class="btn-soc apple" id="au-apple">${A_SVG}<span>Continuar com a Apple</span></button>` : ''}${authProv.google ? '<div id="au-google" class="g-wrap"></div>' : ''}<div class="au-or"><span>ou com e-mail</span></div>`;
-    if (authProv.apple)
+    const nativo = async prov => {
+      try {
+        entra(prov, await JunoNative.entrarSocial(prov, authProv));
+      } catch (e) {
+        const m = String((e && e.message) || e);
+        if (!/cancel|dismiss|1001|12501/i.test(m))
+          err('Não foi possível entrar com ' + (prov === 'apple' ? 'a Apple' : 'o Google') + ' agora.');
+      }
+    };
+    box.innerHTML = `${temApple ? `<button type="button" class="btn-soc apple" id="au-apple">${A_SVG}<span>Continuar com a Apple</span></button>` : ''}${temGoogle ? (nat ? `<button type="button" class="btn-soc google" id="au-gbtn">${G_SVG}<span>Continuar com o Google</span></button>` : '<div id="au-google" class="g-wrap"></div>') : ''}<div class="au-or"><span>ou com e-mail</span></div>`;
+    if (temApple)
       box.querySelector('#au-apple').onclick = async () => {
+        if (nat) return nativo('apple');
         try {
           await carregaScript(
             'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/pt_BR/appleid.auth.js'
@@ -8725,25 +8739,29 @@
             err('Não foi possível abrir o login da Apple agora.');
         }
       };
-    if (authProv.google)
-      carregaScript('https://accounts.google.com/gsi/client')
-        .then(() => {
-          google.accounts.id.initialize({
-            client_id: authProv.google,
-            callback: r => r && r.credential && entra('google', r.credential)
-          });
-          const g = box.querySelector('#au-google');
-          google.accounts.id.renderButton(g, {
-            type: 'standard',
-            theme: 'outline',
-            size: 'large',
-            text: 'continue_with',
-            shape: 'pill',
-            locale: 'pt-BR',
-            width: Math.min(340, Math.max(220, g.clientWidth || 300))
-          });
-        })
-        .catch(() => {});
+    if (!temGoogle) return;
+    if (nat) {
+      box.querySelector('#au-gbtn').onclick = () => nativo('google');
+      return;
+    }
+    carregaScript('https://accounts.google.com/gsi/client')
+      .then(() => {
+        google.accounts.id.initialize({
+          client_id: authProv.google,
+          callback: r => r && r.credential && entra('google', r.credential)
+        });
+        const g = box.querySelector('#au-google');
+        google.accounts.id.renderButton(g, {
+          type: 'standard',
+          theme: 'outline',
+          size: 'large',
+          text: 'continue_with',
+          shape: 'pill',
+          locale: 'pt-BR',
+          width: Math.min(340, Math.max(220, g.clientWidth || 300))
+        });
+      })
+      .catch(() => {});
   }
   function authScreen(modo) {
     modo = modo || 'login';

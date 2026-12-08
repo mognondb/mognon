@@ -13,7 +13,8 @@ const cache = new Map();
 
 export const provedores = env => ({
   google: lista(env.GOOGLE_CLIENT_IDS)[0] || null,
-  apple: lista(env.APPLE_CLIENT_IDS)[0] || null
+  apple: lista(env.APPLE_CLIENT_IDS)[0] || null,
+  googleIos: env.GOOGLE_IOS_CLIENT_ID || null // só o app iOS usa: inicia o login; o token sai para o ID web
 });
 
 async function chaves(env, prov) {

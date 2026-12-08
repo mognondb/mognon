@@ -48,6 +48,8 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci
       - run: npm run web && npx cap sync ios
+      - run: node scripts/google-ios-scheme.mjs
+        env: { GOOGLE_IOS_CLIENT_ID: '${{ vars.GOOGLE_IOS_CLIENT_ID }}' }
       - run: ruby scripts/add-ios-widget.rb
       # Verifica que o projeto compila (simulador, sem assinatura). O envio para a App Store
       # (archive assinado + TestFlight) precisa do certificado e do perfil da conta Apple Developer.
@@ -78,6 +80,8 @@ jobs:
         with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
       - run: npm ci
       - run: npm run web && npx cap sync ios
+      - run: node scripts/google-ios-scheme.mjs
+        env: { GOOGLE_IOS_CLIENT_ID: '${{ vars.GOOGLE_IOS_CLIENT_ID }}' }
       - run: ruby scripts/add-ios-widget.rb
       - name: Chave da App Store Connect
         run: |
