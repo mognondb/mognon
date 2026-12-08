@@ -22,6 +22,11 @@ allprojects {
         google()
         mavenCentral()
     }
+    // O plugin de login social puxa androidx.browser 1.9, que exige compileSdk 36 e AGP 8.9.
+    // Mantemos a 1.8 (compatível com compileSdk 35) até atualizarmos o Android Gradle Plugin.
+    configurations.configureEach {
+        resolutionStrategy.force 'androidx.browser:browser:1.8.0'
+    }
 }
 
 task clean(type: Delete) {
