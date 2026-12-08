@@ -117,7 +117,7 @@ function toRows(db, now = Date.now()) {
   Object.entries(db.budgets || {}).forEach(([cat, lim]) => out.budgets.push(stamp({ id: cat, limit_cents: Math.round(lim * 100), extra: null })));
   (db.invest || []).forEach(i => (i.hist || []).forEach(h => out.investment_history.push(stamp({ id: `${i.id}|${h.mes}`, investment_id: i.id, month: h.mes, value_cents: Math.round(h.valor * 100), extra: null }))));
   const { clientes, cobr, dasPago, ...meiPerfil } = db.mei || {};
-  const cfg = { prefs: db.prefs || {}, mei: meiPerfil, app: { onboarded: !!db.onboarded, regras: db.regras || {}, importacoes: db.importacoes || [], impMap: db.impMap || {}, cats: db.cats || [], revisoes: db.revisoes || {}, acertos: db.acertos || [], notifs: db.notifs || [] } };
+  const cfg = { prefs: db.prefs || {}, mei: meiPerfil, app: { onboarded: !!db.onboarded, regras: db.regras || {}, importacoes: db.importacoes || [], impMap: db.impMap || {}, cats: db.cats || [], revisoes: db.revisoes || {}, acertos: db.acertos || [], notifs: db.notifs || [], listas: db.listas || [], listaHist: db.listaHist || {} } };
   Object.entries(cfg).forEach(([k, v]) => out.settings.push(stamp({ id: k, value: JSON.stringify(v), extra: null })));
   return out;
 }
@@ -133,7 +133,7 @@ function fromRows(rows) {
   live('budgets').forEach(r => { db.budgets[r.id] = r.limit_cents / 100; });
   const hist = {}; live('investment_history').forEach(h => { (hist[h.investment_id] = hist[h.investment_id] || []).push({ mes: h.month, valor: h.value_cents / 100 }); });
   db.invest.forEach(i => { i.hist = (hist[i.id] || []).sort((a, b) => a.mes.localeCompare(b.mes)); });
-  live('settings').forEach(r => { const v = JSON.parse(r.value); if (r.id === 'prefs') db.prefs = v; else if (r.id === 'mei') Object.assign(db.mei, v); else if (r.id === 'app') { db.onboarded = !!v.onboarded; db.regras = v.regras || {}; db.importacoes = v.importacoes || []; db.impMap = v.impMap || {}; db.cats = v.cats || []; db.revisoes = v.revisoes || {}; db.acertos = v.acertos || []; db.notifs = v.notifs || []; } });
+  live('settings').forEach(r => { const v = JSON.parse(r.value); if (r.id === 'prefs') db.prefs = v; else if (r.id === 'mei') Object.assign(db.mei, v); else if (r.id === 'app') { db.onboarded = !!v.onboarded; db.regras = v.regras || {}; db.importacoes = v.importacoes || []; db.impMap = v.impMap || {}; db.cats = v.cats || []; db.revisoes = v.revisoes || {}; db.acertos = v.acertos || []; db.notifs = v.notifs || []; db.listas = v.listas || []; db.listaHist = v.listaHist || {}; } });
   return db;
 }
 

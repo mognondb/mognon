@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { createD1 } from '../src/d1shim.js';
 import { toRows, fromRows, columnsOf, SPEC } from '../src/model.js';
 
-const sql = ['0001_init', '0002_account_kind', '0003_household'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
+const sql = ['0001_init', '0002_account_kind', '0003_household', '0004_household_lists'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
 const app = JSON.parse(readFileSync(new URL('../fixtures/app-db.json', import.meta.url), 'utf8'));
 const U = 'u1';
 

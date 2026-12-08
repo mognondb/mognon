@@ -38,7 +38,7 @@ const bad = (c, d) => new HttpError(400, c, d), forbid = (c, d) => new HttpError
 
 function cors(env, req) {
   const o = req.headers.get('Origin'), allow = env.ALLOWED_ORIGIN || '';
-  const h = { 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'GET,POST,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Authorization,Content-Type,X-Acting-As', 'Access-Control-Max-Age': '86400' };
+  const h = { 'Vary': 'Origin', 'Access-Control-Allow-Methods': 'GET,POST,PUT,DELETE,OPTIONS', 'Access-Control-Allow-Headers': 'Authorization,Content-Type,X-Acting-As', 'Access-Control-Max-Age': '86400' };
   if (o && allow.split(',').map(s => s.trim()).includes(o)) h['Access-Control-Allow-Origin'] = o;
   return h;
 }
@@ -229,8 +229,57 @@ async function casaSair(env, user) {
   const hid = await casaAtiva(env, user.id); if (!hid) throw new HttpError(404, 'not_found');
   await env.DB.prepare('DELETE FROM household_members WHERE household_id = ? AND user_id = ?').bind(hid, user.id).run();
   const resta = await env.DB.prepare("SELECT COUNT(*) n FROM household_members WHERE household_id = ? AND status = 'active'").bind(hid).first('n');
-  if (!resta) await env.DB.batch([env.DB.prepare('DELETE FROM household_members WHERE household_id = ?').bind(hid), env.DB.prepare('DELETE FROM households WHERE id = ?').bind(hid)]);
+  if (!resta) await env.DB.batch([env.DB.prepare('DELETE FROM household_members WHERE household_id = ?').bind(hid), env.DB.prepare('DELETE FROM household_lists WHERE household_id = ?').bind(hid), env.DB.prepare('DELETE FROM households WHERE id = ?').bind(hid)]);
   await audit(env, user.id, 'house_leave'); return json({ ok: true });
+}
+// ------------------------------------------------------------------ listas da casa (mercado)
+const MAX_LISTAS = 20, MAX_ITENS = 300, SETE_DIAS = 7 * 864e5;
+const itemLimpo = (i, agora) => {
+  if (!i || typeof i !== 'object' || typeof i.id !== 'string' || !/^[\w-]{1,40}$/.test(i.id)) return null;
+  const o = { id: i.id, u: Number.isFinite(i.u) ? Math.min(Math.max(0, i.u), agora + 60000) : agora };
+  if (i.d) { o.d = 1; return o; }                                   // item apagado: fica como marca por alguns dias
+  o.n = String(i.n == null ? '' : i.n).trim().slice(0, 80);
+  if (!o.n) return null;
+  o.q = Math.max(0, Math.min(999, Number(i.q) || 1));
+  o.p = i.p > 0 ? Math.min(1e6, Math.round(Number(i.p) * 100) / 100) : 0;
+  o.s = typeof i.s === 'string' ? i.s.slice(0, 24) : '';
+  o.f = i.f ? 1 : 0;
+  o.by = typeof i.by === 'string' ? i.by.slice(0, 64) : '';
+  if (typeof i.fb === 'string') o.fb = i.fb.slice(0, 64);
+  return o;
+};
+/** Junta duas listas de itens: para cada item vale a edição mais recente. */
+export function juntaItens(atuais, novos, agora = Date.now()) {
+  const m = new Map(atuais.map(i => [i.id, i]));
+  novos.forEach(n => { const a = m.get(n.id); if (!a || n.u >= a.u) m.set(n.id, n); });
+  return [...m.values()].filter(i => !i.d || agora - i.u < SETE_DIAS);
+}
+const listaOut = r => ({ id: r.id, name: r.name, items: JSON.parse(r.items || '[]'), updated_at: r.updated_at, created_by: r.created_by });
+async function listasGet(env, user) {
+  const hid = await casaAtiva(env, user.id); if (!hid) throw new HttpError(404, 'not_found');
+  const r = (await env.DB.prepare('SELECT * FROM household_lists WHERE household_id = ? AND deleted_at IS NULL ORDER BY created_at').bind(hid).all()).results;
+  return json({ lists: r.map(listaOut) });
+}
+async function listaPut(env, user, id, b) {
+  const hid = await casaAtiva(env, user.id); if (!hid) throw new HttpError(404, 'not_found');
+  const agora = Date.now(), ex = await env.DB.prepare('SELECT * FROM household_lists WHERE id = ?').bind(id).first();
+  if (ex && ex.household_id !== hid) throw new HttpError(404, 'not_found');
+  if (ex && ex.deleted_at) throw new HttpError(410, 'list_deleted');
+  const novos = (Array.isArray(b.items) ? b.items : []).slice(0, MAX_ITENS * 2).map(i => itemLimpo(i, agora)).filter(Boolean);
+  const itens = juntaItens(ex ? JSON.parse(ex.items || '[]') : [], novos, agora);
+  if (itens.filter(i => !i.d).length > MAX_ITENS) throw bad('too_many_items');
+  const nome = String(b.name == null ? (ex ? ex.name : '') : b.name).trim().slice(0, 60) || 'Lista de mercado';
+  if (!ex) {
+    const n = await env.DB.prepare('SELECT COUNT(*) n FROM household_lists WHERE household_id = ? AND deleted_at IS NULL').bind(hid).first('n');
+    if (n >= MAX_LISTAS) throw bad('too_many_lists');
+    await env.DB.prepare('INSERT INTO household_lists (id, household_id, name, items, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?)').bind(id, hid, nome, JSON.stringify(itens), user.id, agora, agora).run();
+  } else await env.DB.prepare('UPDATE household_lists SET name = ?, items = ?, updated_at = ? WHERE id = ?').bind(nome, JSON.stringify(itens), agora, id).run();
+  return json(listaOut({ id, name: nome, items: JSON.stringify(itens), updated_at: agora, created_by: ex ? ex.created_by : user.id }));
+}
+async function listaDel(env, user, id) {
+  const hid = await casaAtiva(env, user.id); if (!hid) throw new HttpError(404, 'not_found');
+  await env.DB.prepare('UPDATE household_lists SET deleted_at = ? WHERE id = ? AND household_id = ?').bind(Date.now(), id, hid).run();
+  return json({ ok: true });
 }
 const strList = (v, max = 200) => Array.isArray(v) ? v.filter(x => typeof x === 'string' && x.length <= 64).slice(0, max) : [];
 async function casaShare(env, user, b) {
@@ -381,6 +430,9 @@ export default {
         else if (path === '/v1/household/leave' && m === 'POST') res = await casaSair(env, user);
         else if (path === '/v1/household/share' && m === 'POST') res = await casaShare(env, user, await body(req));
         else if (path === '/v1/household/feed' && m === 'GET') res = await casaFeed(env, user, url);
+        else if (path === '/v1/household/lists' && m === 'GET') res = await listasGet(env, user);
+        else if (/^\/v1\/household\/lists\/[\w-]{1,40}$/.test(path) && m === 'PUT') res = await listaPut(env, user, path.slice(20), await body(req));
+        else if (/^\/v1\/household\/lists\/[\w-]{1,40}$/.test(path) && m === 'DELETE') res = await listaDel(env, user, path.slice(20));
         else if (path === '/v1/sessions' && m === 'GET') res = await listSessions(env, user);
         else if (path === '/v1/sessions/others' && m === 'DELETE') res = await revokeOthers(env, user);
         else if (path.startsWith('/v1/sessions/') && m === 'DELETE') res = await revokeSession(env, user, decodeURIComponent(path.slice(13)));

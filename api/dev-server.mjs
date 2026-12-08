@@ -4,7 +4,7 @@ import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import worker from './src/index.js';
 import { createD1 } from './src/d1shim.js';
-const sql = ['0001_init', '0002_account_kind', '0003_household'].map(n => readFileSync(new URL(`./migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
+const sql = ['0001_init', '0002_account_kind', '0003_household', '0004_household_lists'].map(n => readFileSync(new URL(`./migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
 export const env = { DB: createD1([sql]), AUTH_PEPPER: 'dev', ALLOWED_ORIGIN: process.env.ALLOWED_ORIGIN || 'http://localhost:8080', PBKDF2_ITER: '1000', SIGNUP_EMAILS: process.env.SIGNUP_EMAILS || 'dev@local.com,cm@local.com,cli@local.com,ana@local.com,bia@local.com', PRO_EMAILS: process.env.PRO_EMAILS || 'dev@local.com', CM_EMAILS: process.env.CM_EMAILS || 'cm@local.com' };
 const port = +process.argv[2] || 8788;
 http.createServer(async (rq, rs) => {
