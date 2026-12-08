@@ -67,6 +67,13 @@ async function checkPassword(password, stored) {
   return eq(b64u(await pbkdf2(password, unb64u(salt), parseInt(iter, 10))), hash);
 }
 const planOf = (env, u) => (u.plan === 'pro' || list(env.PRO_EMAILS).includes(String(u.email).toLowerCase())) ? 'pro' : 'free';
+const COMUNS = new Set(['12345678', '123456789', '1234567890', '12341234', '11111111', '00000000', 'password', 'password1', 'senha123', 'senha1234', 'senhasenha', 'qwerty123', 'abc12345', 'abcd1234', 'brasil123', 'mudar123', 'juno1234', 'admin123', 'iloveyou1', 'senha@123', 'q1w2e3r4']);
+/** Senha nova (cadastro e troca): 8+ caracteres, com letra e número, fora da lista de senhas comuns e sem o começo do e-mail. */
+const passwordForte = (p, email) => {
+  if (!passwordOk(p) || !/[a-z]/i.test(p) || !/\d/.test(p) || COMUNS.has(p.toLowerCase())) return false;
+  const l = String(email || '').split('@')[0].toLowerCase();
+  return !(l.length >= 4 && p.toLowerCase().includes(l));
+};
 const passwordOk = p => typeof p === 'string' && p.length >= 8 && p.length <= 200;
 
 // ------------------------------------------------------------------ autenticação
@@ -84,7 +91,7 @@ async function openSession(env, user, device) {
 }
 
 async function authRegister(env, req) {
-  const { email, password, device, kind, handle } = await body(req); if (!emailOk(email)) throw bad('invalid_email'); if (!passwordOk(password)) throw bad('weak_password');
+  const { email, password, device, kind, handle } = await body(req); if (!emailOk(email)) throw bad('invalid_email'); if (!passwordForte(password, email)) throw bad('weak_password');
   const tipo = kind === 'acompanhada' ? 'acompanhada' : 'independente', acesso = tipo === 'acompanhada' ? 1 : 0;
   const em = email.trim().toLowerCase();
   if (!(list(env.SIGNUP_EMAILS).includes(em) || env.ALLOW_SIGNUP === '1')) throw forbid('signup_closed');
@@ -134,7 +141,7 @@ async function authLogin(env, req) {
 }
 
 async function authPassword(env, req, user) {
-  const { current, next } = await body(req); if (!passwordOk(next)) throw bad('weak_password');
+  const { current, next } = await body(req); if (!passwordForte(next, user.email)) throw bad('weak_password');
   const u = await env.DB.prepare('SELECT password_hash FROM users WHERE id = ?').bind(user.id).first();
   if (!(await checkPassword(String(current || ''), u && u.password_hash))) throw new HttpError(401, 'invalid_credentials');
   await env.DB.batch([env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(await hashPassword(env, next), user.id), env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id <> ? AND revoked_at IS NULL').bind(Date.now(), user.id, user.sid)]);

@@ -3528,3 +3528,24 @@ h3 {
   line-height: 1.35;
   margin-top: 2px;
 }
+.pw-req {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 3px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.pw-req li::before {
+  content: '○';
+  display: inline-block;
+  width: 18px;
+}
+.pw-req li.ok {
+  color: var(--olive-dark);
+}
+.pw-req li.ok::before {
+  content: '✓';
+  font-weight: 700;
+}

@@ -8647,7 +8647,8 @@
   const AUTH_ERR = {
     invalid_credentials: 'E-mail ou senha incorretos.',
     signup_closed: 'Este e-mail não está autorizado a criar conta.',
-    weak_password: 'A senha precisa ter pelo menos 8 caracteres.',
+    weak_password:
+      'Senha fraca: use 8 ou mais caracteres com letras e números, sem ser uma senha comum nem conter seu e-mail.',
     invalid_handle: 'Usuário inválido: use 3 a 24 letras minúsculas, números, ponto ou _.',
     handle_taken: 'Este nome de usuário já está em uso.',
     email_taken: 'Este e-mail já tem conta. Use “Entrar”.',
@@ -8757,11 +8758,12 @@
     ov.innerHTML = `<div class="obi au-card"><img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><div class="wordmark brand">juno</div><p class="au-tag">Suas finanças, em ordem.</p>
     <div class="au-tabs" role="tablist"><button type="button" role="tab" aria-selected="${!reg}" class="${reg ? '' : 'on'}" ${reg ? 'id="au-sw"' : ''}>Entrar</button><button type="button" role="tab" aria-selected="${reg}" class="${reg ? 'on' : ''}" ${reg ? '' : 'id="au-sw"'}>Criar conta</button></div>
     <p class="muted small au-sub">${reg ? 'Leva menos de um minuto.' : 'Seus dados ficam guardados com segurança e aparecem em qualquer aparelho.'}</p>
-    ${reg ? `<label class="au-cm"><input type="checkbox" id="au-cm" ${authTipo === 'acompanhada' ? 'checked' : ''}><span><b>Sou cliente da CM</b><small>A equipe da CM poderá acessar sua conta para ajudar. Você encerra quando quiser.</small></span></label>` : ''}
+    ${reg ? `<label class="au-cm"><input type="checkbox" id="au-cm" ${authTipo === 'acompanhada' ? 'checked' : ''}><span><b>Conta assessorada</b><small>Para clientes da CM</small></span></label>` : ''}
     <div id="au-social" class="au-social"></div>
     <form id="au-f" novalidate>
     <div class="field"><label>E-mail</label><input id="au-e" type="email" autocomplete="username" inputmode="email" autocapitalize="none" placeholder="voce@email.com" required></div>${reg ? '<div class="field"><label>Nome de usuário <em>(opcional)</em></label><input id="au-u" autocapitalize="none" autocomplete="off" placeholder="ana.silva" maxlength="24"><div class="small muted" style="margin-top:2px">Letras, números, ponto e _. Serve para outra pessoa te encontrar e vincular a casa.</div></div>' : ''}
-    <div class="field"><label>Senha</label><div class="pw"><input id="au-p" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="${reg ? 'Mínimo de 8 caracteres' : 'Sua senha'}" required><button type="button" class="pw-eye" id="au-eye" aria-label="Mostrar senha">${ICON.eye || 'ver'}</button></div>${reg ? '<div class="pw-meter" id="au-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="small muted" id="au-meter-t" style="margin-top:4px">Use 8 ou mais caracteres. Misturar letras, números e símbolos deixa mais forte.</div>' : ''}</div>
+    <div class="field"><label>Senha</label><div class="pw"><input id="au-p" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="${reg ? 'Mínimo de 8 caracteres' : 'Sua senha'}" required><button type="button" class="pw-eye" id="au-eye" aria-label="Mostrar senha">${ICON.eye || 'ver'}</button></div>${reg ? '<div class="pw-meter" id="au-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div><ul class="pw-req" id="au-req"><li data-r="len">8 ou mais caracteres</li><li data-r="mix">Letras e números</li><li data-r="ok">Não é uma senha comum nem contém seu e-mail</li></ul>' : ''}</div>
+    ${reg ? '<div class="field"><label>Confirmar senha</label><div class="pw"><input id="au-p2" type="password" autocomplete="new-password" placeholder="Digite a senha de novo" required></div><div class="small" id="au-match" style="margin-top:4px" aria-live="polite"></div></div>' : ''}
     <p class="neg small" id="au-err" role="alert" hidden></p><div class="actions"><button class="btn" id="au-ok" type="submit">${reg ? 'Criar conta e entrar' : 'Entrar'}</button></div></form>
     ${reg ? '<p class="small muted au-lgpd">Ao criar a conta, você concorda com o uso dos seus dados descrito na <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</p>' : ''}</div>`;
     const err = m => {
@@ -8784,23 +8786,61 @@
       $('#au-eye').setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha');
       $('#au-eye').classList.toggle('on', ver);
     };
-    if (reg)
-      $('#au-p').oninput = () => {
-        const n = forcaSenha($('#au-p').value),
-          v = $('#au-p').value;
-        $('#au-meter').dataset.n = v ? n : 0;
-        $('#au-meter-t').textContent = !v
-          ? 'Use 8 ou mais caracteres. Misturar letras, números e símbolos deixa mais forte.'
-          : v.length < 8
-            ? 'Ainda curta: faltam ' + (8 - v.length) + ' caracteres.'
-            : ['', 'Senha fraca', 'Senha razoável', 'Senha boa', 'Senha forte'][n] || 'Senha razoável';
+    const COMUNS = [
+      '12345678',
+      '123456789',
+      '1234567890',
+      '12341234',
+      '11111111',
+      '00000000',
+      'password',
+      'password1',
+      'senha123',
+      'senha1234',
+      'senhasenha',
+      'qwerty123',
+      'abc12345',
+      'abcd1234',
+      'brasil123',
+      'mudar123',
+      'juno1234',
+      'admin123',
+      'iloveyou1',
+      'senha@123',
+      'q1w2e3r4'
+    ];
+    const reqs = () => {
+      const p = $('#au-p').value,
+        l = ($('#au-e').value.split('@')[0] || '').toLowerCase();
+      return {
+        len: p.length >= 8,
+        mix: /[a-z]/i.test(p) && /\d/.test(p),
+        ok: !!p && !COMUNS.includes(p.toLowerCase()) && !(l.length >= 4 && p.toLowerCase().includes(l))
       };
+    };
+    const confere = () => {
+      const r = reqs(),
+        p = $('#au-p').value,
+        p2 = $('#au-p2').value;
+      ov.querySelectorAll('#au-req li').forEach(li => li.classList.toggle('ok', !!p && r[li.dataset.r]));
+      $('#au-meter').dataset.n = p ? forcaSenha(p) : 0;
+      const m = $('#au-match');
+      m.textContent = !p2 ? '' : p === p2 ? 'As senhas conferem.' : 'As senhas não são iguais.';
+      m.className = 'small ' + (!p2 ? '' : p === p2 ? 'pos' : 'neg');
+      return r.len && r.mix && r.ok && p === p2;
+    };
+    if (reg) {
+      ['#au-p', '#au-p2', '#au-e'].forEach(s => ($(s).oninput = confere));
+      $('#au-eye').addEventListener('click', () => ($('#au-p2').type = $('#au-p').type));
+    }
     authSocialInit(ov, err);
     $('#au-f').onsubmit = async e => {
       e.preventDefault();
       const em = $('#au-e').value.trim(),
         pw = $('#au-p').value;
       if (!em || !pw) return err(AUTH_ERR.invalid_input);
+      if (reg && !confere())
+        return err($('#au-p2').value !== pw ? 'As senhas não são iguais.' : AUTH_ERR.weak_password);
       const b = $('#au-ok');
       b.disabled = true;
       b.textContent = reg ? 'Criando…' : 'Entrando…';
@@ -8910,7 +8950,7 @@
   SUBS.conta = () => {
     const u = SYNC.user() || {};
     return `<h3 style="margin-bottom:10px">Conta e sincronização</h3>
-  <div class="card"><div class="item" style="cursor:default"><div class="mid"><b>${esc(u.email || '')}</b><span>${u.handle ? '@' + esc(u.handle) + ' · ' : ''}${u.kind === 'acompanhada' ? 'Cliente CM · ' : ''}Plano ${u.plan === 'pro' ? 'Pro' : 'Gratuito'}</span></div><button class="btn sm ghost" data-act="handleset">${u.handle ? 'Trocar usuário' : 'Criar usuário'}</button></div>
+  <div class="card"><div class="item" style="cursor:default"><div class="mid"><b>${esc(u.email || '')}</b><span>${u.handle ? '@' + esc(u.handle) + ' · ' : ''}${u.kind === 'acompanhada' ? 'Conta assessorada · ' : ''}Plano ${u.plan === 'pro' ? 'Pro' : 'Gratuito'}</span></div><button class="btn sm ghost" data-act="handleset">${u.handle ? 'Trocar usuário' : 'Criar usuário'}</button></div>
     <p class="small sync-line" style="margin:8px 0">${syncTexto()}</p>
     <div class="actions"><button class="btn" data-act="syncnow">Sincronizar agora</button></div></div>
   <div class="card"><h3>Acesso da CM à sua conta</h3><p class="small muted">${u.cm_access ? 'A equipe da CM pode abrir os seus dados para acompanhar e ajudar. Cada acesso fica registrado. Você pode encerrar quando quiser.' : 'Hoje só você acessa os seus dados. Se quiser que a CM acompanhe a sua conta, ative o compartilhamento.'}</p>
@@ -9936,7 +9976,7 @@
     'data-to="clientes"',
     'user',
     'Clientes da CM',
-    'Abrir contas de clientes',
+    'Abrir contas assessoradas',
     () => REMOTE && !AS && SYNC.user() && SYNC.user().cm
   ]);
   SUBS.clientes = () => {
