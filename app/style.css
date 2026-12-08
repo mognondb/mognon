@@ -3812,3 +3812,19 @@ button:focus-visible,
 .orc-risco {
   border-left: 3px solid var(--gold);
 }
+
+/* descrição completa: quebra em até 3 linhas em vez de cortar com reticências */
+.item .mid b,
+.ir-d {
+  white-space: normal;
+  overflow: hidden;
+  text-overflow: clip;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.ir-top {
+  align-items: flex-start;
+}
