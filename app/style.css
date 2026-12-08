@@ -3828,3 +3828,63 @@ button:focus-visible,
 .ir-top {
   align-items: flex-start;
 }
+
+/* seletor de categoria com busca */
+.catb {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: var(--card);
+  border: 1px solid var(--line, #ddd);
+  border-radius: var(--radius-sm, 12px);
+}
+.catb i {
+  font-style: normal;
+  color: var(--muted);
+}
+.catp {
+  margin-top: 6px;
+  border: 1px solid var(--line, #ddd);
+  border-radius: var(--radius-sm, 12px);
+  background: var(--card);
+  overflow: hidden;
+}
+.catp input {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line, #ddd);
+  border-radius: 0;
+}
+.catp-l {
+  max-height: 34vh;
+  overflow-y: auto;
+}
+.catp-g {
+  padding: 8px 12px 2px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.catp-o {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  text-align: left;
+  font: inherit;
+  background: none;
+  border: 0;
+}
+.catp-o.on {
+  color: var(--olive);
+  font-weight: 600;
+}
+.catp-o.novo {
+  color: var(--gold);
+}
