@@ -4348,12 +4348,19 @@
         return p.y * 12 + p.m;
       };
     db.dividas.forEach(dv => {
-      const ancs = db.tx.filter(x => x.divida === dv.id && x.parc).sort((x, y) => x.parc.n - y.parc.n),
-        an = ancs[0];
-      if (!an) return;
-      const m0 = an.recMes || an.comp || an.data.slice(0, 7),
-        n = an.parc.n - (ym12(m0) - ym12(mk));
-      if (!(n >= 1 && n < an.parc.n)) return;
+      const an = db.tx.filter(x => x.divida === dv.id && x.parc).sort((x, y) => x.parc.n - y.parc.n)[0];
+      let n0, m0;
+      if (an) {
+        n0 = an.parc.n;
+        m0 = an.recMes || an.comp || an.data.slice(0, 7);
+      } else {
+        /* sem lançamento da parcela: parte da próxima parcela em aberto */
+        const c0 = curKey();
+        m0 = db.tx.some(x => x.divida === dv.id && x.recMes === c0) ? keyAdd(c0, 1) : c0;
+        n0 = divPagas(dv) + 1;
+      }
+      const n = n0 - (ym12(m0) - ym12(mk));
+      if (!(n >= 1 && n < n0 && n <= dv.parcelas)) return;
       if (db.tx.some(x => x.parc && x.parc.n === n && x.parc.m === dv.parcelas && x.desc.startsWith(dv.nome)))
         return;
       out.push({
@@ -4412,6 +4419,7 @@
       : [nova(cat0, ''), nova(want === 'in' ? 'extra' : 'outros', '')];
     const cand = abertos()
         .filter(i => i.tipo === want)
+        .filter(i => !(mk < curKey() && i.key > mk))
         .concat(want === 'out' ? parcelasAnteriores(mk) : []),
       orig = rows
         .filter(r => r.link)
@@ -4424,7 +4432,10 @@
           cat: r.cat,
           link: r.link
         })),
-      lista = [...orig, ...cand.filter(i => !orig.some(o => o.id === i.id))];
+      lista = [
+        ...orig,
+        ...cand.filter(i => !orig.some(o => o.id === i.id)).sort((x, y) => !!y.ant - !!x.ant)
+      ];
     const sug = () => (rows.some(r => r.link) ? null : combinaAbertos(cand, Math.round(total * 100)));
     const rowDe = it =>
       it.ant
