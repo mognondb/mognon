@@ -3220,3 +3220,90 @@ h3 {
   outline: 2px solid var(--olive-dark);
   outline-offset: -1px;
 }
+
+/* O que falta? — versão enxuta */
+.ls-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.ls-head h3 {
+  margin: 0;
+}
+.ls-opc {
+  border: 0;
+  background: transparent;
+  font-size: 24px;
+  line-height: 1;
+  color: var(--olive-dark);
+  padding: 4px 10px;
+}
+.ls-add .btn {
+  width: 46px;
+  padding: 0;
+  font-size: 22px;
+}
+.ls-box {
+  background: #fff;
+  border-radius: 14px;
+  box-shadow: var(--shadow, 0 1px 3px rgba(16, 35, 58, 0.08));
+  overflow: hidden;
+}
+.ls-box .ls-item {
+  padding: 0;
+  gap: 0;
+}
+.ls-box .ls-check {
+  flex: 1;
+  width: auto;
+  height: 44px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 4px 0 16px;
+  text-align: left;
+  font: inherit;
+}
+.ls-box .ls-check b {
+  font-weight: 500;
+  color: var(--muted, #6b7a8a);
+}
+.ls-box .ls-check small {
+  font-weight: 400;
+}
+.ls-st {
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+  background: var(--gold, #c97a1e);
+  border-radius: 99px;
+  padding: 2px 9px;
+}
+.ls-st:empty {
+  display: none;
+}
+.ls-item.falta {
+  background: color-mix(in srgb, var(--gold, #c97a1e) 9%, #fff);
+}
+.ls-item.falta .ls-check b {
+  color: var(--heading, #10233a);
+  font-weight: 600;
+}
+.ls-item.falta .ls-mid b {
+  text-decoration: none;
+}
+.ls-x {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--muted, #6b7a8a);
+  font-size: 20px;
+  opacity: 0.55;
+}
