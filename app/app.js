@@ -4340,6 +4340,36 @@
         db.dividas = db.dividas.filter(d => d.id !== did);
     });
   }
+  /** Parcelas de meses anteriores ao que foi lançado: se a 4/10 está lançada em dezembro, em novembro é a 3/10, em outubro a 2/10. */
+  function parcelasAnteriores(mk) {
+    const out = [],
+      ym12 = k => {
+        const p = keyParts(k);
+        return p.y * 12 + p.m;
+      };
+    db.dividas.forEach(dv => {
+      const ancs = db.tx.filter(x => x.divida === dv.id && x.parc).sort((x, y) => x.parc.n - y.parc.n),
+        an = ancs[0];
+      if (!an) return;
+      const m0 = an.recMes || an.comp || an.data.slice(0, 7),
+        n = an.parc.n - (ym12(m0) - ym12(mk));
+      if (!(n >= 1 && n < an.parc.n)) return;
+      if (db.tx.some(x => x.parc && x.parc.n === n && x.parc.m === dv.parcelas && x.desc.startsWith(dv.nome)))
+        return;
+      out.push({
+        id: `ant|${dv.id}|${n}`,
+        key: mk,
+        data: mk + '-' + String(Math.min(dv.dia || 1, 28)).padStart(2, '0'),
+        nome: dv.nome,
+        valor: dv.valorParcela,
+        tipo: 'out',
+        cat: dv.cat || 'divida',
+        link: null,
+        ant: { n, m: dv.parcelas }
+      });
+    });
+    return out;
+  }
   /** Quebra um lançamento (ex.: um PIX) em vários, cada um com categoria, competência e vencimento. Também edita uma quebra existente. */
   function quebraSheet(id) {
     const t0 = db.tx.find(x => x.id === id);
@@ -4375,12 +4405,14 @@
           cat: x.cat,
           comp: x.comp || x.data.slice(0, 7),
           venc: x.venc || x.data,
-          rc: rcDeTx(x),
+          rc: { ...rcDeTx(x), ...(x.ant ? { ant: true } : {}) },
           link: linkDe(x),
           item: linkDe(x) ? `rec|${x.rec || x.divida}|${x.recMes}` : null
         }))
       : [nova(cat0, ''), nova(want === 'in' ? 'extra' : 'outros', '')];
-    const cand = abertos().filter(i => i.tipo === want),
+    const cand = abertos()
+        .filter(i => i.tipo === want)
+        .concat(want === 'out' ? parcelasAnteriores(mk) : []),
       orig = rows
         .filter(r => r.link)
         .map(r => ({
@@ -4394,6 +4426,28 @@
         })),
       lista = [...orig, ...cand.filter(i => !orig.some(o => o.id === i.id))];
     const sug = () => (rows.some(r => r.link) ? null : combinaAbertos(cand, Math.round(total * 100)));
+    const rowDe = it =>
+      it.ant
+        ? {
+            desc: it.nome,
+            valor: br(it.valor),
+            cat: it.cat,
+            comp: it.key,
+            venc: it.data,
+            rc: { ...RC0(), parc: true, pn: it.ant.n, pm: it.ant.m, ant: true },
+            link: null,
+            item: it.id
+          }
+        : {
+            desc: it.nome,
+            valor: br(it.valor),
+            cat: it.cat,
+            comp: it.key,
+            venc: it.data,
+            rc: RC0(),
+            link: it.link,
+            item: it.id
+          };
     const semBranco = () => {
       rows = rows.filter(r => r.desc.trim() || num(r.valor) || r.link);
     };
@@ -4424,12 +4478,12 @@
       <p class="small muted">Divida em quantos lançamentos precisar. O saldo da conta não muda: só a identificação. Escolha para cada um a categoria, o mês de competência e o vencimento.</p>
       ${
         lista.length
-          ? `<div class="card abcard" id="q-ab"><b>Contas em aberto</b><div class="small muted" style="margin:2px 0 6px">Marque as que fazem parte deste lançamento: elas entram na quebra e recebem baixa.</div>${(() => {
+          ? `<div class="card abcard" id="q-ab"><b>Contas em aberto e parcelas do mês</b><div class="small muted" style="margin:2px 0 6px">Marque as que fazem parte deste lançamento: elas entram na quebra. As contas em aberto recebem baixa; as parcelas de meses anteriores (ex.: 3/10 se a 4/10 já está em dezembro) são lançadas como parcela daquele mês.</div>${(() => {
               const s = sug();
               return s
                 ? `<button type="button" class="btn ghost sm" id="q-sug" style="margin-bottom:6px">Usar combinação que fecha ${brl(total)}: ${esc(s.map(i => i.nome).join(' + '))}</button>`
                 : '';
-            })()}<div style="max-height:300px;overflow-y:auto">${lista.map(it => `<label class="chk qab"><input type="checkbox" data-qab="${esc(it.id)}" ${rows.some(r => r.item === it.id) ? 'checked' : ''}><span class="qab-n">${esc(it.nome)}<small class="muted"> · vence ${fmtD(it.data)}${it.data < TODAY ? ' (atrasada)' : ''}</small></span><b>${brl(it.valor)}</b></label>`).join('')}</div></div>`
+            })()}<div style="max-height:300px;overflow-y:auto">${lista.map(it => `<label class="chk qab"><input type="checkbox" data-qab="${esc(it.id)}" ${rows.some(r => r.item === it.id) ? 'checked' : ''}><span class="qab-n">${esc(it.nome)}<small class="muted">${it.ant ? ` · parcela ${it.ant.n}/${it.ant.m} deste mês` : ` · vence ${fmtD(it.data)}${it.data < TODAY ? ' (atrasada)' : ''}`}</small></span><b>${brl(it.valor)}</b></label>`).join('')}</div></div>`
           : ''
       }
       ${rows
@@ -4454,16 +4508,7 @@
             if (!it) return;
             if (c.checked) {
               semBranco();
-              rows.push({
-                desc: it.nome,
-                valor: br(it.valor),
-                cat: it.cat,
-                comp: it.key,
-                venc: it.data,
-                rc: RC0(),
-                link: it.link,
-                item: it.id
-              });
+              rows.push(rowDe(it));
             } else rows = rows.filter(r => r.item !== it.id);
             if (!rows.length) rows = [nova(cat0, ''), nova(want === 'in' ? 'extra' : 'outros', '')];
             draw();
@@ -4474,18 +4519,7 @@
         sg.onclick = () => {
           ler();
           semBranco();
-          sug().forEach(it =>
-            rows.push({
-              desc: it.nome,
-              valor: br(it.valor),
-              cat: it.cat,
-              comp: it.key,
-              venc: it.data,
-              rc: RC0(),
-              link: it.link,
-              item: it.id
-            })
-          );
+          sug().forEach(it => rows.push(rowDe(it)));
           draw();
         };
       rows.forEach((r, i) => {
@@ -4619,18 +4653,20 @@
         ps.forEach((p, i) => {
           const r = p.link
             ? { f: { ...p.link }, futuras: 0 }
-            : rcCriar(p.rc, {
-                desc: p.desc.trim(),
-                v: p.v,
-                cat: p.cat,
-                conta: t0.conta,
-                tipo: want,
-                data: t0.data,
-                venc: p.venc,
-                comp: p.comp,
-                origem: g,
-                i
-              });
+            : p.rc.ant && p.rc.parc
+              ? { f: { parc: { n: +p.rc.pn, m: +p.rc.pm }, ant: 1 }, futuras: 0 }
+              : rcCriar(p.rc, {
+                  desc: p.desc.trim(),
+                  v: p.v,
+                  cat: p.cat,
+                  conta: t0.conta,
+                  tipo: want,
+                  data: t0.data,
+                  venc: p.venc,
+                  comp: p.comp,
+                  origem: g,
+                  i
+                });
           futuras += r.futuras;
           db.tx.push({
             id: 't' + Date.now() + 'q' + i,
