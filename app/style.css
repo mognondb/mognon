@@ -3940,3 +3940,35 @@ button:focus-visible,
 .calc-box {
   margin: 8px 0 4px;
 }
+
+/* orçamento: seções, ferramentas e comprometido */
+.orc-sec {
+  margin: 26px 4px 10px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.sugbar.solid {
+  border-style: solid;
+  border-color: var(--border);
+}
+.sugbar.solid .ic {
+  background: var(--olive);
+}
+.orc-acts {
+  margin: 14px 0 6px;
+}
+.orc-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 7px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--gold) 18%, transparent);
+  color: var(--gold);
+  font-size: 0.7rem;
+  font-weight: 600;
+  font-style: normal;
+  white-space: nowrap;
+}
