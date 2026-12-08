@@ -2102,7 +2102,7 @@
     <div class="field"><label>Banco ou instituição</label>${bankPicker('a', a ? a.banco : '')}</div>
     <div class="field"><label>Tipo</label><select id="a-tipo">${opts(Object.entries(TIPOS), a ? a.tipo : 'corrente')}</select></div>
     <div class="field"><label>Saldo inicial</label><input id="a-ini" inputmode="decimal" placeholder="0,00" value="${a ? String(a.inicial).replace('.', ',') : ''}"></div>
-    <div id="a-vale" ${a && a.tipo === 'beneficio' ? '' : 'hidden'}><div class="two"><div class="field"><label>Crédito mensal do vale</label><input id="a-vm" inputmode="decimal" placeholder="Ex.: 900,00" value="${a && a.vm ? String(a.vm).replace('.', ',') : ''}"></div><div class="field"><label>Dia do crédito</label><select id="a-vd">${opts(
+    <div id="a-vale" ${a && a.tipo === 'beneficio' ? '' : 'hidden'}><div class="two"><div class="field"><label>Crédito mensal</label><input id="a-vm" inputmode="decimal" placeholder="Ex.: 900,00" value="${a && a.vm ? String(a.vm).replace('.', ',') : ''}"></div><div class="field"><label>Dia do crédito</label><select id="a-vd">${opts(
       Array.from({ length: 31 }, (_, i) => [i + 1, 'Dia ' + (i + 1)]),
       a && a.vd ? a.vd : 5
     )}</select></div></div><div class="small muted" style="margin:-4px 0 8px">O vale só vale para alimentação (mercado e restaurantes). Ele fica fora do seu saldo livre e o app avisa se o saldo não chegar até o próximo crédito.</div></div>
