@@ -2101,7 +2101,7 @@
     <div class="field"><label>Nome da conta</label><input id="a-nome" placeholder="Ex.: Conta Corrente" value="${a ? esc(a.nome) : ''}"></div>
     <div class="field"><label>Banco ou instituição</label>${bankPicker('a', a ? a.banco : '')}</div>
     <div class="field"><label>Tipo</label><select id="a-tipo">${opts(Object.entries(TIPOS), a ? a.tipo : 'corrente')}</select></div>
-    <div class="field"><label>Saldo inicial</label><input id="a-ini" inputmode="decimal" placeholder="0,00" value="${a ? String(a.inicial).replace('.', ',') : ''}"></div>
+    <div class="field"><label>Saldo inicial</label><input id="a-ini" inputmode="decimal" placeholder="0,00" value="${a ? String(a.inicial).replace('.', ',') : ''}"></div>${a ? `<div style="margin:-6px 0 12px"><button type="button" class="chipb" id="a-fin">Definir pelo saldo final (o que o banco mostra hoje)</button><div id="a-finbox" hidden style="margin-top:8px"><div class="field" style="margin-bottom:6px"><label>Saldo final no banco</label><input id="a-fv" inputmode="decimal" placeholder="0,00"></div><div class="small muted" id="a-fh"></div><button type="button" class="btn ghost sm" id="a-fu" style="margin-top:6px">Calcular saldo inicial</button></div></div>` : ''}
     <div id="a-vale" ${a && a.tipo === 'beneficio' ? '' : 'hidden'}><div class="two"><div class="field"><label>Crédito mensal</label><input id="a-vm" inputmode="decimal" placeholder="Ex.: 900,00" value="${a && a.vm ? String(a.vm).replace('.', ',') : ''}"></div><div class="field"><label>Dia do crédito</label><select id="a-vd">${opts(
       Array.from({ length: 31 }, (_, i) => [i + 1, 'Dia ' + (i + 1)]),
       a && a.vd ? a.vd : 5
@@ -2120,6 +2120,25 @@
     }
     <div class="field"><label>Cor de identificação</label>${swatches(cor)}</div>
     <div class="actions">${a ? '<button class="btn danger" id="a-del">Excluir</button>' : ''}<button class="btn" id="a-ok">Salvar</button></div>`);
+    const fin = $('#a-fin');
+    if (fin) {
+      const mov = Math.round(sum(db.tx.filter(t => t.conta === a.id)) * 100) / 100;
+      fin.onclick = () => {
+        $('#a-finbox').hidden = !$('#a-finbox').hidden;
+        calcPlugAll($('#a-finbox'));
+        $('#a-fh').textContent =
+          `Movimentações já lançadas nesta conta: ${brl(mov)}. O saldo inicial será o saldo final menos esse valor.`;
+        $('#a-fv').focus();
+      };
+      $('#a-fu').onclick = () => {
+        const f = num($('#a-fv').value);
+        if (isNaN(f)) return toast('Informe o saldo final');
+        const ini = Math.round((f - mov) * 100) / 100;
+        $('#a-ini').value = String(ini).replace('.', ',');
+        $('#a-fh').innerHTML =
+          `Saldo inicial: <b>${brl(ini)}</b> (${brl(f)} ${mov < 0 ? '+' : '−'} ${brl(Math.abs(mov))}). Toque em Salvar para aplicar.`;
+      };
+    }
     wireSw(c => (cor = c));
     wireBank('a', b => {
       if (b) {
