@@ -3249,7 +3249,7 @@
         ${S.modo === 'rachar' ? `<div class="field"><label>Dividida entre quantas pessoas (incluindo você)</label><input type="number" min="2" max="30" id="f-nr" value="${S.nr}"><div class="small muted" id="rprev"></div></div><div class="field"><label>Sua parte em R$ (opcional)</label><input id="f-minha" inputmode="decimal" placeholder="Em branco = divisão igual" value="${esc(S.minha)}"><div class="small muted">Preencha se a divisão não for igual. O restante é o que os outros devem te devolver, em qualquer proporção.</div></div>` : ''}${parts}`
             : '';
         body = `${valor}<div class="field"><label>Descrição</label><input id="f-desc" placeholder="Ex.: Uber, Mercado, Salário" value="${esc(S.desc)}"></div>
-      <div class="field"><label>Categoria${S.modo === 'parts' ? ' principal' : ''}</label><select id="f-cat">${catOpts(want, S.cat)}<option value="__nova" disabled>──────────</option>${want === 'out' ? '<option value="__sub">+ Nova subcategoria…</option>' : ''}<option value="__cat">+ ${want === 'out' ? 'Nova categoria (grupo)' : 'Nova categoria'}…</option></select></div>${S.nova ? novaCatPanel(S, want) : ''}
+      <div class="field"><label>Categoria${S.modo === 'parts' ? ' principal' : ''}</label><input id="f-catq" type="search" autocomplete="off" placeholder="Buscar categoria…" style="margin-bottom:6px"><select id="f-cat">${catOpts(want, S.cat)}<option value="__nova" disabled>──────────</option>${want === 'out' ? '<option value="__sub">+ Nova subcategoria…</option>' : ''}<option value="__cat">+ ${want === 'out' ? 'Nova categoria (grupo)' : 'Nova categoria'}…</option></select></div>${S.nova ? novaCatPanel(S, want) : ''}
       <div class="field"><label>${S.tipo === 'in' ? 'Conta de destino' : 'Pago com'}</label><select id="f-forma">${formaOpts}</select></div>
       ${isCard ? `<div class="field"><label>Parcelas</label><select id="f-n">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${+S.n === i + 1 ? 'selected' : ''}>${i ? i + 1 + 'x' : 'À vista (1x)'}</option>`).join('')}</select></div>` : ''}
       ${isCard && card && card.adicionais && card.adicionais.length ? `<div class="field"><label>Quem usou o cartão</label><select id="f-portador">${opts([['', 'Titular'], ...card.adicionais.map(a => [a.id, 'Adicional — ' + a.nome])], S.portador)}</select></div>` : ''}
@@ -3294,7 +3294,62 @@
       ${editing ? '' : `<div class="seg" id="seg"><button class="out ${S.tipo === 'out' ? 'on' : ''}" data-t="out">Despesa</button><button class="in ${S.tipo === 'in' ? 'on' : ''}" data-t="in">Receita</button><button class="${S.tipo === 'transf' ? 'on' : ''}" data-t="transf">Transferir</button><button class="${S.tipo === 'ini' ? 'on' : ''}" data-t="ini">Saldo inicial</button></div>`}
       ${cp && cp.n > 1 ? `<p class="small muted" style="margin:-4px 0 10px">Compra parcelada em ${cp.n}x${cp.ant ? ' (parcelas antecipadas)' : ''}. Alterar valor, parcelas ou data refaz todas as parcelas.</p>` : ''}${src && src.reembolsado ? '<p class="small pos" style="margin:-4px 0 10px">Reembolso já recebido.</p>' : ''}${body}
       ${extras ? `<div class="xrow">${extras}</div>` : ''}<div class="actions">${editing ? '<button class="btn danger" id="f-del">Excluir</button>' : ''}<button class="btn" id="f-ok">${S.tipo === 'transf' ? 'Transferir' : 'Salvar'}</button></div>`);
-      const fc = $('#f-cat');
+      const fc = $('#f-cat'),
+        fq = $('#f-catq');
+      if (fc && fq) {
+        /* busca por texto: filtra as opções (e os grupos) enquanto digita */
+        const todas = [...fc.children].map(n => n.cloneNode(true)),
+          restaura = sel => {
+            fc.replaceChildren(...todas.map(n => n.cloneNode(true)));
+            fc.size = 1;
+            fc.value = sel;
+          };
+        fq.oninput = () => {
+          const q = impNorm(fq.value);
+          if (!q) return restaura(fc.value);
+          const atual = fc.value,
+            achou = [];
+          todas.forEach(n => {
+            if (n.tagName === 'OPTGROUP') {
+              const g = impNorm(n.label),
+                ops = [...n.children].filter(o => g.includes(q) || impNorm(o.textContent).includes(q));
+              if (ops.length) {
+                const c = n.cloneNode(false);
+                ops.forEach(o => c.appendChild(o.cloneNode(true)));
+                achou.push(c);
+              }
+            } else if (n.value && !n.value.startsWith('__') && impNorm(n.textContent).includes(q))
+              achou.push(n.cloneNode(true));
+          });
+          if (!achou.length) {
+            const o = document.createElement('option');
+            o.textContent = 'Nenhuma categoria encontrada';
+            o.disabled = true;
+            fc.replaceChildren(o);
+            fc.size = 1;
+            return;
+          }
+          fc.replaceChildren(...achou);
+          const ops = [...fc.querySelectorAll('option')];
+          fc.size = Math.min(7, ops.length + fc.querySelectorAll('optgroup').length);
+          const mantem = ops.find(o => o.value === atual) || ops[0];
+          fc.value = mantem.value;
+        };
+        fq.onkeydown = e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            fq.value = '';
+            restaura(fc.value);
+          }
+        };
+        fc.addEventListener('change', () => {
+          if (fq.value && fc.value && !fc.value.startsWith('__')) {
+            const v = fc.value;
+            fq.value = '';
+            restaura(v);
+          }
+        });
+      }
       if (fc)
         fc.onchange = () => {
           if (fc.value === '__sub' || fc.value === '__cat') {
