@@ -3649,5 +3649,39 @@ button:focus-visible,
 }
 
 /* quadros de resumo: rótulo no topo e valor sempre alinhado na base */
-.tiles>div{display:flex;flex-direction:column;justify-content:space-between;gap:4px}
-.tiles>div>span{line-height:1.2}
+.tiles > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+}
+.tiles > div > span {
+  line-height: 1.2;
+}
+
+.chip[data-act='fcatsheet'] {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 0 1 auto;
+}
+
+.alert {
+  position: relative;
+}
+.alert .alx {
+  margin-left: auto;
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.6;
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.alert .alx:hover {
+  opacity: 1;
+}
