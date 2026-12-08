@@ -1049,7 +1049,18 @@
   const pessoaNome = id =>
     id === 'comum' ? 'Compartilhado' : (db.pessoas.find(p => p.id === id) || {}).nome || '';
   /* valor efetivo: considera rateio (só a minha parte) e estorno (reduz despesa) */
-  const eff = t => t.valor * ((t.valor < 0 || t.estorno) && t.rachar > 1 ? 1 / t.rachar : 1);
+  /* Rateio: enquanto os outros não devolvem, tudo saiu do seu bolso; cada reembolso recebido reduz o seu gasto até sobrar só a sua parte. */
+  const racFrac = t => {
+    if (t.valor >= 0 || t.estorno) return 0;
+    const src = rachaSrc(t.id);
+    if (!src || !(src.rachar > 1)) return 0;
+    const f = rachaFalta(src);
+    return f > 0 ? Math.min(1, rachaResta(src) / f) : 0;
+  };
+  const eff = t =>
+    t.rachar > 1 && (t.valor < 0 || t.estorno)
+      ? t.valor * (1 / t.rachar + (1 - 1 / t.rachar) * racFrac(t))
+      : t.valor;
   const rd = l => {
     let r = 0,
       d = 0;
@@ -1191,7 +1202,9 @@
     }
     const quem = db.prefs.familia && !t.previsto ? ` · ${esc(pessoaNome(quemOf(t)))}` : '';
     const tg =
-      (t.rachar > 1 ? `<u>dividido por ${t.rachar}</u>` : '') +
+      (t.rachar > 1
+        ? `<u>dividido por ${t.rachar}${racFrac(t) > 0 ? ' · aguardando reembolso' : ''}</u>`
+        : '') +
       (t.parts ? '<u>dividido em categorias</u>' : '') +
       (t.conc ? '<u>quebrado</u>' : '') +
       (t.parc ? `<u>parcela ${t.parc.n}/${t.parc.m}</u>` : '') +
@@ -1205,9 +1218,34 @@
       (t.anexo ? `<u>${ICON.clip} comprovante</u>` : '');
     const v =
       t.rachar > 1 && t.valor < 0
-        ? `<div class="val">${sg}${brl(Math.abs(t.valor))}<small>sua parte ${brl(Math.abs(t.valor) / t.rachar)}</small></div>`
+        ? `<div class="val">${sg}${brl(Math.abs(t.valor))}${racFrac(t) > 0 ? `<small class="neg">a receber ${brl(Math.abs(t.valor) * (1 - 1 / t.rachar) * racFrac(t))}</small>` : `<small>sua parte ${brl(Math.abs(t.valor) / t.rachar)}</small>`}</div>`
         : `<div class="val ${cls}">${sg}${brl(Math.abs(t.valor))}</div>`;
     return `<div class="item" ${act}>${av}<div class="mid"><b>${esc(t.desc)}</b><span>${sub}${quem}</span>${tg ? `<span class="tags">${tg}</span>` : ''}</div>${v}${extra}</div>`;
+  };
+  /* lançamento quebrado: uma linha com o total e o fornecedor; os pedaços podem ser recolhidos */
+  const qFechados = new Set();
+  ACT.qtoggle = (b, d) => {
+    if (qFechados.has(d.q)) qFechados.delete(d.q);
+    else qFechados.add(d.q);
+  };
+  const itensDoDia = itens => {
+    const vistos = new Set(),
+      out = [];
+    itens.forEach(t => {
+      if (!t.conc || t.previsto) return out.push(txItem(t));
+      if (vistos.has(t.conc)) return;
+      vistos.add(t.conc);
+      const todos = db.tx.filter(x => x.conc === t.conc && x.data === t.data),
+        vis = itens.filter(x => x.conc === t.conc),
+        tot = sum(todos),
+        fechado = qFechados.has(t.conc),
+        o = origemOf(t);
+      out.push(
+        `<div class="item qhead" data-act="qtoggle" data-q="${t.conc}" role="button" aria-expanded="${!fechado}"><div class="dot" style="background:#9c8f7a">${fechado ? '▸' : '▾'}</div><div class="mid"><b>${esc(t.concDesc || t.desc)}</b><span>Quebrado em ${todos.length}${o ? ' · ' + dotc(o.cor) + esc(o.nome) : ''} · ${fechado ? 'toque para ver as partes' : 'toque para recolher'}</span></div><div class="val ${tot > 0 ? 'pos' : ''}">${tot > 0 ? '+' : '−'}${brl(Math.abs(tot))}</div></div>`
+      );
+      if (!fechado) out.push(`<div class="qfilhos">${vis.map(txItem).join('')}</div>`);
+    });
+    return out.join('');
   };
   const chipsFiltro = () => {
     if (acc !== 'all' && !(acc.startsWith('a:') ? accOf(acc.slice(2)) : cardOf(acc.slice(2)))) acc = 'all';
@@ -1568,7 +1606,7 @@
       .map(({ d, l: itens }) => {
         const net = sum(itens.filter(t => !t.previsto && isFlux(t))),
           sd = comSaldo && cont.length && d <= TODAY ? saldoAte(d) : null;
-        return `<section class="dia"><div class="day"><span>${fmtDay(d)}${sd != null ? ` <small class="sdia">saldo ${brl(sd)}</small>` : ''}</span>${net ? `<em class="${net > 0 ? 'pos' : ''}">${net > 0 ? '+' : '−'}${brl(Math.abs(net))}</em>` : ''}</div><div class="mlist">${itens.map(txItem).join('')}</div></section>`;
+        return `<section class="dia"><div class="day"><span>${fmtDay(d)}${sd != null ? ` <small class="sdia">saldo ${brl(sd)}</small>` : ''}</span>${net ? `<em class="${net > 0 ? 'pos' : ''}">${net > 0 ? '+' : '−'}${brl(Math.abs(net))}</em>` : ''}</div><div class="mlist">${itensDoDia(itens)}</div></section>`;
       })
       .join('');
     return `${chipsFiltro()}${showSearch || busca ? `<input class="search" id="q" placeholder="Buscar por descrição, categoria ou #tag" value="${esc(busca)}">` : ''}

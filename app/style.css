@@ -3636,3 +3636,14 @@ button:focus-visible,
   opacity: 0.85;
   margin-left: 4px;
 }
+
+.qhead {
+  cursor: pointer;
+}
+.qfilhos {
+  margin: 0 0 4px 22px;
+  border-left: 2px solid var(--border);
+}
+.qfilhos .item {
+  box-shadow: none;
+}
