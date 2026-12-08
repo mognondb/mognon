@@ -114,12 +114,12 @@
   };
   const meiOn = () => isPro() && !!(db && db.mei && db.mei.ativo);
   const ALL_CATS = [
-    { id: 'salario', nome: 'Salário', cor: '#4f7a4a', tipo: 'in' },
+    { id: 'salario', nome: 'Salário', cor: '#2b8a66', tipo: 'in' },
     { id: 'rendim', nome: 'Rendimentos', cor: '#7d9a6b', tipo: 'in' },
     { id: 'extra', nome: 'Renda extra', cor: '#a3b18a', tipo: 'in' },
     { id: 'vale', nome: 'Vale alimentação/refeição', cor: '#c9a66b', tipo: 'in' },
-    { id: 'moradia', nome: 'Moradia', cor: '#3f4c39', tipo: 'out', limite: 3200 },
-    { id: 'mercado', nome: 'Mercado', cor: '#b18a52', tipo: 'out', limite: 1500 },
+    { id: 'moradia', nome: 'Moradia', cor: '#16405a', tipo: 'out', limite: 3200 },
+    { id: 'mercado', nome: 'Mercado', cor: '#c97a1e', tipo: 'out', limite: 1500 },
     { id: 'restaur', nome: 'Restaurantes', cor: '#c9a66b', tipo: 'out', limite: 700 },
     { id: 'transp', nome: 'Transporte', cor: '#6b7d8a', tipo: 'out', limite: 600 },
     { id: 'saude', nome: 'Saúde', cor: '#b5838d', tipo: 'out', limite: 900 },
@@ -128,14 +128,14 @@
     { id: 'assin', nome: 'Assinaturas', cor: '#8a9a7b', tipo: 'out', limite: 250 },
     { id: 'compras', nome: 'Compras', cor: '#9c8f7a', tipo: 'out', limite: 1000 },
     { id: 'outros', nome: 'Outros', cor: '#c4bcae', tipo: 'out', limite: 300 },
-    { id: 'divida', nome: 'Dívidas e financiamentos', cor: '#a4553f', tipo: 'out', limite: 1000 },
+    { id: 'divida', nome: 'Dívidas e financiamentos', cor: '#c0433b', tipo: 'out', limite: 1000 },
     { id: 'invest', nome: 'Aplicações', cor: '#2f6f8f', tipo: 'sys' },
     { id: 'reemb', nome: 'Reembolso', cor: '#7d9a6b', tipo: 'sys' },
     { id: 'fatura', nome: 'Pagamento de fatura', cor: '#9c8f7a', tipo: 'sys' },
     { id: 'transf', nome: 'Transferência', cor: '#6b7d8a', tipo: 'sys' },
     { id: 'mei_rec', nome: 'MEI · Receita de serviços', cor: '#2f6f8f', tipo: 'in', mei: true },
     { id: 'mei_ret', nome: 'MEI · Retirada (pró-labore)', cor: '#5b8a9a', tipo: 'in', mei: true },
-    { id: 'mei_das', nome: 'MEI · DAS (imposto)', cor: '#a4553f', tipo: 'out', mei: true },
+    { id: 'mei_das', nome: 'MEI · DAS (imposto)', cor: '#c0433b', tipo: 'out', mei: true },
     { id: 'mei_insumos', nome: 'MEI · Materiais e insumos', cor: '#8a7a5b', tipo: 'out', mei: true },
     { id: 'mei_equip', nome: 'MEI · Equipamentos', cor: '#6b7d8a', tipo: 'out', mei: true },
     { id: 'mei_mkt', nome: 'MEI · Marketing', cor: '#b5838d', tipo: 'out', mei: true },
@@ -198,7 +198,7 @@
     { id: 'filhos', nome: 'Filhos', cor: '#6aa08a', tipo: 'out', g: 'Família' },
     { id: 'escola', nome: 'Escola e mensalidades', cor: '#5f8a85', tipo: 'out', g: 'Educação' },
     { id: 'pets', nome: 'Pets', cor: '#a38a5b', tipo: 'out', g: 'Família' },
-    { id: 'impostos', nome: 'Impostos e taxas', cor: '#a4553f', tipo: 'out', g: 'Finanças' },
+    { id: 'impostos', nome: 'Impostos e taxas', cor: '#c0433b', tipo: 'out', g: 'Finanças' },
     { id: 'tarifas', nome: 'Tarifas bancárias e juros', cor: '#b36a55', tipo: 'out', g: 'Finanças' },
     { id: 'eletron', nome: 'Eletrônicos', cor: '#6b7d8a', tipo: 'out', g: 'Compras' },
     { id: 'decor', nome: 'Casa e decoração', cor: '#9c8f7a', tipo: 'out', g: 'Compras' },
@@ -352,25 +352,26 @@
   ];
   const DEF_HIDDEN = ['saldos', 'gastos', 'orcamento', 'ultimos', 'contas', 'metas', 'saude', 'patrimonio'];
   const PRESETS = [
-    { id: 'oliva', nome: 'Oliva CM', p: '#3f4c39', a: '#b18a52', bg: '#f8f6f1' },
+    { id: 'juno', nome: 'Juno', p: '#0e7c86', a: '#c97a1e', bg: '#f6f5f2', h: '#10233a' },
     { id: 'oceano', nome: 'Oceano', p: '#1f4e5f', a: '#d08c3c', bg: '#f4f7f8' },
     { id: 'vinho', nome: 'Vinho', p: '#6b2d3c', a: '#b8935a', bg: '#faf6f4' },
     { id: 'violeta', nome: 'Violeta', p: '#4b3f72', a: '#d29a5c', bg: '#f7f5fa' },
-    { id: 'grafite', nome: 'Grafite', p: '#2e3440', a: '#c28b4a', bg: '#f5f5f4' }
+    { id: 'grafite', nome: 'Grafite', p: '#2e3440', a: '#c28b4a', bg: '#f5f5f4' },
+    { id: 'oliva', nome: 'Oliva (antigo)', p: '#3f4c39', a: '#b18a52', bg: '#f8f6f1' }
   ];
   const COLORS = [
-    '#4f7a4a',
-    '#3f4c39',
+    '#2b8a66',
+    '#16405a',
     '#2f6f8f',
     '#6a4c93',
     '#b5838d',
-    '#a4553f',
-    '#b18a52',
+    '#c0433b',
+    '#c97a1e',
     '#7d5a3c',
     '#2e3440',
     '#6b7d8a'
   ];
-  const themeOf = t => ({ preset: t.id || t.preset, p: t.p, a: t.a, bg: t.bg });
+  const themeOf = t => ({ preset: t.id || t.preset, p: t.p, a: t.a, bg: t.bg, h: t.h || null });
   function normPrefs(p) {
     p = p || {};
     const ids = WIDGETS.map(w => w.id);
@@ -387,7 +388,12 @@
     return {
       order,
       hidden: (p.hidden || DEF_HIDDEN).filter(i => ids.includes(i)),
-      theme: { ...themeOf(PRESETS[0]), modo: 'claro', ...(p.theme || {}) },
+      temaJuno: true,
+      theme: {
+        ...themeOf(PRESETS[0]),
+        modo: 'claro',
+        ...(!p.temaJuno && p.theme && p.theme.preset === 'oliva' ? { modo: p.theme.modo || 'claro' } : p.theme || {})
+      },
       catColors: p.catColors || {},
       orcAberto: p.orcAberto || {},
       oculto: !!p.oculto,
@@ -407,19 +413,19 @@
     root.dataset.theme = dark ? 'dark' : 'light';
     const v = (k, x) => r.setProperty(k, x);
     v('--gold', t.a);
-    v('--hero-a', dark ? `color-mix(in srgb, ${t.p} 70%, #000000)` : t.p);
-    v('--hero-b', `color-mix(in srgb, ${t.p} 78%, #ffffff)`);
+    v('--hero-a', dark ? `color-mix(in srgb, ${t.h || t.p} 70%, #000000)` : t.h || t.p);
+    v('--hero-b', t.h ? t.p : `color-mix(in srgb, ${t.p} 78%, #ffffff)`);
     if (dark) {
       v('--olive-dark', `color-mix(in srgb, ${t.p} 55%, #ffffff)`);
       v('--olive', `color-mix(in srgb, ${t.p} 45%, #ffffff)`);
-      v('--bg', '#141714');
-      v('--bg-alt', '#1d211d');
-      v('--border', '#2d332c');
-      v('--card', '#1f241f');
-      v('--text', '#e9e8e2');
-      v('--muted', '#a3a69c');
-      v('--heading', '#e3e9dc');
-      v('--tabbg', 'rgba(24,28,24,.96)');
+      v('--bg', '#0d1822');
+      v('--bg-alt', '#122130');
+      v('--border', '#223446');
+      v('--card', '#14212f');
+      v('--text', '#e8eef3');
+      v('--muted', '#9fb0be');
+      v('--heading', '#e3eef3');
+      v('--tabbg', 'rgba(13,24,34,.96)');
     } else {
       v('--olive-dark', t.p);
       v('--olive', `color-mix(in srgb, ${t.p} 78%, #ffffff)`);
@@ -427,13 +433,13 @@
       v('--bg-alt', `color-mix(in srgb, ${t.bg} 93%, #000000)`);
       v('--border', `color-mix(in srgb, ${t.bg} 88%, #000000)`);
       v('--card', '#ffffff');
-      v('--text', '#2e2e2e');
-      v('--muted', '#6b6b63');
-      v('--heading', t.p);
+      v('--text', '#17202b');
+      v('--muted', '#5b6672');
+      v('--heading', t.h || t.p);
       v('--tabbg', 'rgba(255,255,255,.96)');
     }
     const m = document.querySelector('meta[name=theme-color]');
-    if (m) m.content = dark ? '#141714' : t.p;
+    if (m) m.content = dark ? '#0d1822' : t.h || t.p;
   }
 
   /* ---------- Datas e lógica de cartão (competência, fechamento, vencimento) ---------- */
@@ -568,7 +574,7 @@
         nome: 'Conta Corrente',
         banco: 'Banco Verde',
         tipo: 'corrente',
-        cor: '#4f7a4a',
+        cor: '#2b8a66',
         inicial: 3000,
         dono: 'p1'
       },
@@ -586,7 +592,7 @@
         nome: 'Poupança',
         banco: 'Banco Verde',
         tipo: 'poupanca',
-        cor: '#b18a52',
+        cor: '#c97a1e',
         inicial: 5000,
         dono: 'comum'
       },
@@ -1831,7 +1837,7 @@
     wireSw(c => (cor = c));
     wireBank('a', b => {
       if (b) {
-        cor = b.bg === '#FCF800' ? '#b18a52' : b.bg;
+        cor = b.bg === '#FCF800' ? '#c97a1e' : b.bg;
         document.querySelectorAll('.swc-b').forEach(x => x.classList.remove('on'));
         if (!$('#a-nome').value.trim() || $('#a-nome').dataset.auto) {
           $('#a-nome').value = b.nome;
@@ -3471,7 +3477,7 @@
     wireSw(x => (cor = x));
     wireBank('k', b => {
       if (b) {
-        cor = b.bg === '#FCF800' ? '#b18a52' : b.bg;
+        cor = b.bg === '#FCF800' ? '#c97a1e' : b.bg;
         document.querySelectorAll('.swc-b').forEach(x => x.classList.remove('on'));
       }
     });
@@ -4567,11 +4573,11 @@
   }
   const TIPOS_INV = ['Renda fixa', 'Renda variável', 'Fundos', 'Previdência', 'Cripto', 'Outro'];
   const INV_COR = {
-    'Renda fixa': '#4f7a4a',
-    'Renda variável': '#b18a52',
+    'Renda fixa': '#2b8a66',
+    'Renda variável': '#c97a1e',
     Fundos: '#6a4c93',
     Previdência: '#2f6f8f',
-    Cripto: '#a4553f',
+    Cripto: '#c0433b',
     Outro: '#9c8f7a'
   };
   SUBS.pat = () => {
@@ -5550,7 +5556,7 @@
     }
     let pin = '';
     const draw = (msg = '') => {
-      el.innerHTML = `<img src="../assets/img/logo-cm.png" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>Juno</h2><p class="muted small">${msg || 'Digite seu PIN para entrar'}</p><div class="pdots">${[0, 1, 2, 3].map(i => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>
+      el.innerHTML = `<img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>Juno</h2><p class="muted small">${msg || 'Digite seu PIN para entrar'}</p><div class="pdots">${[0, 1, 2, 3].map(i => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>
     <div class="kp">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => (k ? `<button data-k="${k}">${k}</button>` : '<span></span>')).join('')}</div>`;
       el.querySelectorAll('[data-k]').forEach(
         b =>
@@ -5774,7 +5780,7 @@
       `<div class="actions" style="margin-top:14px">${st > 1 ? '<button class="btn ghost" id="ob-b">Voltar</button>' : ''}${skip ? '<button class="btn ghost" id="ob-s">Pular</button>' : ''}<button class="btn" id="ob-n">${next || 'Continuar'}</button></div>`;
     let h;
     if (st === 0)
-      h = `<img src="../assets/img/logo-cm.png" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>Bem-vindo ao Juno</h2><p class="muted">Controle suas contas, cartões, parcelas, dívidas e metas em um só lugar. Em 2 minutos deixamos tudo pronto.</p><div class="actions" style="flex-direction:column"><button class="btn" id="ob-zero">Começar do zero</button><button class="btn ghost" id="ob-demo">Explorar com dados de exemplo</button></div><p class="small muted" style="margin-top:12px">Seus dados ficam neste aparelho. Nada é enviado à CM sem a sua autorização.</p>`;
+      h = `<img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>Bem-vindo ao Juno</h2><p class="muted">Controle suas contas, cartões, parcelas, dívidas e metas em um só lugar. Em 2 minutos deixamos tudo pronto.</p><div class="actions" style="flex-direction:column"><button class="btn" id="ob-zero">Começar do zero</button><button class="btn ghost" id="ob-demo">Explorar com dados de exemplo</button></div><p class="small muted" style="margin-top:12px">Seus dados ficam neste aparelho. Nada é enviado à CM sem a sua autorização.</p>`;
     else if (st === 1)
       h = `<h2>Sua primeira conta</h2><p class="muted small">Cadastre a conta que você mais usa. Depois você pode adicionar outras.</p><div class="field"><label>Nome da conta</label><input id="o-n" placeholder="Ex.: Conta Corrente"></div><div class="field"><label>Banco</label><input id="o-b" placeholder="Ex.: Banco Verde"></div><div class="field"><label>Saldo atual</label><input class="amount" id="o-s" inputmode="decimal" placeholder="0,00"></div>${nav()}`;
     else if (st === 2)
@@ -8628,7 +8634,7 @@
       document.querySelector('.phone').appendChild(ov);
     }
     const reg = modo === 'register';
-    ov.innerHTML = `<div class="obi"><img src="../assets/img/logo-cm.png" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>${reg ? 'Criar sua conta' : 'Entrar no Juno'}</h2><p class="muted small" style="text-align:center">${reg ? 'Escolha o tipo de conta, use o e-mail autorizado pela CM e crie uma senha com 8 ou mais caracteres.' : 'Seus dados ficam guardados com segurança no servidor e aparecem em qualquer aparelho.'}</p>
+    ov.innerHTML = `<div class="obi"><img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>${reg ? 'Criar sua conta' : 'Entrar no Juno'}</h2><p class="muted small" style="text-align:center">${reg ? 'Escolha o tipo de conta, use o e-mail autorizado pela CM e crie uma senha com 8 ou mais caracteres.' : 'Seus dados ficam guardados com segurança no servidor e aparecem em qualquer aparelho.'}</p>
     <form id="au-f" novalidate>${
       reg
         ? `<div class="field"><label>Tipo de conta</label><div class="tipoc">

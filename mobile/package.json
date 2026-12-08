@@ -6,7 +6,7 @@
   "scripts": {
     "web": "node scripts/build-web.mjs",
     "sync": "npm run web && cap sync",
-    "icons": "capacitor-assets generate --iconBackgroundColor '#3f4c39' --splashBackgroundColor '#3f4c39'",
+    "icons": "capacitor-assets generate --iconBackgroundColor '#10233a' --splashBackgroundColor '#10233a'",
     "android": "npm run sync && cap open android",
     "ios": "npm run sync && cap open ios"
   },
