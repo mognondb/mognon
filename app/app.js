@@ -9414,7 +9414,7 @@
     goTop = true;
   };
   const PRO_ORC =
-    'Orçamento avançado: ritmo do mês, previsão de estouro, limites por mês, sobra acumulada, orçamento pela renda, projetos com teto e fechamento do mês.';
+    'Orçamento avançado: ritmo do mês, previsão de estouro, limites por mês, sobra acumulada, teto de gastos com plano de corte, orçamento pela renda, projetos com teto e fechamento do mês.';
   const mesAlvo = () => keyAdd(curKey(), 1);
 
   /* ---------- Sugestão de orçamento: médias de 1, 3 e 6 meses, o que subiu, o que desceu ---------- */
@@ -9766,6 +9766,171 @@
           'Compare seis meses de orçamento contra gasto e veja quais categorias estouram com frequência. ' +
             PRO_ORC
         );
+  /* ---------- Teto de gastos: quanto cortar, onde e em quantos meses ---------- */
+  /** o que já está comprometido no mês por categoria: contas fixas, parcelas de dívida, de cartão e de compras parceladas */
+  function fixoMes(key) {
+    const o = {};
+    allTx().forEach(t => {
+      if (!isFlux(t) || t.valor >= 0 || t.data.slice(0, 7) !== key) return;
+      if (!(t.rec || t.divida || t.parc || t.recq || (t.parcela && t.n > 1 && !t.sintetico))) return;
+      const g = gastosPorCat([t]);
+      Object.keys(g).forEach(c => (o[c] = (o[c] || 0) + g[c]));
+    });
+    const cm = comprometidoMes(key);
+    Object.keys(cm).forEach(c => (o[c] = (o[c] || 0) + cm[c]));
+    return o;
+  }
+  function tetoPlano(T, N, trava) {
+    const c0 = curKey(),
+      fd = firstDate().slice(0, 7),
+      hist = [1, 2, 3].map(k => keyAdd(c0, -k)).filter(k => k >= fd),
+      mesesBase = hist.length ? hist : [c0],
+      fx = [];
+    for (let k = 0; k < N; k++) fx.push(fixoMes(keyAdd(c0, k)));
+    const fx0 = fixoMes(c0);
+    const rows = catsAtivas('out')
+      .filter(c => !c.mei)
+      .map(c => {
+        const avg = mesesBase.reduce((s, k) => s + (gastoMes(k)[c.id] || 0), 0) / mesesBase.length,
+          f0 = fx0[c.id] || 0,
+          vari = Math.max(0, avg - f0),
+          des = !NEC.includes(c.g || grupoBase(c.id));
+        return {
+          c,
+          avg,
+          f0,
+          vari,
+          des,
+          trava: !!trava[c.id],
+          cap: trava[c.id] ? 0 : vari * (des ? 0.8 : 0.25),
+          corte: 0
+        };
+      })
+      .filter(r => r.avg > 0 || r.f0 > 0);
+    const fimN = k => rows.reduce((s, r) => s + (fx[N - 1][r.c.id] || 0) + r.vari, 0);
+    const base0 = rows.reduce((s, r) => s + r.f0 + r.vari, 0),
+      baseFim = fimN(),
+      D = baseFim - T;
+    let falta = Math.max(0, D);
+    [true, false].forEach(des => {
+      const g = rows.filter(r => r.des === des && r.cap > 0),
+        capT = g.reduce((s, r) => s + r.cap, 0);
+      if (!g.length || falta <= 0) return;
+      const t = Math.min(falta, capT);
+      g.forEach(r => (r.corte = Math.min(r.cap, Math.ceil(((r.cap / capT) * t) / 10) * 10)));
+      falta -= g.reduce((s, r) => s + r.corte, 0);
+    });
+    rows.forEach(r => (r.corte = Math.min(r.corte, r.cap)));
+    const meses = [];
+    for (let k = 0; k < N; k++) {
+      const key = keyAdd(c0, k),
+        pl = {};
+      rows.forEach(
+        r => (pl[r.c.id] = Math.round((fx[k][r.c.id] || 0) + r.vari - r.corte * Math.min(1, (k + 1) / N)))
+      );
+      meses.push({ key, pl, total: Object.values(pl).reduce((s, v) => s + v, 0) });
+    }
+    const cortado = rows.reduce((s, r) => s + r.corte, 0);
+    return {
+      rows,
+      meses,
+      base0,
+      baseFim,
+      D,
+      falta: Math.max(0, D - cortado),
+      minimo: baseFim - rows.reduce((s, r) => s + r.cap, 0),
+      fx0: Object.values(fx0).reduce((s, v) => s + v, 0),
+      fxFim: Object.values(fx[N - 1]).reduce((s, v) => s + v, 0)
+    };
+  }
+  function tetoSheet() {
+    const x = orcx(),
+      tt = (x.teto = x.teto || { v: 0, n: 3, trava: {} });
+    tt.trava = tt.trava || {};
+    sheet(`<h3>Teto de gastos<button data-act="close">×</button></h3>
+    <p class="small muted" style="margin:0 0 10px">Diga quanto quer gastar por mês. O app mostra onde cortar, respeitando parcelas e contas fixas, e distribui o corte mês a mês.</p>
+    <div class="field"><label>Teto de gastos por mês</label><input class="amount" id="tt-v" inputmode="decimal" placeholder="0,00" value="${tt.v ? String(tt.v).replace('.', ',') : ''}"></div>
+    <div class="field"><label>Chegar ao teto em</label><div class="chips" id="tt-n" style="flex-wrap:wrap;gap:6px">${[1, 2, 3, 4, 6].map(n => `<button type="button" class="chip ${tt.n === n ? 'on' : ''}" data-n="${n}">${n === 1 ? 'Este mês' : n + ' meses'}</button>`).join('')}</div></div>
+    <div id="tt-res"></div>`);
+    calcPlugAll($('#sheet'));
+    const res = () => {
+      const T = num($('#tt-v').value),
+        box = $('#tt-res');
+      if (!(T > 0)) {
+        box.innerHTML = '<div class="empty">Informe o teto para ver o plano.</div>';
+        return;
+      }
+      const p = tetoPlano(T, tt.n, tt.trava),
+        cortes = p.rows.filter(r => r.corte > 0).sort((a, b) => b.corte - a.corte),
+        travadas = p.rows.filter(r => r.trava || r.cap > 0).sort((a, b) => b.vari - a.vari),
+        mn = k => MESES[+k.slice(5) - 1].slice(0, 3);
+      const topo =
+        p.D <= 0
+          ? `<div class="card"><b class="pos">Seu gasto já cabe no teto.</b><div class="small muted" style="margin-top:4px">Média de ${brl(p.base0)} por mês hoje, ${brl(p.baseFim)} ${tt.n > 1 ? `em ${mn(p.meses[tt.n - 1].key)}` : 'neste mês'} com o fim de parcelas e contas.</div></div>`
+          : `<div class="card"><div class="small muted">Gasto mensal hoje (média de 3 meses)</div><div class="numbig">${brl(p.base0)}</div><div class="small" style="margin-top:6px">Para chegar a <b>${brl(T)}</b>, o corte final é de <b class="neg">${brl(p.D)}</b> por mês.</div>${p.fx0 > 0 ? `<div class="small muted" style="margin-top:6px">Já comprometido em parcelas e contas fixas: ${brl(p.fx0)} neste mês${p.fxFim < p.fx0 ? `, caindo para ${brl(p.fxFim)} em ${mn(p.meses[tt.n - 1].key)}` : ''}. Isso não dá para cortar agora.</div>` : ''}${p.falta > 0.5 ? `<div class="small neg" style="margin-top:6px"><b>Mesmo cortando o máximo recomendado, faltam ${brl(p.falta)}.</b> O menor teto possível em ${tt.n} ${tt.n === 1 ? 'mês' : 'meses'} é cerca de ${brl(p.minimo)}. Tente mais meses ou libere categorias travadas.</div>` : ''}</div>`;
+      const linhaCat = r =>
+        `<div class="orc-r"><div class="orc-t"><span class="orc-n">${catIc(catOf(r.c.id), 26)}${esc(r.c.nome)}</span><em class="${r.corte > 0 ? 'neg' : 'muted'}">${r.corte > 0 ? '−' + brl(r.corte) : r.trava ? 'travada' : 'sem corte'}</em></div><div class="small muted">${p.meses.map(m => brl(m.pl[r.c.id])).join(' → ')}${r.f0 > 0 ? ` · ${brl(r.f0)} fixos/parcelas` : ''}</div><label class="small" style="display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" data-ttlock="${r.c.id}" ${r.trava ? 'checked' : ''}> Não mexer nesta categoria</label></div>`;
+      box.innerHTML = `${topo}
+      ${cortes.length ? `<h4 style="margin:12px 0 6px">Onde cortar</h4><p class="small muted" style="margin:0 0 6px">Os valores mostram o gasto planejado em cada mês, começando por ${mn(p.meses[0].key)}. O corte é gradual e vai até ${tt.n === 1 ? 'o fim deste mês' : mn(p.meses[tt.n - 1].key)}.</p>${cortes.map(linhaCat).join('')}` : ''}
+      ${p.meses.length > 1 ? `<h4 style="margin:12px 0 6px">Mês a mês</h4>${p.meses.map(m => `<div class="mini" style="grid-template-columns:70px 1fr auto"><span>${mn(m.key)}</span><div class="bar"><i class="${m.total > T * 1.001 ? 'warn' : ''}" style="width:${Math.min(100, (m.total / Math.max(p.base0, T)) * 100)}%"></i></div><em class="${m.total > T * 1.001 ? 'neg' : 'pos'}">${brl(m.total)}</em></div>`).join('')}<div class="small muted">Teto: ${brl(T)}</div>` : ''}
+      ${
+        p.rows.some(r => r.cap > 0 && r.corte === 0) && p.D > 0
+          ? `<details style="margin-top:10px"><summary class="small">Categorias que ficaram de fora do corte</summary>${p.rows
+              .filter(r => r.corte === 0 && r.avg > 0)
+              .map(linhaCat)
+              .join('')}</details>`
+          : ''
+      }
+      ${cortes.length ? `<div class="actions" style="margin-top:12px"><button class="btn" id="tt-ap">Aplicar como limites do orçamento</button></div><p class="small muted" style="margin:6px 0 0">Cria um limite para cada mês do plano e mantém o último como limite padrão.</p>` : ''}`;
+      box.querySelectorAll('[data-ttlock]').forEach(
+        c =>
+          (c.onchange = () => {
+            if (c.checked) tt.trava[c.dataset.ttlock] = true;
+            else delete tt.trava[c.dataset.ttlock];
+            save();
+            res();
+          })
+      );
+      const ap = $('#tt-ap');
+      if (ap)
+        ap.onclick = () => {
+          p.meses.forEach(m => {
+            const o = (x.mes = x.mes || {});
+            const d = (o[m.key] = o[m.key] || {});
+            cortes.forEach(r => (d[r.c.id] = Math.ceil(m.pl[r.c.id] / 10) * 10));
+          });
+          const ult = p.meses[p.meses.length - 1];
+          cortes.forEach(r => (db.budgets[r.c.id] = Math.ceil(ult.pl[r.c.id] / 10) * 10));
+          db.prefs.orcOff = false;
+          save();
+          closeSheet();
+          render();
+          toast(`Plano aplicado em ${cortes.length} categoria${cortes.length > 1 ? 's' : ''}`);
+        };
+    };
+    $('#tt-v').oninput = () => {
+      tt.v = num($('#tt-v').value) || 0;
+      res();
+    };
+    $('#tt-v').onchange = () => save();
+    $('#tt-n').onclick = e => {
+      const b = e.target.closest('[data-n]');
+      if (!b) return;
+      tt.n = +b.dataset.n;
+      save();
+      document.querySelectorAll('#tt-n .chip').forEach(c => c.classList.toggle('on', c === b));
+      res();
+    };
+    res();
+  }
+  ACT.orcteto = () =>
+    isPro()
+      ? tetoSheet()
+      : proSheet(
+          'Teto de gastos',
+          'Defina quanto quer gastar por mês e veja onde cortar, respeitando parcelas e contas fixas, com o corte distribuído mês a mês. ' +
+            PRO_ORC
+        );
   function vBud() {
     if (!orcOn())
       return `<div class="card orc-vazio"><h3>Orçamento desligado</h3><p class="small muted" style="margin:4px 0 12px">Sem orçamento por enquanto: nenhum alerta de limite aparece e o painel não mostra esse card. ${Object.keys(db.budgets).length ? 'Os limites que você já definiu ficam guardados.' : 'Quando quiser, é só ligar e definir os limites.'}</p><div class="actions"><button class="btn" data-act="orcon">Ligar orçamento</button></div></div>`;
@@ -9850,6 +10015,7 @@
       ? `${cardRenda(an)}${cardProj()}<button class="sugbar" data-act="orcfech"><span class="ic">${ICON.sliders}</span><span><b>Fechamento do mês</b><small>O que passou, o que sobrou e o ajuste do mês seguinte</small></span><span class="go">${ICON.right}</span></button><button class="sugbar" data-act="orchist"><span class="ic">${ICON.sliders}</span><span><b>Histórico e tendência</b><small>Seis meses de orçamento contra gasto</small></span><span class="go">${ICON.right}</span></button>`
       : `<div class="card cm"><h3>Orçamento avançado <small class="pro">PRO</small></h3><ul class="small" style="padding-left:18px;line-height:1.7;margin:6px 0 10px"><li>Ritmo do mês pelo seu padrão de gastos e previsão de estouro</li><li>Quanto está livre depois das contas a vencer</li><li>Limites por mês, sobra acumulada e mover limite entre categorias</li><li>Orçamento pela renda (50-30-20), projetos com teto, fechamento e histórico</li></ul><button class="btn gold" data-act="proplano">Conhecer o plano Pro</button></div>`;
     return `${topo}${alerta}
+    <button class="sugbar" data-act="orcteto"><span class="ic">${ICON.sliders}</span><span><b>Teto de gastos${pro ? '' : ' <small class="pro">PRO</small>'}</b><small>Quanto cortar e onde, mês a mês</small></span><span class="go">${ICON.right}</span></button>
     <button class="sugbar" data-act="sugorc"><span class="ic">${ICON.sliders}</span><span><b>Sugerir orçamento${pro ? '' : ' <small class="pro">PRO</small>'}</b><small>Com base nas médias de 1, 3 e 6 meses</small></span><span class="go">${ICON.right}</span></button>
     ${grupos.length > 1 ? `<div class="orc-tools"><button class="chipb" data-act="orcall" data-v="1">Expandir tudo</button><button class="chipb" data-act="orcall" data-v="0">Recolher tudo</button></div>` : ''}
     ${grupos.map(bloco).join('') || '<div class="empty">Nenhuma categoria de despesa ativa.</div>'}
