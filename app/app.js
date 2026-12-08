@@ -9372,7 +9372,9 @@
       cur = y === today.getFullYear() && m === today.getMonth(),
       dia = cur ? today.getDate() : diasMes,
       pro = isPro(),
-      cm = pro && cur ? comprometidoMes(key) : {},
+      fut = key > curKey(),
+      cm = pro && (cur || fut) ? comprometidoMes(key) : {},
+      fxm = cur || fut ? fixoMes(key) : {},
       cvs = pro && cur ? curvasTodas(diasMes) : {};
     gp = gp || gastoMes(key);
     const rows = catsAtivas('out')
@@ -9385,6 +9387,7 @@
           ...r,
           g,
           cmp,
+          fx: fxm[r.c.id] || 0,
           carry: orcCarry(r.c.id, key),
           esp: r.L * Orcamento.frac(cvs[r.c.id], dia, diasMes),
           pr:
@@ -9400,7 +9403,7 @@
               : null
         };
       });
-    return { key, diasMes, cur, dia, rows, pro };
+    return { key, diasMes, cur, fut, dia, rows, pro };
   }
   function proSheet(nome, txt) {
     sheet(
@@ -9768,11 +9771,12 @@
         );
   /* ---------- Teto de gastos: quanto cortar, onde e em quantos meses ---------- */
   /** o que já está comprometido no mês por categoria: contas fixas, parcelas de dívida, de cartão e de compras parceladas */
+  const ehFixo = t => !!(t.rec || t.divida || t.parc || t.recq || (t.parcela && t.n > 1 && !t.sintetico));
   function fixoMes(key) {
     const o = {};
     allTx().forEach(t => {
       if (!isFlux(t) || t.valor >= 0 || t.data.slice(0, 7) !== key) return;
-      if (!(t.rec || t.divida || t.parc || t.recq || (t.parcela && t.n > 1 && !t.sintetico))) return;
+      if (!ehFixo(t)) return;
       const g = gastosPorCat([t]);
       Object.keys(g).forEach(c => (o[c] = (o[c] || 0) + g[c]));
     });
@@ -9944,6 +9948,8 @@
       lim = rows.reduce((s, r) => s + r.L, 0),
       gas = rows.reduce((s, r) => s + r.g, 0),
       cmp = rows.reduce((s, r) => s + r.cmp, 0),
+      fxTot = rows.reduce((s, r) => s + r.fx, 0),
+      fut = an.fut,
       esperado = rows.reduce((s, r) => s + r.esp, 0),
       p = lim ? Math.min(100, (gas / lim) * 100) : 0,
       pcm = lim ? Math.max(0, Math.min(100 - p, (cmp / lim) * 100)) : 0,
@@ -9965,6 +9971,7 @@
       ? `<div class="card orc-sum"><div class="orc-sum-top"><div><span class="small muted">Gasto no mês</span><div class="numbig">${brl(gas)}</div></div><span class="orc-pill ${pill[0]}">${pill[1]}</span></div>
       <div class="orc-barw"><div class="bar ${pcm ? 'stk' : ''}"><i class="${estourou ? 'over' : acima || p > 85 ? 'warn' : ''}" style="width:${p}%"></i>${pcm ? `<i class="cm" style="width:${pcm}%" title="Contas e parcelas a vencer"></i>` : ''}</div>${pro && cur && !estourou ? `<b class="orc-tick" style="left:${Math.min(100, (esperado / lim) * 100)}%" title="Onde você deveria estar hoje"></b>` : ''}</div>
       <div class="orc-sum-f"><span class="muted">de ${brl(lim)} em ${rows.length} categoria${rows.length > 1 ? 's' : ''}</span><b class="${resta < 0 ? 'neg' : ''}">${resta >= 0 ? `restam ${brl(resta)}` : `passou ${brl(-resta)}`}</b></div>
+      ${fxTot > 0 ? `<div class="small" style="margin-top:8px"><b>${brl(fxTot)}</b> ${fut ? 'já comprometidos' : 'do mês são'} em parcelas e contas fixas (${Math.round((fxTot / lim) * 100)}% do orçamento). Toque em uma categoria para ver cada uma.</div>` : ''}
       ${pro && cur && cmp > 0 ? `<div class="small" style="margin-top:8px"><span class="orc-lg cm"></span>A vencer <b>${brl(cmp)}</b> em contas e parcelas · ${livre >= 0 ? `livre de verdade: <b>${brl(livre)}</b>${porDia ? ` (cerca de ${brl(porDia)} por dia)` : ''}` : `<b class="neg">faltam ${brl(-livre)} para cobrir tudo</b>`}</div>` : porDia ? `<div class="small muted" style="margin-top:6px">Dá para gastar cerca de <b>${brl(porDia)}</b> por dia até o fim do mês. O traço na barra marca onde você deveria estar hoje, pelo seu padrão de gastos.</div>` : ''}</div>`
       : `<div class="card orc-vazio"><h3>Monte seu orçamento</h3><p class="small muted" style="margin:4px 0 12px">Defina um teto mensal para as categorias em que você quer controlar os gastos. Toque em uma categoria para colocar o limite.</p><div class="actions" style="flex-direction:column;gap:8px"><button class="btn" data-act="sugorc">Sugerir com base no meu histórico${pro ? '' : ' <small class="pro">PRO</small>'}</button><button class="btn ghost" data-act="orcoff">Não vou usar orçamento agora</button></div></div>`;
     const alerta =
@@ -9995,7 +10002,7 @@
         est = v > L,
         cls = est ? 'over' : pc > 85 ? 'warn' : '',
         prev = r.pr && r.pr.estoura;
-      return `<div class="orc-r" data-act="limit" data-id="${c.id}"><div class="orc-t"><span class="orc-n">${catIc(cc, 26)}${esc(c.nome)}</span><em class="${est ? 'neg' : v ? '' : 'muted'}">${brl(v)} <small>/ ${brl(L)}</small></em></div><div class="bar thin"><i class="${cls}" style="width:${Math.min(100, pc)}%"></i></div><div class="orc-s ${est || prev ? 'neg' : ''}">${est ? `Passou ${brl(v - L)}` : prev ? `Previsão de fechar em ${brl(r.pr.projFim)}` : `Restam ${brl(L - v)}`}${r.cmp > 0 && !est ? ` <span class="muted">· ${brl(r.cmp)} a vencer</span>` : ''}${r.carry > 0 ? ` <span class="muted">· inclui ${brl(r.carry)} de sobra</span>` : ''}</div></div>`;
+      return `<div class="orc-r" data-act="catdet" data-id="${c.id}"><div class="orc-t"><span class="orc-n">${catIc(cc, 26)}${esc(c.nome)}</span><em class="${est ? 'neg' : v ? '' : 'muted'}">${brl(v)} <small>/ ${brl(L)}</small>${r.fx > 0 ? ` <span class="orc-badge" title="Parcelas e contas fixas deste mês">${brl(r.fx)} comprometido</span>` : ''}</em></div><div class="bar thin"><i class="${cls}" style="width:${Math.min(100, pc)}%"></i></div><div class="orc-s ${est || prev ? 'neg' : ''}">${est ? `Passou ${brl(v - L)}` : prev ? `Previsão de fechar em ${brl(r.pr.projFim)}` : `Restam ${brl(L - v)}`}${r.cmp > 0 && !est && an.cur ? ` <span class="muted">· ${brl(r.cmp)} a vencer</span>` : ''}${r.fx > 0 ? ' <span class="muted">· toque para ver as parcelas</span>' : ''}${r.carry > 0 ? ` <span class="muted">· inclui ${brl(r.carry)} de sobra</span>` : ''}</div></div>`;
     };
     const bloco = o => {
       const aberto = grupoAberto(o.g, total),
@@ -10011,18 +10018,55 @@
       ${L ? `<div class="bar orcg-bar"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div>` : ''}
       <div class="orcg-b">${cl.map(linhaCat).join('')}${sl.length ? `<div class="orc-sem"><span class="small muted">Sem limite</span>${sl.map(c => `<button class="chipb" data-act="limit" data-id="${c.id}">${esc(c.nome)}${gp[c.id] || 0 ? ` · ${brl(gp[c.id])}` : ''}</button>`).join('')}</div>` : ''}</div></div>`;
     };
+    const ferr = (act, t, s) =>
+      `<button class="sugbar solid" data-act="${act}"><span class="ic">${ICON.sliders}</span><span><b>${t}</b><small>${s}</small></span><span class="go">${ICON.right}</span></button>`;
     const proBloco = pro
-      ? `${cardRenda(an)}${cardProj()}<button class="sugbar" data-act="orcfech"><span class="ic">${ICON.sliders}</span><span><b>Fechamento do mês</b><small>O que passou, o que sobrou e o ajuste do mês seguinte</small></span><span class="go">${ICON.right}</span></button><button class="sugbar" data-act="orchist"><span class="ic">${ICON.sliders}</span><span><b>Histórico e tendência</b><small>Seis meses de orçamento contra gasto</small></span><span class="go">${ICON.right}</span></button>`
-      : `<div class="card cm"><h3>Orçamento avançado <small class="pro">PRO</small></h3><ul class="small" style="padding-left:18px;line-height:1.7;margin:6px 0 10px"><li>Ritmo do mês pelo seu padrão de gastos e previsão de estouro</li><li>Quanto está livre depois das contas a vencer</li><li>Limites por mês, sobra acumulada e mover limite entre categorias</li><li>Orçamento pela renda (50-30-20), projetos com teto, fechamento e histórico</li></ul><button class="btn gold" data-act="proplano">Conhecer o plano Pro</button></div>`;
+      ? `<h4 class="orc-sec">Planejamento avançado</h4>${orcx().renda > 0 ? cardRenda(an) : ferr('orcrenda', 'Orçamento pela renda', 'Compare seus limites com a regra 50-30-20')}${pj().length ? cardProj() : ferr('projnew', 'Projetos com teto', 'Reforma, viagem, festa: um teto para cada tag')}${ferr('orcfech', 'Fechamento do mês', 'O que passou, o que sobrou e o ajuste do mês seguinte')}${ferr('orchist', 'Histórico e tendência', 'Seis meses de orçamento contra gasto')}`
+      : `<div class="card cm" style="margin-top:18px"><h3>Orçamento avançado <small class="pro">PRO</small></h3><ul class="small" style="padding-left:18px;line-height:1.7;margin:6px 0 10px"><li>Ritmo do mês pelo seu padrão de gastos e previsão de estouro</li><li>Quanto está livre depois das contas a vencer</li><li>Limites por mês, sobra acumulada e mover limite entre categorias</li><li>Teto de gastos com plano de corte, orçamento pela renda, projetos, fechamento e histórico</li></ul><button class="btn gold" data-act="proplano">Conhecer o plano Pro</button></div>`;
     return `${topo}${alerta}
     <button class="sugbar" data-act="orcteto"><span class="ic">${ICON.sliders}</span><span><b>Teto de gastos${pro ? '' : ' <small class="pro">PRO</small>'}</b><small>Quanto cortar e onde, mês a mês</small></span><span class="go">${ICON.right}</span></button>
     <button class="sugbar" data-act="sugorc"><span class="ic">${ICON.sliders}</span><span><b>Sugerir orçamento${pro ? '' : ' <small class="pro">PRO</small>'}</b><small>Com base nas médias de 1, 3 e 6 meses</small></span><span class="go">${ICON.right}</span></button>
     ${grupos.length > 1 ? `<div class="orc-tools"><button class="chipb" data-act="orcall" data-v="1">Expandir tudo</button><button class="chipb" data-act="orcall" data-v="0">Recolher tudo</button></div>` : ''}
     ${grupos.map(bloco).join('') || '<div class="empty">Nenhuma categoria de despesa ativa.</div>'}
-    <div class="actions"><button class="btn ghost" data-act="goto" data-to="cats">Escolher categorias</button><button class="btn" data-act="catnew" data-t="out">+ Nova categoria</button></div>
+    <div class="actions orc-acts"><button class="btn ghost" data-act="goto" data-to="cats">Escolher categorias</button><button class="btn" data-act="catnew" data-t="out">+ Nova categoria</button></div>
     ${proBloco}
     <button class="btn ghost sm" data-act="orcoff" style="width:100%;margin-top:10px">Desligar orçamento (não vou usar agora)</button>`;
   }
+  /* detalhamento de uma categoria no mês: lançamentos e o que está comprometido por parcelas e contas fixas */
+  function catDetSheet(id) {
+    const c = catOf(id),
+      key = ymKey(ym.y, ym.m),
+      mn = MESES[ym.m] + ' ' + ym.y,
+      L = orcLim(id, key),
+      doCat = t => (t.parts && t.parts.length ? t.parts.some(p => p.cat === id) : t.cat === id),
+      reais = allTx()
+        .filter(t => isFlux(t) && t.data.slice(0, 7) === key && (t.valor < 0 || t.estorno) && doCat(t))
+        .sort((x, y) => y.data.localeCompare(x.data) || y.id.localeCompare(x.id)),
+      fixos = reais.filter(ehFixo),
+      outros = reais.filter(t => !ehFixo(t)),
+      pend = occsValidas(key)
+        .filter(o => !o.real)
+        .map(occPseudo)
+        .filter(t => t.valor < 0 && t.cat === id)
+        .sort((x, y) => x.data.localeCompare(y.data)),
+      gasto = gastoMes(key)[id] || 0,
+      totFixo = fixos.reduce((s, t) => s - eff(t), 0) + pend.reduce((s, t) => s - t.valor, 0),
+      pc = L ? (gasto / L) * 100 : 0;
+    const pendRow = t =>
+      `<div class="item" style="cursor:default"><div class="mid"><b>${esc(t.desc)}</b><span>Previsto · vence ${fmtD(t.data)}</span></div><b>−${brl(-t.valor)}</b></div>`;
+    sheet(`<h3>${esc(c.nome)}<button data-act="close">×</button></h3>
+    <div class="card" style="padding:12px 14px"><div class="small muted">${mn}</div><div class="numbig">${brl(gasto)}${L ? ` <span class="small muted">de ${brl(L)}</span>` : ''}</div>
+      ${L ? `<div class="bar thin" style="margin-top:8px"><i class="${gasto > L ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div><div class="small ${gasto > L ? 'neg' : ''}" style="margin-top:6px">${gasto > L ? `Passou ${brl(gasto - L)}` : `Restam ${brl(L - gasto)}`}</div>` : '<div class="small muted" style="margin-top:6px">Sem limite neste mês.</div>'}
+      ${totFixo > 0 ? `<div class="small" style="margin-top:6px"><b>${brl(totFixo)}</b> comprometidos em parcelas e contas fixas${L ? ` (${Math.round((totFixo / L) * 100)}% do limite)` : ''}.</div>` : ''}</div>
+    ${fixos.length || pend.length ? `<h4 style="margin:14px 0 4px">Parcelas e contas fixas</h4><div class="mlist">${fixos.map(txItem).join('')}${pend.map(pendRow).join('')}</div>` : ''}
+    <h4 style="margin:14px 0 4px">${outros.length ? `Lançamentos (${outros.length})` : 'Lançamentos'}</h4>
+    ${outros.length ? `<div class="mlist">${outros.map(txItem).join('')}</div>` : '<div class="empty">Nenhum outro lançamento nesta categoria no mês.</div>'}
+    <div class="actions" style="margin-top:12px"><button class="btn" data-act="limit" data-id="${id}">Editar limite</button></div>`);
+  }
+  ACT.catdet = (b, d) => {
+    catDetSheet(d.id);
+    skipRender = true;
+  };
   /* edição rápida do limite: valor com − / +, atalhos pelo histórico, escopo (todos os meses / só este), sobra acumulada */
   function limSheet(id) {
     const pro = isPro(),
