@@ -3780,3 +3780,10 @@ button:focus-visible,
 .orc-sum-f .muted {
   min-width: 0;
 }
+
+.orcg:not(.open) .orcg-b {
+  display: none;
+}
+.orcg.open .orcg-b {
+  animation: fade 0.18s ease;
+}
