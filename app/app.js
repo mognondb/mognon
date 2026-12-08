@@ -1526,9 +1526,6 @@
     cm: () =>
       `<div class="card cm"><h3>Quer ajuda de quem entende?</h3><p>A CM Soluções Financeiras pode analisar seus números e montar um plano sob medida.</p><button class="btn gold" data-act="diag">Pedir diagnóstico financeiro</button></div>`
   };
-  function alertas() {
-    return [];
-  }
   function previstosMes() {
     return [];
   }
@@ -2448,7 +2445,21 @@
   ACT.projh = (b, d) => {
     projH = +d.v;
   };
-  function alertas() {
+  /* chave estável do alerta: ignora valores e prazos, que mudam todo dia, e fica com o assunto (fatura, cartão, conta, mês) */
+  const alertKey = a =>
+    (a.go || '') +
+    '|' +
+    String(a.txt)
+      .replace(/R\$\s?-?[\d.,]+/g, '')
+      .replace(/\d+\s?%/g, '')
+      .replace(/\b(em|há)\s+\d+\s+dias?\b/g, '')
+      .replace(/\b(hoje|amanhã)\b/g, '')
+      .replace(/vencida|venceu|vence/g, 'vence')
+      .replace(/\s+/g, ' ')
+      .trim();
+  const alertIgn = () => (db.prefs.alertIgn = db.prefs.alertIgn || {});
+  const alertas = () => alertasAll().filter(a => !alertIgn()[alertKey(a)]);
+  function alertasAll() {
     const out = [],
       key = curKey(),
       push = (sev, txt, go) => out.push({ sev, txt, go });
@@ -2552,7 +2563,27 @@
     return out.sort((a, b) => o[a.sev] - o[b.sev]);
   }
   const alertRow = (a, i) =>
-    `<div class="alert ${a.sev}" data-act="alertgo" data-i="${i}"><i></i><span>${a.txt}</span></div>`;
+    `<div class="alert ${a.sev}" data-act="alertgo" data-i="${i}"><i></i><span>${a.txt}</span><button type="button" class="alx" data-act="alertign" data-i="${i}" aria-label="Ignorar este alerta" title="Ignorar">×</button></div>`;
+  ACT.alertign = (b, d) => {
+    const a = alertas()[+d.i];
+    if (!a) return;
+    alertIgn()[alertKey(a)] = TODAY;
+    save();
+    toast('Alerta ignorado. Dá para restaurar em Alertas e avisos.');
+    if ($('#sheet') && /Alertas e avisos/.test(($('#sheet').innerText || '').slice(0, 40))) alertasSheet();
+  };
+  ACT.alertignall = () => {
+    alertas().forEach(a => (alertIgn()[alertKey(a)] = TODAY));
+    save();
+    toast('Alertas ignorados');
+    alertasSheet();
+  };
+  ACT.alertrest = () => {
+    db.prefs.alertIgn = {};
+    save();
+    toast('Alertas restaurados');
+    alertasSheet();
+  };
   /* ---------- Vale alimentação / refeição ---------- */
   const valeContas = () => pfContas().filter(a => a.tipo === 'beneficio');
   const valeTxt = () => {
@@ -2863,9 +2894,10 @@
     };
   }
   function alertasSheet() {
-    const al = alertas();
+    const al = alertas(),
+      nIgn = alertasAll().length - al.length;
     sheet(
-      `<h3>Alertas e avisos<button data-act="close">×</button></h3>${al.map(alertRow).join('') || '<div class="empty">Tudo em ordem por aqui.</div>'}<div class="small muted" style="margin-top:10px">Avisamos sobre faturas e contas a vencer, limite do cartão acima de 80%, orçamento estourando e saldo projetado negativo. ${'Notification' in window || JunoNative.is ? `<div class="actions" style="margin-top:8px"><button class="btn ${db.prefs.avisos ? 'ghost' : ''}" data-act="avisos">${db.prefs.avisos ? 'Desativar avisos neste aparelho' : 'Ativar avisos neste aparelho'}</button></div><p class="small muted">${JunoNative.is ? 'O Juno lembra de faturas e contas na véspera e no dia do vencimento, às 9h, mesmo com o app fechado.' : 'Os avisos aparecem quando você abre o app no dia (contas vencendo, faturas, orçamento). Avisos com o app fechado exigem um serviço de envio no servidor.'}</p>` : ''}</div>`
+      `<h3>Alertas e avisos<button data-act="close">×</button></h3>${al.map(alertRow).join('') || '<div class="empty">Tudo em ordem por aqui.</div>'}${al.length > 1 ? '<button class="btn ghost sm" data-act="alertignall" style="margin-top:8px;margin-right:8px">Ignorar todos</button>' : ''}${nIgn ? `<button class="btn ghost sm" data-act="alertrest" style="margin-top:8px">Mostrar ${nIgn} ignorado${nIgn > 1 ? 's' : ''} de novo</button>` : ''}<div class="small muted" style="margin-top:10px">Avisamos sobre faturas e contas a vencer, limite do cartão acima de 80%, orçamento estourando e saldo projetado negativo. ${'Notification' in window || JunoNative.is ? `<div class="actions" style="margin-top:8px"><button class="btn ${db.prefs.avisos ? 'ghost' : ''}" data-act="avisos">${db.prefs.avisos ? 'Desativar avisos neste aparelho' : 'Ativar avisos neste aparelho'}</button></div><p class="small muted">${JunoNative.is ? 'O Juno lembra de faturas e contas na véspera e no dia do vencimento, às 9h, mesmo com o app fechado.' : 'Os avisos aparecem quando você abre o app no dia (contas vencendo, faturas, orçamento). Avisos com o app fechado exigem um serviço de envio no servidor.'}</p>` : ''}</div>`
     );
   }
   ACT.bell = () => alertasSheet();
@@ -10192,7 +10224,7 @@
       <div class="actions"><button class="btn" data-act="ntok" data-id="${n.id}">${out ? 'Lançar despesa' : 'Lançar receita'}</button><button class="btn ghost" data-act="ntno" data-id="${n.id}">Descartar</button></div></div>`;
     };
     return `<h3 style="margin-bottom:6px">Notificações do banco</h3><p class="small muted" style="margin:0 0 10px">Compras no Apple Pay e SMS do banco chegam aqui automaticamente, pelas automações abaixo. O app entende compras e Pix (enviados ou recebidos), sugere a categoria e deixa para você confirmar antes de lançar.</p>
-  ${pend.length ? `<h3 style="margin:14px 0 6px">Para confirmar <small>${pend.length}</small></h3>${pend.map(item).join('')}` : '<div class="empty" style="margin:12px 0">Nenhuma notificação pendente. Configure as automações abaixo para receber as compras e os Pix.</div>'}
+  ${pend.length ? `<h3 style="margin:14px 0 6px">Para confirmar <small>${pend.length}</small>${pend.length > 1 ? ' <button class="btn ghost sm" data-act="ntnoall" style="float:right">Descartar todas</button>' : ''}</h3>${pend.map(item).join('')}` : '<div class="empty" style="margin:12px 0">Nenhuma notificação pendente. Configure as automações abaixo para receber as compras e os Pix.</div>'}
   <div class="card" style="padding:12px 16px;border-left:3px solid var(--olive-dark)"><b>Antes de tudo:</b> ative as <b>notificações por SMS</b> no seu banco (e para o cartão). O app lê o SMS que chega; sem o aviso por SMS, não há texto para ler. Compras no Apple Pay não dependem disso.</div>
   <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">iPhone: compras com Apple Pay (Carteira)</summary><div class="small" style="margin-top:8px;line-height:1.5">
     <p style="margin:0 0 6px">Cada compra com cartão da Carteira dispara um atalho que abre o app com valor, loja e cartão.</p>
@@ -10202,6 +10234,11 @@
     <ol style="margin:0 0 6px;padding-left:18px"><li>Atalhos → Automação → <b>+</b> → <b>Mensagem</b>; em “Mensagem contém”, coloque uma palavra do SMS do banco (ex.: o nome do banco) ou o remetente.</li><li>Marque “Executar imediatamente”.</li><li>Ação <b>Abrir URL</b> com o endereço abaixo, usando a “Mensagem” (codificada para URL) no lugar de TEXTO.</li></ol>
     <code style="word-break:break-all;font-size:.72rem">${esc(notifLink())}TEXTO</code></div></details>
   <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">Android</summary><div class="small" style="margin-top:8px;line-height:1.5">Use o MacroDroid ou o Tasker: gatilho “SMS recebido” (ou “Notificação recebida” do app do banco), ação “Abrir endereço” com o link do SMS acima e o texto no lugar de TEXTO. Também dá para usar “Compartilhar” em um texto e escolher o Juno.<p class="muted" style="margin:8px 0 0">O app nunca pede a senha do banco e nada é lançado sem a sua confirmação.</p></div></details>`;
+  };
+  ACT.ntnoall = () => {
+    nPend().forEach(n => (n.status = 'descartada'));
+    save();
+    toast('Notificações descartadas');
   };
   ACT.ntno = (b, d) => {
     const n = db.notifs.find(x => x.id === d.id);

@@ -3666,3 +3666,22 @@ button:focus-visible,
   white-space: nowrap;
   flex: 0 1 auto;
 }
+
+.alert {
+  position: relative;
+}
+.alert .alx {
+  margin-left: auto;
+  flex: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  opacity: 0.6;
+  font-size: 1.3rem;
+  line-height: 1;
+  padding: 4px 8px;
+  cursor: pointer;
+}
+.alert .alx:hover {
+  opacity: 1;
+}
