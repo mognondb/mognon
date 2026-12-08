@@ -8753,25 +8753,11 @@
       ov.className = 'lock auth';
       document.querySelector('.phone').appendChild(ov);
     }
-    const reg = modo === 'register',
-      tipos = [
-        [
-          'independente',
-          'Conta independente',
-          'Só você acessa seus dados e usa o app por conta própria.',
-          'shield'
-        ],
-        [
-          'acompanhada',
-          'Conta acompanhada pela CM',
-          'Você e a equipe da CM cuidam das suas finanças ou do seu MEI juntos. Dá para encerrar o compartilhamento quando quiser.',
-          'people'
-        ]
-      ];
+    const reg = modo === 'register';
     ov.innerHTML = `<div class="obi au-card"><img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><div class="wordmark brand">juno</div><p class="au-tag">Suas finanças, em ordem.</p>
     <div class="au-tabs" role="tablist"><button type="button" role="tab" aria-selected="${!reg}" class="${reg ? '' : 'on'}" ${reg ? 'id="au-sw"' : ''}>Entrar</button><button type="button" role="tab" aria-selected="${reg}" class="${reg ? 'on' : ''}" ${reg ? '' : 'id="au-sw"'}>Criar conta</button></div>
-    <p class="muted small au-sub">${reg ? 'Leva menos de um minuto. Você escolhe como quer usar o Juno.' : 'Seus dados ficam guardados com segurança e aparecem em qualquer aparelho.'}</p>
-    ${reg ? `<div class="tipoc au-tipos">${tipos.map(([v, t, d, ic]) => `<label class="tc ${authTipo === v ? 'on' : ''}"><input type="radio" name="au-t" value="${v}" ${authTipo === v ? 'checked' : ''}><i class="tc-ic">${ICON[ic] || ''}</i><span class="tc-tx"><b>${t}</b><span>${d}</span></span></label>`).join('')}</div>` : ''}
+    <p class="muted small au-sub">${reg ? 'Leva menos de um minuto.' : 'Seus dados ficam guardados com segurança e aparecem em qualquer aparelho.'}</p>
+    ${reg ? `<label class="au-cm"><input type="checkbox" id="au-cm" ${authTipo === 'acompanhada' ? 'checked' : ''}><span><b>Sou cliente da CM</b><small>A equipe da CM poderá acessar sua conta para ajudar. Você encerra quando quiser.</small></span></label>` : ''}
     <div id="au-social" class="au-social"></div>
     <form id="au-f" novalidate>
     <div class="field"><label>E-mail</label><input id="au-e" type="email" autocomplete="username" inputmode="email" autocapitalize="none" placeholder="voce@email.com" required></div>${reg ? '<div class="field"><label>Nome de usuário <em>(opcional)</em></label><input id="au-u" autocapitalize="none" autocomplete="off" placeholder="ana.silva" maxlength="24"><div class="small muted" style="margin-top:2px">Letras, números, ponto e _. Serve para outra pessoa te encontrar e vincular a casa.</div></div>' : ''}
@@ -8783,13 +8769,10 @@
       e.textContent = m;
       e.hidden = !m;
     };
-    ov.querySelectorAll('[name=au-t]').forEach(
-      r =>
-        (r.onchange = () => {
-          authTipo = r.value;
-          ov.querySelectorAll('.tc').forEach(l => l.classList.toggle('on', l.contains(r) && r.checked));
-        })
-    );
+    if (reg)
+      $('#au-cm').onchange = () => {
+        authTipo = $('#au-cm').checked ? 'acompanhada' : 'independente';
+      };
     $('#au-sw').onclick = e => {
       e.preventDefault();
       authScreen(reg ? 'login' : 'register');
@@ -8927,7 +8910,7 @@
   SUBS.conta = () => {
     const u = SYNC.user() || {};
     return `<h3 style="margin-bottom:10px">Conta e sincronização</h3>
-  <div class="card"><div class="item" style="cursor:default"><div class="mid"><b>${esc(u.email || '')}</b><span>${u.handle ? '@' + esc(u.handle) + ' · ' : ''}${u.kind === 'acompanhada' ? 'Conta acompanhada pela CM' : 'Conta independente'} · Plano ${u.plan === 'pro' ? 'Pro' : 'Gratuito'}</span></div><button class="btn sm ghost" data-act="handleset">${u.handle ? 'Trocar usuário' : 'Criar usuário'}</button></div>
+  <div class="card"><div class="item" style="cursor:default"><div class="mid"><b>${esc(u.email || '')}</b><span>${u.handle ? '@' + esc(u.handle) + ' · ' : ''}${u.kind === 'acompanhada' ? 'Cliente CM · ' : ''}Plano ${u.plan === 'pro' ? 'Pro' : 'Gratuito'}</span></div><button class="btn sm ghost" data-act="handleset">${u.handle ? 'Trocar usuário' : 'Criar usuário'}</button></div>
     <p class="small sync-line" style="margin:8px 0">${syncTexto()}</p>
     <div class="actions"><button class="btn" data-act="syncnow">Sincronizar agora</button></div></div>
   <div class="card"><h3>Acesso da CM à sua conta</h3><p class="small muted">${u.cm_access ? 'A equipe da CM pode abrir os seus dados para acompanhar e ajudar. Cada acesso fica registrado. Você pode encerrar quando quiser.' : 'Hoje só você acessa os seus dados. Se quiser que a CM acompanhe a sua conta, ative o compartilhamento.'}</p>
@@ -9953,7 +9936,7 @@
     'data-to="clientes"',
     'user',
     'Clientes da CM',
-    'Abrir contas acompanhadas',
+    'Abrir contas de clientes',
     () => REMOTE && !AS && SYNC.user() && SYNC.user().cm
   ]);
   SUBS.clientes = () => {
