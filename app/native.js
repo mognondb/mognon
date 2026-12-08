@@ -68,6 +68,42 @@
       .catch(() => {});
   }
 
-  root.JunoNative = { is, pedirAvisos, agendar, salvar, widget, aoAbrirUrl };
+  /** Login nativo com Google/Apple (plugin SocialLogin). Devolve o ID token que o servidor confere. */
+  let socialPronto = false;
+  const plataforma = () => (C && C.getPlatform ? C.getPlatform() : 'web');
+  async function entrarSocial(prov, cfg) {
+    const S = P.SocialLogin;
+    if (!S) throw new Error('indisponivel');
+    if (!socialPronto) {
+      await S.initialize({
+        google: {
+          webClientId: cfg.google,
+          iOSClientId: cfg.googleIos,
+          iOSServerClientId: cfg.google,
+          mode: 'online'
+        },
+        apple: {}
+      });
+      socialPronto = true;
+    }
+    const r = await S.login({
+      provider: prov,
+      options: prov === 'google' ? { scopes: ['email', 'profile'] } : { scopes: ['email', 'name'] }
+    });
+    const t = r && r.result && r.result.idToken;
+    if (!t) throw new Error('sem_token');
+    return t;
+  }
+
+  root.JunoNative = {
+    plataforma,
+    entrarSocial,
+    is,
+    pedirAvisos,
+    agendar,
+    salvar,
+    widget,
+    aoAbrirUrl
+  };
   if (is) document.documentElement.classList.add('native');
 })(window);

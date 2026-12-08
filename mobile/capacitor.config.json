@@ -3,11 +3,33 @@
   "appName": "Juno",
   "webDir": "www",
   "backgroundColor": "#f6f5f2",
-  "ios": { "contentInset": "always", "scheme": "Juno" },
-  "android": { "allowMixedContent": false },
+  "ios": {
+    "contentInset": "always",
+    "scheme": "Juno"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
   "plugins": {
-    "CapacitorHttp": { "enabled": true },
-    "SplashScreen": { "launchShowDuration": 600, "backgroundColor": "#10233a", "showSpinner": false },
-    "StatusBar": { "style": "DARK", "backgroundColor": "#10233a" }
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "backgroundColor": "#10233a",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#10233a"
+    },
+    "SocialLogin": {
+      "providers": {
+        "google": true,
+        "facebook": false,
+        "apple": true,
+        "twitter": false
+      }
+    }
   }
 }

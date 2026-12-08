@@ -48,3 +48,16 @@ O app grava um resumo já formatado (itens em falta e contas dos próximos 7 dia
 5. No GitHub, em Settings > Secrets and variables > Actions, crie: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID` e `ASC_KEY_P8` (o conteúdo inteiro do arquivo .p8).
 6. Actions > Aplicativo > Run workflow. O job `ios-testflight` assina, envia e, em alguns minutos, o build aparece em App Store Connect > TestFlight.
 7. Em TestFlight, adicione você como testador interno, instale o app **TestFlight** no iPhone e abra o convite.
+
+## Login nativo com Apple e Google
+
+O app usa o plugin `@capgo/capacitor-social-login`. O servidor confere o ID token (`/v1/auth/social`).
+
+**Variáveis do Worker** (Cloudflare, separadas por vírgula quando houver mais de uma):
+- `GOOGLE_CLIENT_IDS`: ID de cliente **Web** do Google (é o usado como destinatário do token nos apps também).
+- `GOOGLE_IOS_CLIENT_ID`: ID de cliente **iOS** do Google (só inicia o login no iPhone).
+- `APPLE_CLIENT_IDS`: o bundle id do app (`br.com.cmsolucoes.juno`, login nativo no iPhone) e o Services ID (login pelo navegador).
+
+**Google no Android:** no Google Cloud Console crie um cliente OAuth tipo *Android* com o pacote `br.com.cmsolucoes.juno` e o SHA-1 da chave de assinatura (a de depuração para testes; a da Play Store para publicar).
+**Google no iPhone:** crie um cliente OAuth tipo *iOS* com o bundle id e guarde o ID em GitHub > Settings > Secrets and variables > Actions > **Variables** > `GOOGLE_IOS_CLIENT_ID` (o workflow acrescenta o esquema de URL ao Info.plist).
+**Apple:** só no iPhone (no Android exigiria um site de retorno). O App ID precisa ter "Sign in with Apple" ligado (já está no `App.entitlements`).

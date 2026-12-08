@@ -315,8 +315,8 @@ test('entrar com Google/Apple: confere assinatura, destinatário e e-mail verifi
     return `${h}.${p}.${sig}`;
   };
   const env = { ...mk(), ALLOW_SIGNUP: '1', GOOGLE_CLIENT_IDS: 'cli-google', APPLE_CLIENT_IDS: 'br.app.juno', SOCIAL_JWKS: { google: { keys: [jwk] }, apple: { keys: [jwk] } } };
-  const pv = await call(env, 'GET', '/v1/auth/providers'); assert.deepEqual(pv.body, { google: 'cli-google', apple: 'br.app.juno' });
-  const sem = await call(mk(), 'GET', '/v1/auth/providers'); assert.deepEqual(sem.body, { google: null, apple: null });
+  const pv = await call(env, 'GET', '/v1/auth/providers'); assert.deepEqual(pv.body, { google: 'cli-google', apple: 'br.app.juno', googleIos: null });
+  const sem = await call(mk(), 'GET', '/v1/auth/providers'); assert.deepEqual(sem.body, { google: null, apple: null, googleIos: null });
   assert.equal((await call(mk(), 'POST', '/v1/auth/social', { body: { provider: 'google', idToken: await tok({}) } })).status, 501);
   const ok = await call(env, 'POST', '/v1/auth/social', { body: { provider: 'google', idToken: await tok({}) } });
   assert.equal(ok.status, 200); assert.equal(ok.body.user.email, 'g@exemplo.com');
