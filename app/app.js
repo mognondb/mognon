@@ -4610,7 +4610,64 @@
             return c ? c.id : null;
           };
         const padrao = want === 'in' ? 'extra' : 'outros';
+        /* o que já está na quebra não é lançado de novo: casa por valor e nome, e por nome com valor próximo */
+        const toks = s =>
+            impNorm(s)
+              .replace(/\([^)]*\)/g, ' ')
+              .split(/[^a-z0-9]+/)
+              .filter(
+                t =>
+                  t.length >= 3 &&
+                  !/^\d+$/.test(t) &&
+                  !['compra', 'pagamento', 'pix', 'debito', 'credito', 'parcela'].includes(t)
+              ),
+          mesmo = (x, y) => Math.abs(x - y) < 0.005,
+          inter = (x, y) => x.some(t => y.includes(t)),
+          dentro = (x, y) =>
+            x.length && y.length && (x.every(t => y.includes(t)) || y.every(t => x.includes(t)));
+        const exist = rows
+          .map((r, i) => ({ r, i, v: num(r.valor) || 0, t: toks(r.desc) }))
+          .filter(e => e.r.desc.trim() || e.v);
+        const usadas = new Set(),
+          pares = [];
+        const casa = (ok, l) => {
+          const e = exist.find(e => !usadas.has(e.i) && ok(e));
+          if (e) {
+            usadas.add(e.i);
+            pares.push([e, l]);
+            l.casou = true;
+          }
+        };
+        ls.forEach(l => casa(e => mesmo(e.v, l.valor) && inter(e.t, toks(l.desc)), l));
         ls.forEach(l => {
+          if (!l.casou)
+            casa(e => dentro(e.t, toks(l.desc)) && Math.abs(e.v - l.valor) <= Math.max(1, l.valor * 0.02), l);
+        });
+        let aj = 0;
+        pares.forEach(([e, l]) => {
+          const r = rows[e.i],
+            cm = l.comp || (l.venc ? l.venc.slice(0, 7) : mk);
+          if (!mesmo(e.v, l.valor)) {
+            r.valor = br(l.valor);
+            aj++;
+          }
+          if (r.comp > cm) {
+            r.comp = cm; /* competência de mês futuro por engano: volta para o mês da planilha */
+            if (l.venc) r.venc = l.venc;
+            if (r.link && r.link.recMes > cm) {
+              r.link = null;
+              r.item = null;
+            }
+          }
+        });
+        /* linhas "Verificar" são só reserva do que faltava detalhar: a planilha as substitui */
+        const reserva = /^(verificar|a verificar|conferir|a conferir|diferenca|resto|sobra)\b/;
+        const sai = exist.filter(
+          e => !usadas.has(e.i) && !e.r.link && reserva.test(impNorm(e.r.desc).trim())
+        );
+        rows = rows.filter((r, i) => !sai.some(e => e.i === i));
+        const novas = ls.filter(l => !l.casou);
+        novas.forEach(l => {
           const o = nova(achaCat(l.cat) || (rows.length ? rows[rows.length - 1].cat : padrao), br(l.valor));
           o.desc = l.desc || 'Item';
           if (l.venc) o.venc = l.venc;
@@ -4618,7 +4675,13 @@
           rows.push(o);
         });
         draw();
-        toast(`${ls.length} lançamento${ls.length > 1 ? 's' : ''} importado${ls.length > 1 ? 's' : ''}`);
+        toast(
+          `${novas.length} nova${novas.length === 1 ? '' : 's'}` +
+            (pares.length
+              ? ` · ${pares.length} já estava${pares.length === 1 ? '' : 'm'} na quebra${aj ? ` (${aj} com valor ajustado)` : ''}`
+              : '') +
+            (sai.length ? ` · ${sai.length} linha de reserva substituída` : '')
+        );
       };
       const arq = $('#q-arq');
       $('#q-plan').onclick = () => arq.click();
