@@ -3787,3 +3787,28 @@ button:focus-visible,
 .orcg.open .orcg-b {
   animation: fade 0.18s ease;
 }
+
+/* orçamento avançado */
+.bar.stk {
+  display: flex;
+}
+.bar.stk i {
+  flex: none;
+  border-radius: 0;
+}
+.bar.stk i.cm {
+  background: repeating-linear-gradient(45deg, var(--gold) 0 4px, transparent 4px 8px);
+  opacity: 0.55;
+}
+.orc-lg {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(45deg, var(--gold) 0 3px, transparent 3px 6px);
+  vertical-align: baseline;
+}
+.orc-risco {
+  border-left: 3px solid var(--gold);
+}

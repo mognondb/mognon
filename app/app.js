@@ -411,7 +411,10 @@
       familia: false, // o antigo modo "família num só app" foi substituído pela casa compartilhada (cada pessoa com o seu app)
       pin: p.pin || null,
       ultBackup: p.ultBackup || null,
-      avisos: !!p.avisos
+      avisos: !!p.avisos,
+      orcOff: !!p.orcOff,
+      alertIgn: p.alertIgn || {},
+      orcx: p.orcx || {}
     };
   }
   function applyTheme() {
@@ -1481,18 +1484,19 @@
       if (db.prefs.orcOff) return '';
       const l = fluxMonth(),
         gp = gastosPorCat(l),
-        cats = catsAtivas('out').filter(c => db.budgets[c.id] > 0);
+        wk = ymKey(ym.y, ym.m),
+        cats = catsAtivas('out').filter(c => orcLim(c.id, wk) > 0);
       if (!cats.length)
         return card(
           'Orçamento',
           '',
           `<div class="small muted">Você ainda não definiu limites de gastos.</div><div class="actions" style="margin-top:8px"><button class="btn" data-act="plan" data-v="orc">Definir meu orçamento</button></div>`
         );
-      const lim = cats.reduce((s, c) => s + db.budgets[c.id], 0),
+      const lim = cats.reduce((s, c) => s + orcLim(c.id, wk), 0),
         gas = cats.reduce((s, c) => s + (gp[c.id] || 0), 0),
         p = Math.min(100, (gas / lim) * 100);
       const top = cats
-        .map(c => ({ c, pc: ((gp[c.id] || 0) / db.budgets[c.id]) * 100 }))
+        .map(c => ({ c, pc: ((gp[c.id] || 0) / orcLim(c.id, wk)) * 100 }))
         .sort((a, b) => b.pc - a.pc)
         .slice(0, 4);
       return card(
@@ -2498,11 +2502,15 @@
         );
     });
     const gp = gastosPorCat(allTx().filter(t => compKey(t) === key));
-    CATS.filter(c => !db.prefs.orcOff && c.tipo === 'out' && db.budgets[c.id]).forEach(c => {
-      const pc = ((gp[c.id] || 0) / db.budgets[c.id]) * 100;
+    CATS.filter(c => !db.prefs.orcOff && c.tipo === 'out' && orcLim(c.id, key) > 0).forEach(c => {
+      const pc = ((gp[c.id] || 0) / orcLim(c.id, key)) * 100;
       if (pc >= 100) push('danger', `Orçamento de ${c.nome} estourado (${Math.round(pc)}%)`, 'orc');
       else if (pc >= 85) push('warn', `Orçamento de ${c.nome} em ${Math.round(pc)}%`, 'orc');
     });
+    if (isPro() && !db.prefs.orcOff)
+      orcAnalise(today.getFullYear(), today.getMonth())
+        .rows.filter(r => r.pr && r.pr.estoura)
+        .forEach(r => push('warn', `No ritmo atual, ${r.c.nome} deve passar do limite do mês`, 'orc'));
     occsValidas(key)
       .filter(o => !o.real)
       .forEach(o => {
@@ -4717,7 +4725,7 @@
         .sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor));
     const linha = ([id, v], gm) => {
       const c = catOf(id),
-        lim = db.prefs.orcOff ? undefined : db.budgets[id],
+        lim = db.prefs.orcOff ? undefined : orcLim(id, ymKey(ym.y, ym.m)),
         aberto = gdSel === id,
         ts = aberto ? txsDe(id) : [];
       return `<div class="gd-r ${aberto ? 'on' : ''}" data-act="gdsel" data-id="${id}">${catIc(c, 30)}<div class="gr-m"><div class="gr-t"><b>${esc(c.nome)}</b><span>${brl(v)} <em>${pct(v)}</em></span></div><div class="gr-b"><i style="width:${Math.max(3, (v / gm) * 100)}%;background:${c.cor}"></i></div><div class="gd-s">${delta(v, gq[id] || 0)}${lim > 0 ? `<span class="gd-d ${v > lim ? 'up' : ''}">${Math.round((v / lim) * 100)}% do limite (${brl(lim)})</span>` : ''}</div></div></div>${aberto ? `<div class="gd-tx"><div class="small muted" style="padding:4px 0">${ts.length} lançamento${ts.length === 1 ? '' : 's'}${ts.length ? ` · média ${brl(v / ts.length)}` : ''}</div>${ts.slice(0, 15).map(txItem).join('')}${ts.length > 15 ? `<div class="small muted" style="padding:6px 0">+ ${ts.length - 15} lançamentos menores. Veja todos em Lançamentos.</div>` : ''}</div>` : ''}`;
@@ -5690,8 +5698,10 @@
       dica: 'Evite concentrar parcelas no cartão: antecipe parcelas com desconto e mantenha folga de limite.'
     });
     const gp = gastosPorCat(allTx().filter(t => compKey(t) === key)),
-      cs = CATS.filter(c => !db.prefs.orcOff && c.tipo === 'out' && db.budgets[c.id] && (gp[c.id] || 0) > 0),
-      ok = cs.filter(c => gp[c.id] <= db.budgets[c.id]).length;
+      cs = CATS.filter(
+        c => !db.prefs.orcOff && c.tipo === 'out' && orcLim(c.id, key) > 0 && (gp[c.id] || 0) > 0
+      ),
+      ok = cs.filter(c => gp[c.id] <= orcLim(c.id, key)).length;
     ind.push({
       id: 'orc',
       nome: 'Orçamento do mês',
@@ -6605,6 +6615,7 @@
     'Sincronização entre aparelhos e backup na nuvem',
     'Casal e família: casa compartilhada, acerto de contas e listas em conjunto',
     'Relatórios e exportação: relatório mensal, ficha do Imposto de Renda e exportação para Excel (CSV)',
+    'Orçamento avançado: ritmo do mês, previsão de estouro, limites por mês, sobra acumulada, renda 50-30-20, projetos e fechamento',
     'Módulo MEI: faturamento contra o limite, DAS, cobranças, clientes, pró-labore e relatório de receitas'
   ];
   /* telas do Mais que são do plano Pro */
@@ -6630,7 +6641,7 @@
   function planoSheetInfo() {}
   SUBS.plano =
     () => `<h3 style="margin-bottom:10px">Meu plano</h3><div class="card"><div class="small muted">Plano atual</div><div class="proj-big" style="font-size:1.6rem">${isPro() ? 'Pro' : 'Gratuito'}</div></div>
-  <div class="card"><h3>Gratuito</h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0"><li>Contas, cartões, parcelas e orçamento</li><li>Metas, dívidas, investimentos e patrimônio</li><li>Agenda, alertas e saúde financeira</li><li>Cópia dos seus dados (JSON) e diagnóstico com a CM</li></ul></div>
+  <div class="card"><h3>Gratuito</h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0"><li>Contas, cartões, parcelas e orçamento básico (limite por categoria e aviso de estouro)</li><li>Metas, dívidas, investimentos e patrimônio</li><li>Agenda, alertas e saúde financeira</li><li>Cópia dos seus dados (JSON) e diagnóstico com a CM</li></ul></div>
   <div class="card ${isPro() ? '' : 'cm'}"><h3>Pro <small class="pro">PRO</small></h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0">${PRO_ITENS.map(i => `<li>${i}</li>`).join('')}</ul><div class="small ${isPro() ? 'muted' : ''}">Valor do plano: R$ 7,90 por usuário ao mês.</div>
   <div class="actions" style="margin-top:10px">${isPro() ? '<button class="btn ghost" data-act="prooff">Voltar ao gratuito</button>' : '<button class="btn gold" data-act="proon">Ativar Pro (demonstração)</button>'}</div></div>
   <p class="small muted">Nesta demonstração não há cobrança: o botão só liga e desliga o plano neste aparelho. Ao desligar, seus dados do MEI ficam guardados.</p>`;
@@ -8988,6 +8999,123 @@
     save();
     skipRender = true;
   };
+  /* ---------- Orçamento: limites por mês, sobra acumulada, ritmo e previsão ---------- */
+  const orcx = () => (db.prefs.orcx = db.prefs.orcx || {});
+  let _gm = { v: -1, m: {} };
+  function gastoMes(key) {
+    if (_gm.v !== ver) _gm = { v: ver, m: {} };
+    return (
+      _gm.m[key] || (_gm.m[key] = gastosPorCat(allTx().filter(t => t.data.slice(0, 7) === key && isFlux(t))))
+    );
+  }
+  /** limite definido para o mês (o específico do mês, no Pro, ou o padrão) */
+  function orcBase(id, key) {
+    const o = isPro() && orcx().mes && orcx().mes[key];
+    return o && id in o ? o[id] : db.budgets[id] || 0;
+  }
+  /** sobra do que não foi gasto nos meses anteriores (só categorias com "acumular sobra" ligado, no Pro) */
+  function orcCarry(id, key) {
+    const x = orcx();
+    if (!isPro() || !x.roll || !x.roll[id]) return 0;
+    const fd = firstDate().slice(0, 7);
+    let c = 0;
+    for (let k = 6; k >= 1; k--) {
+      const kk = keyAdd(key, -k);
+      if (kk < fd) continue;
+      const Lk = orcBase(id, kk);
+      if (!(Lk > 0)) {
+        c = 0;
+        continue;
+      }
+      c = Math.max(0, Lk + c - (gastoMes(kk)[id] || 0));
+    }
+    return Math.round(c * 100) / 100;
+  }
+  const orcLim = (id, key) => {
+    const b = orcBase(id, key);
+    return b > 0 ? b + orcCarry(id, key) : 0;
+  };
+  /** curva média de gasto por dia do mês, por categoria, com base nos últimos 6 meses fechados */
+  let _cv = { v: -1, m: {} };
+  function curvasTodas(diasMes) {
+    if (_cv.v !== ver) _cv = { v: ver, m: {} };
+    if (_cv.m[diasMes]) return _cv.m[diasMes];
+    const ks = [1, 2, 3, 4, 5, 6].map(n => keyAdd(curKey(), -n)),
+      por = {};
+    allTx().forEach(t => {
+      const k = t.data.slice(0, 7);
+      if (!ks.includes(k) || !isFlux(t)) return;
+      const g = gastosPorCat([t]);
+      Object.keys(g).forEach(id => {
+        if (g[id] > 0) (por[id] = por[id] || []).push({ k, d: +t.data.slice(8, 10), v: g[id] });
+      });
+    });
+    const o = {};
+    Object.keys(por).forEach(id => (o[id] = Orcamento.curva(por[id], diasMes)));
+    return (_cv.m[diasMes] = o);
+  }
+  function comprometidoMes(key) {
+    const o = {};
+    occsValidas(key)
+      .filter(x => !x.real)
+      .forEach(x => {
+        const t = occPseudo(x);
+        if (t.valor < 0) o[t.cat] = (o[t.cat] || 0) - t.valor;
+      });
+    return o;
+  }
+  /** análise do mês (y, m): limites, gasto, comprometido e, no Pro, ritmo e previsão de estouro */
+  function orcAnalise(y, m, gp) {
+    const key = ymKey(y, m),
+      diasMes = new Date(y, m + 1, 0).getDate(),
+      cur = y === today.getFullYear() && m === today.getMonth(),
+      dia = cur ? today.getDate() : diasMes,
+      pro = isPro(),
+      cm = pro && cur ? comprometidoMes(key) : {},
+      cvs = pro && cur ? curvasTodas(diasMes) : {};
+    gp = gp || gastoMes(key);
+    const rows = catsAtivas('out')
+      .map(c => ({ c, L: orcLim(c.id, key) }))
+      .filter(r => r.L > 0)
+      .map(r => {
+        const g = gp[r.c.id] || 0,
+          cmp = cm[r.c.id] || 0;
+        return {
+          ...r,
+          g,
+          cmp,
+          carry: orcCarry(r.c.id, key),
+          esp: r.L * Orcamento.frac(cvs[r.c.id], dia, diasMes),
+          pr:
+            pro && cur
+              ? Orcamento.projetar({
+                  gasto: g,
+                  comprometido: cmp,
+                  limite: r.L,
+                  dia,
+                  diasMes,
+                  curva: cvs[r.c.id]
+                })
+              : null
+        };
+      });
+    return { key, diasMes, cur, dia, rows, pro };
+  }
+  function proSheet(nome, txt) {
+    sheet(
+      `<h3>${esc(nome)} <small class="pro">PRO</small><button data-act="close">×</button></h3><p class="small" style="margin:0 0 12px">${txt}</p><div class="actions"><button class="btn gold" data-act="proplano">Conhecer o plano Pro</button></div>`
+    );
+  }
+  ACT.proplano = () => {
+    closeSheet();
+    tab = 'more';
+    sub = 'plano';
+    goTop = true;
+  };
+  const PRO_ORC =
+    'Orçamento avançado: ritmo do mês, previsão de estouro, limites por mês, sobra acumulada, orçamento pela renda, projetos com teto e fechamento do mês.';
+  const mesAlvo = () => keyAdd(curKey(), 1);
+
   /* ---------- Sugestão de orçamento: médias de 1, 3 e 6 meses, o que subiu, o que desceu ---------- */
   let sgEst = 'eq';
   function sugOrc() {
@@ -9026,7 +9154,7 @@
           a3 = med(Math.min(3, todos.length), c.id),
           a6 = med(todos.length, c.id),
           fixo = fixoDe(c.id),
-          atual = db.budgets[c.id] || 0;
+          atual = orcBase(c.id, curKey());
         const base = alvo(v1, a3, a6),
           sug = Math.max(Math.ceil(Math.max(base, fixo) / 10) * 10, 0),
           pct = a3 > 0 ? ((v1 - a3) / a3) * 100 : v1 > 0 ? 100 : 0,
@@ -9092,7 +9220,15 @@
       .join('')}
     <div class="actions" style="margin-top:12px;position:sticky;bottom:0"><button class="btn" data-act="sgapply">Aplicar os selecionados</button></div>`);
   }
-  ACT.sugorc = () => sugSheet();
+  ACT.sugorc = () =>
+    isPro()
+      ? sugSheet()
+      : proSheet(
+          'Sugerir orçamento',
+          'O Juno calcula os limites pelas médias de 1, 3 e 6 meses do seu histórico, mostra o que subiu e o que desceu e deixa você aplicar com um toque. ' +
+            PRO_ORC
+        );
+  ACT.orcpro = () => proSheet('Orçamento avançado', PRO_ORC);
   ACT.sgest = (b, d) => {
     sgEst = d.id;
     sugSheet();
@@ -9121,34 +9257,261 @@
     db.prefs.orcOff = false;
     save();
   };
+  const NEC = ['Casa', 'Alimentação', 'Saúde', 'Transporte', 'Educação', 'Finanças'];
+  const pj = () => (orcx().proj = orcx().proj || []);
+  const gastoTag = tag =>
+    allTx().reduce((s, t) => (isFlux(t) && t.valor < 0 && (t.tags || []).includes(tag) ? s - eff(t) : s), 0);
+  function cardRenda(an) {
+    const R = orcx().renda || 0;
+    if (!(R > 0))
+      return `<div class="card"><h3>Orçamento pela renda</h3><p class="small muted" style="margin:4px 0 10px">Diga quanto você ganha por mês e veja se seus limites cabem na regra 50-30-20: 50% para necessidades, 30% para desejos e 20% para poupar.</p><button class="btn ghost" data-act="orcrenda">Informar minha renda</button></div>`;
+    const nec = an.rows.filter(
+        r => NEC.includes(r.c.g || grupoBase(r.c.id)) || (GRUPOS[r.c.id] && NEC.includes(GRUPOS[r.c.id]))
+      ),
+      Ln = nec.reduce((s, r) => s + r.L, 0),
+      Lt = an.rows.reduce((s, r) => s + r.L, 0),
+      Ld = Lt - Ln,
+      Lp = R - Lt;
+    const lin = (nome, v, meta) => {
+      const pc = (v / R) * 100,
+        ok = nome === 'Poupança' ? pc >= meta : pc <= meta;
+      return `<div class="mini" style="margin:8px 0"><span style="min-width:96px">${nome}</span><div class="bar"><i class="${ok ? '' : 'warn'}" style="width:${Math.max(0, Math.min(100, pc))}%"></i></div><em>${Math.round(pc)}% <small class="muted">/ ${meta}%</small></em></div><div class="small muted" style="margin:-4px 0 0">${brl(v)}${ok ? '' : nome === 'Poupança' ? ` · faltam ${brl((R * meta) / 100 - v)} para a meta` : ` · ${brl(v - (R * meta) / 100)} acima da meta`}</div>`;
+    };
+    return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Orçamento pela renda</h3><button class="chipb" data-act="orcrenda">${brl(R)}/mês</button></div>
+    ${lin('Necessidades', Ln, 50)}${lin('Desejos', Ld, 30)}${lin('Poupança', Lp, 20)}<p class="small muted" style="margin:10px 0 0">Poupança = renda menos a soma dos limites. Casa, alimentação, saúde, transporte, educação e dívidas contam como necessidades.</p></div>`;
+  }
+  function rendaSheet() {
+    const R = orcx().renda || 0,
+      c0 = curKey(),
+      tx = allTx(),
+      ms = [1, 2, 3].map(n => keyAdd(c0, -n)).filter(k => k >= firstDate().slice(0, 7)),
+      med = ms.length
+        ? Math.round(
+            ms.reduce((s, k) => s + rd(tx.filter(t => t.data.slice(0, 7) === k)).r, 0) / ms.length / 10
+          ) * 10
+        : 0;
+    sheet(`<h3>Minha renda mensal<button data-act="close">×</button></h3>
+    <p class="small muted" style="margin:0 0 10px">Usada só para comparar seus limites com a regra 50-30-20. Fica no seu aparelho e na sua conta.</p>
+    <div class="field"><label>Renda líquida por mês</label><input class="amount" id="rn-v" inputmode="decimal" placeholder="0,00" value="${R ? String(R).replace('.', ',') : ''}"></div>
+    ${med > 0 ? `<div class="chips" style="margin-bottom:12px"><button type="button" class="chip" id="rn-m">Média das receitas dos últimos meses · ${brl(med)}</button></div>` : ''}
+    <div class="actions">${R ? '<button class="btn ghost" id="rn-x">Remover</button>' : ''}<button class="btn" id="rn-ok">Salvar</button></div>`);
+    const inp = $('#rn-v');
+    if ($('#rn-m')) $('#rn-m').onclick = () => (inp.value = String(med).replace('.', ','));
+    $('#rn-ok').onclick = () => {
+      const x = num(inp.value);
+      if (x > 0) orcx().renda = x;
+      else delete orcx().renda;
+      save();
+      closeSheet();
+      render();
+    };
+    if ($('#rn-x'))
+      $('#rn-x').onclick = () => {
+        delete orcx().renda;
+        save();
+        closeSheet();
+        render();
+      };
+    inp.focus();
+  }
+  ACT.orcrenda = () => rendaSheet();
+  function cardProj() {
+    const l = pj();
+    return `<div class="card"><h3>Projetos com teto</h3><p class="small muted" style="margin:4px 0 8px">Reforma, viagem, festa: dê um teto para tudo que você marcar com uma tag.</p>
+    ${l
+      .map(p => {
+        const g = gastoTag(p.tag),
+          pc = p.teto > 0 ? (g / p.teto) * 100 : 0;
+        return `<div class="orc-r" data-act="projedit" data-id="${p.id}"><div class="orc-t"><span class="orc-n"><b>${esc(p.nome)}</b> <small class="muted">#${esc(p.tag)}</small></span><em class="${g > p.teto ? 'neg' : ''}">${brl(g)} <small>/ ${brl(p.teto)}</small></em></div><div class="bar thin"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div><div class="orc-s ${g > p.teto ? 'neg' : ''}">${g > p.teto ? `Passou ${brl(g - p.teto)}` : `Restam ${brl(p.teto - g)}`}</div></div>`;
+      })
+      .join('')}
+    <button class="btn ghost sm" data-act="projnew" style="width:100%;margin-top:6px">+ Novo projeto</button></div>`;
+  }
+  function projSheet(id) {
+    const p = pj().find(x => x.id === id) || { id: '', nome: '', tag: '', teto: 0 },
+      tags = [...new Set(db.tx.flatMap(t => t.tags || []))].slice(0, 30);
+    sheet(`<h3>${p.id ? 'Projeto' : 'Novo projeto'}<button data-act="close">×</button></h3>
+    <div class="field"><label>Nome</label><input id="pj-n" placeholder="Ex.: Reforma da cozinha" value="${esc(p.nome)}"></div>
+    <div class="field"><label>Tag dos lançamentos</label><input id="pj-t" placeholder="Ex.: reforma" value="${esc(p.tag)}" autocapitalize="off">${tags.length ? `<div class="chips" style="flex-wrap:wrap;margin-top:6px">${tags.map(t => `<button type="button" class="chip" data-tg="${esc(t)}">#${esc(t)}</button>`).join('')}</div>` : '<div class="small muted" style="margin-top:6px">Marque seus lançamentos com essa tag no campo “Tags”.</div>'}</div>
+    <div class="field"><label>Teto do projeto</label><input class="amount" id="pj-v" inputmode="decimal" placeholder="0,00" value="${p.teto ? String(p.teto).replace('.', ',') : ''}"></div>
+    <div class="actions">${p.id ? '<button class="btn ghost" id="pj-x">Excluir</button>' : ''}<button class="btn" id="pj-ok">Salvar</button></div>`);
+    document
+      .querySelectorAll('[data-tg]')
+      .forEach(b => (b.onclick = () => ($('#pj-t').value = b.dataset.tg)));
+    $('#pj-ok').onclick = () => {
+      const nome = $('#pj-n').value.trim(),
+        tag = $('#pj-t').value.trim().replace(/^#/, '').toLowerCase(),
+        teto = num($('#pj-v').value);
+      if (!nome || !tag || !(teto > 0)) return toast('Preencha nome, tag e teto');
+      if (p.id)
+        Object.assign(
+          pj().find(x => x.id === id),
+          { nome, tag, teto }
+        );
+      else pj().push({ id: 'pj' + Date.now().toString(36), nome, tag, teto });
+      save();
+      closeSheet();
+      render();
+    };
+    if ($('#pj-x'))
+      $('#pj-x').onclick = () => {
+        orcx().proj = pj().filter(x => x.id !== id);
+        save();
+        closeSheet();
+        render();
+      };
+  }
+  ACT.projnew = () => projSheet('');
+  ACT.projedit = (b, d) => projSheet(d.id);
+  /* fechamento do mês: o que passou, o que sobrou e o ajuste dos limites do mês seguinte */
+  function fechSheet() {
+    const cur = curKey(),
+      vk = ymKey(ym.y, ym.m),
+      key = vk < cur ? vk : keyAdd(cur, -1),
+      y = +key.slice(0, 4),
+      m = +key.slice(5) - 1,
+      an = orcAnalise(y, m),
+      prox = keyAdd(key, 1),
+      fechado = !!(orcx().fech || {})[key];
+    if (!an.rows.length) {
+      sheet(
+        `<h3>Fechamento de ${MESES[m]}<button data-act="close">×</button></h3><div class="empty">Não havia limites definidos nesse mês.</div>`
+      );
+      return;
+    }
+    const lim = an.rows.reduce((s, r) => s + r.L, 0),
+      gas = an.rows.reduce((s, r) => s + r.g, 0),
+      estouro = an.rows.filter(r => r.g > r.L).sort((a, b) => b.g - b.L - (a.g - a.L)),
+      sobra = an.rows
+        .filter(r => r.g <= r.L * 0.7 && r.L - r.g >= 30)
+        .sort((a, b) => b.L - b.g - (a.L - a.g));
+    sheet(`<h3>Fechamento de ${MESES[m]} ${y}<button data-act="close">×</button></h3>
+    <div class="card" style="padding:12px 14px"><div class="small muted">Gasto contra o orçamento</div><div class="numbig">${brl(gas)} <span class="small muted">de ${brl(lim)}</span></div><div class="small ${gas > lim ? 'neg' : 'pos'}" style="margin-top:4px"><b>${gas > lim ? `Passou ${brl(gas - lim)}` : `Sobrou ${brl(lim - gas)}`}</b> · ${an.rows.length - estouro.length} de ${an.rows.length} categorias dentro do limite</div></div>
+    ${estouro.length ? `<h4 style="margin:12px 0 6px">Passaram do limite</h4><p class="small muted" style="margin:0 0 6px">Marque para ajustar o limite de ${MESES[+prox.slice(5) - 1]} ao que você realmente gastou.</p>${estouro.map(r => `<label class="sg-r"><input type="checkbox" class="fc-i" data-id="${r.c.id}" data-v="${Math.ceil(r.g / 10) * 10}" checked><div class="sg-m"><div class="sg-t"><b>${esc(r.c.nome)}</b><span>${brl(Math.ceil(r.g / 10) * 10)}</span></div><div class="small muted">Limite ${brl(r.L)} · gasto ${brl(r.g)} · <b class="neg">passou ${brl(r.g - r.L)}</b></div></div></label>`).join('')}` : '<p class="small pos" style="margin:12px 0 0"><b>Nenhuma categoria passou do limite.</b></p>'}
+    ${sobra.length ? `<h4 style="margin:12px 0 6px">Sobraram</h4>${sobra.map(r => `<div class="mini" style="padding:3px 0"><span>${esc(r.c.nome)}</span><em class="pos">sobrou ${brl(r.L - r.g)}</em></div>`).join('')}<p class="small muted" style="margin:4px 0 0">Dica: ligue “Acumular sobra” no limite da categoria para levar o que sobra para o mês seguinte.</p>` : ''}
+    <div class="actions" style="margin-top:12px"><button class="btn" id="fc-ok">${fechado ? 'Aplicar novamente' : 'Fechar o mês'}</button></div>`);
+    $('#fc-ok').onclick = () => {
+      let n = 0;
+      document.querySelectorAll('.fc-i:checked').forEach(c => {
+        const x = orcx();
+        x.mes = x.mes || {};
+        (x.mes[prox] = x.mes[prox] || {})[c.dataset.id] = +c.dataset.v;
+        n++;
+      });
+      orcx().fech = orcx().fech || {};
+      orcx().fech[key] = 1;
+      save();
+      closeSheet();
+      render();
+      toast(
+        n
+          ? `Mês fechado. ${n} limite${n > 1 ? 's' : ''} ajustado${n > 1 ? 's' : ''} em ${MESES[+prox.slice(5) - 1]}`
+          : 'Mês fechado'
+      );
+    };
+  }
+  ACT.orcfech = () =>
+    isPro()
+      ? fechSheet()
+      : proSheet(
+          'Fechamento do mês',
+          'Veja o que passou e o que sobrou e ajuste os limites do mês seguinte com um toque. ' + PRO_ORC
+        );
+  function histSheet() {
+    const c0 = curKey(),
+      fd = firstDate().slice(0, 7),
+      ks = [5, 4, 3, 2, 1, 0].map(n => keyAdd(c0, -n)).filter(k => k >= fd),
+      meses = ks.map(k => {
+        const an = orcAnalise(+k.slice(0, 4), +k.slice(5) - 1);
+        return { k, an, L: an.rows.reduce((s, r) => s + r.L, 0), G: an.rows.reduce((s, r) => s + r.g, 0) };
+      }),
+      com = meses.filter(x => x.L > 0);
+    if (!com.length) {
+      sheet(
+        `<h3>Histórico do orçamento<button data-act="close">×</button></h3><div class="empty">Ainda não há meses com limites definidos.</div>`
+      );
+      return;
+    }
+    const mx = Math.max(...com.map(x => Math.max(x.L, x.G)));
+    const freq = {};
+    com.forEach(x =>
+      x.an.rows.forEach(r => {
+        const o = (freq[r.c.id] = freq[r.c.id] || { c: r.c, n: 0, t: 0 });
+        o.t++;
+        if (r.g > r.L) o.n++;
+      })
+    );
+    const crs = Object.values(freq)
+        .filter(o => o.n >= 2)
+        .sort((a, b) => b.n / b.t - a.n / a.t),
+      a3 = com.slice(-3),
+      b3 = com.slice(-6, -3),
+      med = l => l.reduce((s, x) => s + x.G, 0) / l.length;
+    sheet(`<h3>Histórico do orçamento<button data-act="close">×</button></h3>
+    ${com
+      .map(x => {
+        const m = +x.k.slice(5) - 1;
+        return `<div style="margin:10px 0"><div style="display:flex;justify-content:space-between"><b>${MESES[m].slice(0, 3)}/${x.k.slice(2, 4)}</b><span class="${x.G > x.L ? 'neg' : ''}">${brl(x.G)} <small class="muted">/ ${brl(x.L)}</small></span></div><div class="bar thin" style="position:relative"><i class="${x.G > x.L ? 'over' : x.G > x.L * 0.85 ? 'warn' : ''}" style="width:${(x.G / mx) * 100}%"></i></div></div>`;
+      })
+      .join('')}
+    ${b3.length ? `<p class="small" style="margin:10px 0 0">Média dos últimos 3 meses: <b>${brl(med(a3))}</b> ${med(a3) > med(b3) ? `(<b class="neg">+${brl(med(a3) - med(b3))}</b> sobre os 3 anteriores)` : `(<b class="pos">−${brl(med(b3) - med(a3))}</b> sobre os 3 anteriores)`}</p>` : ''}
+    ${crs.length ? `<h4 style="margin:12px 0 6px">Estouram com frequência</h4>${crs.map(o => `<div class="mini" style="padding:3px 0"><span>${esc(o.c.nome)}</span><em class="neg">${o.n} de ${o.t} meses</em></div>`).join('')}<p class="small muted" style="margin:4px 0 0">Para essas categorias, vale subir o limite ou rever o hábito.</p>` : ''}`);
+  }
+  ACT.orchist = () =>
+    isPro()
+      ? histSheet()
+      : proSheet(
+          'Histórico e tendência',
+          'Compare seis meses de orçamento contra gasto e veja quais categorias estouram com frequência. ' +
+            PRO_ORC
+        );
   function vBud() {
     if (!orcOn())
       return `<div class="card orc-vazio"><h3>Orçamento desligado</h3><p class="small muted" style="margin:4px 0 12px">Sem orçamento por enquanto: nenhum alerta de limite aparece e o painel não mostra esse card. ${Object.keys(db.budgets).length ? 'Os limites que você já definiu ficam guardados.' : 'Quando quiser, é só ligar e definir os limites.'}</p><div class="actions"><button class="btn" data-act="orcon">Ligar orçamento</button></div></div>`;
-    const gp = gastosPorCat(fluxMonth()),
+    const an = orcAnalise(ym.y, ym.m),
+      pro = an.pro,
       outs = catsAtivas('out'),
-      com = outs.filter(c => db.budgets[c.id] > 0);
-    const lim = com.reduce((s, c) => s + db.budgets[c.id], 0),
-      gas = com.reduce((s, c) => s + (gp[c.id] || 0), 0),
-      p = lim ? Math.min(100, (gas / lim) * 100) : 0;
-    const diasMes = new Date(ym.y, ym.m + 1, 0).getDate(),
-      cur = ym.y === today.getFullYear() && ym.m === today.getMonth(),
-      dia = cur ? today.getDate() : diasMes,
-      esperado = lim * (dia / diasMes),
+      gp = gastoMes(an.key),
+      LM = {};
+    an.rows.forEach(r => (LM[r.c.id] = r));
+    const rows = an.rows,
+      lim = rows.reduce((s, r) => s + r.L, 0),
+      gas = rows.reduce((s, r) => s + r.g, 0),
+      cmp = rows.reduce((s, r) => s + r.cmp, 0),
+      esperado = rows.reduce((s, r) => s + r.esp, 0),
+      p = lim ? Math.min(100, (gas / lim) * 100) : 0,
+      pcm = lim ? Math.max(0, Math.min(100 - p, (cmp / lim) * 100)) : 0,
+      { cur, dia, diasMes } = an,
       resta = lim - gas,
-      estourou = com.length > 0 && gas > lim,
-      acima = !estourou && cur && gas > esperado * 1.1 && gas > 0,
+      livre = lim - gas - cmp,
+      estourou = rows.length > 0 && gas > lim,
+      acima = pro && cur && !estourou && gas > esperado * 1.1 && gas > 0,
+      risco = rows.filter(r => r.pr && r.pr.estoura),
       pill = estourou
         ? ['over', 'Estourou']
         : acima
           ? ['warn', 'Acima do ritmo']
-          : ['ok', cur ? 'No ritmo' : 'Dentro do limite'],
-      porDia = cur && resta > 0 ? resta / (diasMes - dia + 1) : 0;
-    const topo = com.length
+          : risco.length
+            ? ['warn', 'Pode estourar']
+            : ['ok', pro && cur ? 'No ritmo' : 'Dentro do limite'],
+      porDia = pro && cur && livre > 0 ? livre / (diasMes - dia + 1) : 0;
+    const topo = rows.length
       ? `<div class="card orc-sum"><div class="orc-sum-top"><div><span class="small muted">Gasto no mês</span><div class="numbig">${brl(gas)}</div></div><span class="orc-pill ${pill[0]}">${pill[1]}</span></div>
-      <div class="orc-barw"><div class="bar"><i class="${estourou ? 'over' : acima || p > 85 ? 'warn' : ''}" style="width:${p}%"></i></div>${cur && !estourou ? `<b class="orc-tick" style="left:${Math.min(100, (dia / diasMes) * 100)}%" title="Onde você deveria estar hoje"></b>` : ''}</div>
-      <div class="orc-sum-f"><span class="muted">de ${brl(lim)} em ${com.length} categoria${com.length > 1 ? 's' : ''}</span><b class="${resta < 0 ? 'neg' : ''}">${resta >= 0 ? `restam ${brl(resta)}` : `passou ${brl(-resta)}`}</b></div>
-      ${porDia ? `<div class="small muted" style="margin-top:6px">Dá para gastar cerca de <b>${brl(porDia)}</b> por dia até o fim do mês. O traço na barra marca onde você deveria estar hoje.</div>` : ''}</div>`
-      : `<div class="card orc-vazio"><h3>Monte seu orçamento</h3><p class="small muted" style="margin:4px 0 12px">Defina um teto mensal para as categorias em que você quer controlar os gastos. Toque em uma categoria para colocar o limite.</p><div class="actions" style="flex-direction:column;gap:8px"><button class="btn" data-act="sugorc">Sugerir com base no meu histórico</button><button class="btn ghost" data-act="orcoff">Não vou usar orçamento agora</button></div></div>`;
+      <div class="orc-barw"><div class="bar ${pcm ? 'stk' : ''}"><i class="${estourou ? 'over' : acima || p > 85 ? 'warn' : ''}" style="width:${p}%"></i>${pcm ? `<i class="cm" style="width:${pcm}%" title="Contas e parcelas a vencer"></i>` : ''}</div>${pro && cur && !estourou ? `<b class="orc-tick" style="left:${Math.min(100, (esperado / lim) * 100)}%" title="Onde você deveria estar hoje"></b>` : ''}</div>
+      <div class="orc-sum-f"><span class="muted">de ${brl(lim)} em ${rows.length} categoria${rows.length > 1 ? 's' : ''}</span><b class="${resta < 0 ? 'neg' : ''}">${resta >= 0 ? `restam ${brl(resta)}` : `passou ${brl(-resta)}`}</b></div>
+      ${pro && cur && cmp > 0 ? `<div class="small" style="margin-top:8px"><span class="orc-lg cm"></span>A vencer <b>${brl(cmp)}</b> em contas e parcelas · ${livre >= 0 ? `livre de verdade: <b>${brl(livre)}</b>${porDia ? ` (cerca de ${brl(porDia)} por dia)` : ''}` : `<b class="neg">faltam ${brl(-livre)} para cobrir tudo</b>`}</div>` : porDia ? `<div class="small muted" style="margin-top:6px">Dá para gastar cerca de <b>${brl(porDia)}</b> por dia até o fim do mês. O traço na barra marca onde você deveria estar hoje, pelo seu padrão de gastos.</div>` : ''}</div>`
+      : `<div class="card orc-vazio"><h3>Monte seu orçamento</h3><p class="small muted" style="margin:4px 0 12px">Defina um teto mensal para as categorias em que você quer controlar os gastos. Toque em uma categoria para colocar o limite.</p><div class="actions" style="flex-direction:column;gap:8px"><button class="btn" data-act="sugorc">Sugerir com base no meu histórico${pro ? '' : ' <small class="pro">PRO</small>'}</button><button class="btn ghost" data-act="orcoff">Não vou usar orçamento agora</button></div></div>`;
+    const alerta =
+      pro && cur && risco.length
+        ? `<div class="card orc-risco"><h3>Atenção ao ritmo</h3>${risco
+            .sort((a, b) => (a.pr.diaEstouro || 99) - (b.pr.diaEstouro || 99))
+            .slice(0, 5)
+            .map(
+              r =>
+                `<div class="orc-r" data-act="limit" data-id="${r.c.id}"><div class="orc-t"><span class="orc-n">${catIc(catOf(r.c.id), 26)}${esc(r.c.nome)}</span><em class="neg">fecha em ${brl(r.pr.projFim)}</em></div><div class="orc-s">${r.pr.porFixos && !r.pr.diaEstouro ? `As contas e parcelas a vencer levam acima do limite de ${brl(r.L)}` : `No ritmo atual passa do limite de ${brl(r.L)} por volta do dia ${r.pr.diaEstouro}`}</div></div>`
+            )
+            .join('')}</div>`
+        : '';
     const grupos = [];
     outs.forEach(c => {
       const g = c.g || grupoBase(c.id);
@@ -9158,51 +9521,70 @@
     });
     const total = outs.length;
     const linhaCat = c => {
-      const v = gp[c.id] || 0,
-        L = db.budgets[c.id],
+      const r = LM[c.id],
+        v = r.g,
+        L = r.L,
         cc = catOf(c.id),
         pc = (v / L) * 100,
         est = v > L,
-        cls = est ? 'over' : pc > 85 ? 'warn' : '';
-      return `<div class="orc-r" data-act="limit" data-id="${c.id}"><div class="orc-t"><span class="orc-n">${catIc(cc, 26)}${esc(c.nome)}</span><em class="${est ? 'neg' : v ? '' : 'muted'}">${brl(v)} <small>/ ${brl(L)}</small></em></div><div class="bar thin"><i class="${cls}" style="width:${Math.min(100, pc)}%"></i></div><div class="orc-s ${est ? 'neg' : ''}">${est ? `Passou ${brl(v - L)}` : `Restam ${brl(L - v)}`}</div></div>`;
+        cls = est ? 'over' : pc > 85 ? 'warn' : '',
+        prev = r.pr && r.pr.estoura;
+      return `<div class="orc-r" data-act="limit" data-id="${c.id}"><div class="orc-t"><span class="orc-n">${catIc(cc, 26)}${esc(c.nome)}</span><em class="${est ? 'neg' : v ? '' : 'muted'}">${brl(v)} <small>/ ${brl(L)}</small></em></div><div class="bar thin"><i class="${cls}" style="width:${Math.min(100, pc)}%"></i></div><div class="orc-s ${est || prev ? 'neg' : ''}">${est ? `Passou ${brl(v - L)}` : prev ? `Previsão de fechar em ${brl(r.pr.projFim)}` : `Restam ${brl(L - v)}`}${r.cmp > 0 && !est ? ` <span class="muted">· ${brl(r.cmp)} a vencer</span>` : ''}${r.carry > 0 ? ` <span class="muted">· inclui ${brl(r.carry)} de sobra</span>` : ''}</div></div>`;
     };
     const bloco = o => {
       const aberto = grupoAberto(o.g, total),
-        cl = o.cats.filter(c => db.budgets[c.id] > 0),
-        sl = o.cats.filter(c => !(db.budgets[c.id] > 0));
-      const L = cl.reduce((s, c) => s + db.budgets[c.id], 0),
-        Gl = cl.reduce((s, c) => s + (gp[c.id] || 0), 0),
+        cl = o.cats.filter(c => LM[c.id]),
+        sl = o.cats.filter(c => !LM[c.id]);
+      const L = cl.reduce((s, c) => s + LM[c.id].L, 0),
+        Gl = cl.reduce((s, c) => s + LM[c.id].g, 0),
         G = o.cats.reduce((s, c) => s + (gp[c.id] || 0), 0),
         pc = L ? (Gl / L) * 100 : 0,
-        estoura = cl.some(c => (gp[c.id] || 0) > db.budgets[c.id]);
+        estoura = cl.some(c => LM[c.id].g > LM[c.id].L);
       const cor = catOf(o.cats[0].id).cor;
       return `<div class="orcg ${aberto ? 'open' : ''}"><div class="orcg-h" data-act="orcgrp" data-g="${esc(o.g)}" role="button" aria-expanded="${aberto}">${GRUPO_IC[o.g] ? grpIc(o.g, cor, 36) : catIc(catOf(o.cats[0].id), 36)}<div class="mid"><b>${esc(o.g)}</b><span class="small muted">${o.cats.length} categoria${o.cats.length > 1 ? 's' : ''}${estoura ? ' · <b class="neg">acima do limite</b>' : ''}</span></div><div class="val"><b class="${estoura ? 'neg' : ''}">${brl(G)}</b>${L ? `<span class="small muted">de ${brl(L)}</span>` : ''}</div><span class="chev">›</span></div>
       ${L ? `<div class="bar orcg-bar"><i class="${pc > 100 ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div>` : ''}
       <div class="orcg-b">${cl.map(linhaCat).join('')}${sl.length ? `<div class="orc-sem"><span class="small muted">Sem limite</span>${sl.map(c => `<button class="chipb" data-act="limit" data-id="${c.id}">${esc(c.nome)}${gp[c.id] || 0 ? ` · ${brl(gp[c.id])}` : ''}</button>`).join('')}</div>` : ''}</div></div>`;
     };
-    return `${topo}
-    <button class="sugbar" data-act="sugorc"><span class="ic">${ICON.sliders}</span><span><b>Sugerir orçamento</b><small>Com base nas médias de 1, 3 e 6 meses</small></span><span class="go">${ICON.right}</span></button>
+    const proBloco = pro
+      ? `${cardRenda(an)}${cardProj()}<button class="sugbar" data-act="orcfech"><span class="ic">${ICON.sliders}</span><span><b>Fechamento do mês</b><small>O que passou, o que sobrou e o ajuste do mês seguinte</small></span><span class="go">${ICON.right}</span></button><button class="sugbar" data-act="orchist"><span class="ic">${ICON.sliders}</span><span><b>Histórico e tendência</b><small>Seis meses de orçamento contra gasto</small></span><span class="go">${ICON.right}</span></button>`
+      : `<div class="card cm"><h3>Orçamento avançado <small class="pro">PRO</small></h3><ul class="small" style="padding-left:18px;line-height:1.7;margin:6px 0 10px"><li>Ritmo do mês pelo seu padrão de gastos e previsão de estouro</li><li>Quanto está livre depois das contas a vencer</li><li>Limites por mês, sobra acumulada e mover limite entre categorias</li><li>Orçamento pela renda (50-30-20), projetos com teto, fechamento e histórico</li></ul><button class="btn gold" data-act="proplano">Conhecer o plano Pro</button></div>`;
+    return `${topo}${alerta}
+    <button class="sugbar" data-act="sugorc"><span class="ic">${ICON.sliders}</span><span><b>Sugerir orçamento${pro ? '' : ' <small class="pro">PRO</small>'}</b><small>Com base nas médias de 1, 3 e 6 meses</small></span><span class="go">${ICON.right}</span></button>
     ${grupos.length > 1 ? `<div class="orc-tools"><button class="chipb" data-act="orcall" data-v="1">Expandir tudo</button><button class="chipb" data-act="orcall" data-v="0">Recolher tudo</button></div>` : ''}
     ${grupos.map(bloco).join('') || '<div class="empty">Nenhuma categoria de despesa ativa.</div>'}
     <div class="actions"><button class="btn ghost" data-act="goto" data-to="cats">Escolher categorias</button><button class="btn" data-act="catnew" data-t="out">+ Nova categoria</button></div>
+    ${proBloco}
     <button class="btn ghost sm" data-act="orcoff" style="width:100%;margin-top:10px">Desligar orçamento (não vou usar agora)</button>`;
   }
-  /* edição rápida do limite: valor com − / +, atalhos pelo histórico e remover */
+  /* edição rápida do limite: valor com − / +, atalhos pelo histórico, escopo (todos os meses / só este), sobra acumulada */
   function limSheet(id) {
-    const c = catOf(id),
-      v0 = gastosPorCat(fluxMonth())[id] || 0,
-      sug = (sugOrc() || { linhas: [] }).linhas.find(l => l.c.id === id);
-    let L = db.budgets[id] || 0;
-    const atalhos = [
-      sug && sug.a3 > 0 ? ['Média de 3 meses', Math.ceil(sug.a3 / 10) * 10] : null,
-      sug && sug.v1 > 0 ? ['Último mês', Math.ceil(sug.v1 / 10) * 10] : null,
-      v0 > 0 ? ['Gasto atual', Math.ceil(v0 / 10) * 10] : null
-    ].filter(Boolean);
+    const pro = isPro(),
+      c = catOf(id),
+      key = ymKey(ym.y, ym.m),
+      mn = MESES[ym.m],
+      v0 = gastoMes(key)[id] || 0,
+      sug = (sugOrc() || { linhas: [] }).linhas.find(l => l.c.id === id),
+      ov = pro && orcx().mes && orcx().mes[key] && id in orcx().mes[key];
+    let escopo = ov ? 'mes' : 'base',
+      L = orcBase(id, key);
+    const carry = orcCarry(id, key),
+      atalhos = [
+        sug && sug.a3 > 0 ? ['Média de 3 meses', Math.ceil(sug.a3 / 10) * 10] : null,
+        sug && sug.v1 > 0 ? ['Último mês', Math.ceil(sug.v1 / 10) * 10] : null,
+        v0 > 0 ? ['Gasto atual', Math.ceil(v0 / 10) * 10] : null
+      ].filter(Boolean);
     sheet(`<h3>${esc(c.nome)}<button data-act="close">×</button></h3>
-    <p class="small muted" style="margin:0 0 10px">Gasto neste mês: <b>${brl(v0)}</b>${L ? ` · limite atual ${brl(L)}` : ' · sem limite'}</p>
+    <p class="small muted" style="margin:0 0 10px">Gasto em ${mn}: <b>${brl(v0)}</b>${L ? ` · limite ${brl(L)}${carry ? ` + ${brl(carry)} de sobra` : ''}` : ' · sem limite'}</p>
     <div class="field"><label>Limite mensal</label><div class="lim-r"><button type="button" class="lim-b" id="lm-m" aria-label="Diminuir">−</button><input class="amount" id="lm-v" inputmode="decimal" placeholder="Sem limite" value="${L ? String(L).replace('.', ',') : ''}"><button type="button" class="lim-b" id="lm-p" aria-label="Aumentar">+</button></div></div>
     ${atalhos.length ? `<div class="chips" style="flex-wrap:wrap;margin-bottom:12px">${atalhos.map(([n, v]) => `<button type="button" class="chip" data-lv="${v}">${n} · ${brl(v)}</button>`).join('')}</div>` : ''}
-    <div class="actions">${db.budgets[id] ? '<button class="btn ghost" id="lm-x">Sem limite</button>' : ''}<button class="btn" id="lm-ok">Salvar</button></div>
+    ${
+      pro
+        ? `<div class="chips" style="margin-bottom:10px"><button type="button" class="chip ${escopo === 'base' ? 'on' : ''}" data-esc="base">Todos os meses</button><button type="button" class="chip ${escopo === 'mes' ? 'on' : ''}" data-esc="mes">Só em ${mn}</button></div>
+    <label class="check" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="lm-roll" ${orcx().roll && orcx().roll[id] ? 'checked' : ''}><span class="small">Acumular a sobra para o mês seguinte</span></label>
+    <button type="button" class="btn ghost sm" id="lm-mv" style="width:100%;margin-bottom:8px">Mover limite de outra categoria</button>`
+        : `<button type="button" class="btn ghost sm" data-act="orcpro" style="width:100%;margin-bottom:8px">Limite só de um mês, sobra acumulada e mais <small class="pro">PRO</small></button>`
+    }
+    <div class="actions">${db.budgets[id] || ov ? `<button class="btn ghost" id="lm-x">${ov ? 'Voltar ao padrão' : 'Sem limite'}</button>` : ''}<button class="btn" id="lm-ok">Salvar</button></div>
     <button class="btn ghost sm" data-act="limitx" data-id="${id}" style="width:100%;margin-top:8px">Editar categoria (nome, ícone, grupo)</button>`);
     const inp = $('#lm-v'),
       lido = () => {
@@ -9214,26 +9596,99 @@
     $('#lm-m').onclick = () => poe(Math.max(0, lido() - passo()));
     $('#lm-p').onclick = () => poe(lido() + passo());
     document.querySelectorAll('[data-lv]').forEach(b => (b.onclick = () => poe(+b.dataset.lv)));
+    document.querySelectorAll('[data-esc]').forEach(
+      b =>
+        (b.onclick = () => {
+          escopo = b.dataset.esc;
+          document.querySelectorAll('[data-esc]').forEach(o => o.classList.toggle('on', o === b));
+        })
+    );
     const fim = () => {
       save();
       closeSheet();
       render();
     };
+    const mesOv = () => {
+      const x = orcx();
+      x.mes = x.mes || {};
+      return (x.mes[key] = x.mes[key] || {});
+    };
+    const limpaOv = () => {
+      const x = orcx();
+      if (x.mes && x.mes[key]) {
+        delete x.mes[key][id];
+        if (!Object.keys(x.mes[key]).length) delete x.mes[key];
+      }
+    };
     $('#lm-ok').onclick = () => {
       const x = lido();
-      if (x > 0) db.budgets[id] = x;
-      else delete db.budgets[id];
+      if (pro) {
+        const o = orcx();
+        o.roll = o.roll || {};
+        if ($('#lm-roll').checked) o.roll[id] = true;
+        else delete o.roll[id];
+      }
+      if (pro && escopo === 'mes') mesOv()[id] = x > 0 ? x : 0;
+      else {
+        limpaOv();
+        if (x > 0) db.budgets[id] = x;
+        else delete db.budgets[id];
+      }
       fim();
-      toast(x > 0 ? 'Limite salvo' : 'Limite removido');
+      toast(x > 0 ? (escopo === 'mes' && pro ? `Limite de ${mn} salvo` : 'Limite salvo') : 'Limite removido');
     };
     const rx = $('#lm-x');
     if (rx)
       rx.onclick = () => {
-        delete db.budgets[id];
+        if (ov) limpaOv();
+        else delete db.budgets[id];
         fim();
-        toast('Limite removido');
+        toast(ov ? 'Voltou ao limite padrão' : 'Limite removido');
       };
+    const mv = $('#lm-mv');
+    if (mv) mv.onclick = () => moverSheet(id);
     inp.focus();
+  }
+  /* mover limite entre categorias, só no mês exibido */
+  function moverSheet(id) {
+    const key = ymKey(ym.y, ym.m),
+      mn = MESES[ym.m],
+      an = orcAnalise(ym.y, ym.m),
+      src = an.rows.filter(r => r.c.id !== id && r.L > 0).sort((a, b) => b.L - b.g - (a.L - a.g)),
+      dst = catOf(id);
+    if (!src.length) {
+      sheet(
+        `<h3>Mover limite<button data-act="close">×</button></h3><div class="empty">Não há outra categoria com limite para tirar de lá.</div>`
+      );
+      return;
+    }
+    const ini = src[0];
+    sheet(`<h3>Mover limite para ${esc(dst.nome)}<button data-act="close">×</button></h3>
+    <p class="small muted" style="margin:0 0 10px">A troca vale só para ${mn}. O limite padrão das duas categorias não muda.</p>
+    <div class="field"><label>Tirar de</label><select id="mv-s">${src.map(r => `<option value="${r.c.id}" data-resta="${Math.max(0, r.L - r.g)}">${esc(r.c.nome)} · restam ${brl(Math.max(0, r.L - r.g))}</option>`).join('')}</select></div>
+    <div class="field"><label>Valor</label><input class="amount" id="mv-v" inputmode="decimal" placeholder="0,00" value="${Math.max(0, ini.L - ini.g) > 0 ? String(Math.floor(Math.max(0, ini.L - ini.g))).replace('.', ',') : ''}"></div>
+    <div class="actions"><button class="btn" id="mv-ok">Mover</button></div>`);
+    const sel = $('#mv-s');
+    sel.onchange = () => {
+      const r = +sel.selectedOptions[0].dataset.resta;
+      $('#mv-v').value = r > 0 ? String(Math.floor(r)) : '';
+    };
+    $('#mv-ok').onclick = () => {
+      const v = num($('#mv-v').value),
+        sid = sel.value;
+      if (!(v > 0)) return toast('Informe o valor');
+      const sb = orcBase(sid, key);
+      if (v > sb) return toast('O valor passa do limite dessa categoria');
+      const x = orcx();
+      x.mes = x.mes || {};
+      const o = (x.mes[key] = x.mes[key] || {});
+      o[sid] = Math.round((sb - v) * 100) / 100;
+      o[id] = Math.round((orcBase(id, key) + v) * 100) / 100;
+      save();
+      closeSheet();
+      render();
+      toast(`${brl(v)} movidos para ${dst.nome} em ${mn}`);
+    };
   }
   ACT.limitx = (b, d) => catSheet(d.id);
 
