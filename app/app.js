@@ -9037,15 +9037,11 @@
   }
   const fmtQ = q => (q && q !== 1 ? String(q).replace('.', ',') + '×' : '');
   function listaTexto(l) {
-    const pend = l.itens.filter(i => !i.f);
-    return (
-      `${l.nome}\n` + pend.map(i => `• ${fmtQ(i.q) ? fmtQ(i.q) + ' ' : ''}${i.n}`).join('\n') + '\n\nvia Juno'
-    );
+    const itens = l.itens.filter(i => i.f).map(i => '• ' + (fmtQ(i.q) ? fmtQ(i.q) + ' ' : '') + i.n);
+    return [l.nome, ...itens, '', 'via Juno'].join('\n');
   }
-  function listaItemHtml(i, casa) {
-    const quem =
-      casa && (i.f ? i.fb : i.by) ? `${i.f ? 'marcou' : 'adicionou'} ${esc(i.f ? i.fb : i.by)}` : '';
-    return `<div class="ls-item ${i.f ? 'done' : ''}"><button class="ls-check" data-act="lstoggle" data-id="${i.id}" aria-label="${i.f ? 'Desmarcar' : 'Marcar'} ${esc(i.n)}" aria-pressed="${i.f ? 'true' : 'false'}">${i.f ? '✓' : ''}</button><div class="ls-mid" data-act="lsedit" data-id="${i.id}"><b>${esc(i.n)}</b><span>${[fmtQ(i.q).replace('×', ' un.'), i.p > 0 ? brl(i.p * (i.q || 1)) : '', quem].filter(Boolean).join(' · ') || '&nbsp;'}</span></div></div>`;
+  function listaItemHtml(i) {
+    return `<div class="ls-item ${i.f ? 'falta' : ''}"><button class="ls-check" data-act="lstoggle" data-id="${i.id}" aria-pressed="${i.f ? 'true' : 'false'}" aria-label="${esc(i.n)}: ${i.f ? 'falta, toque quando repor' : 'em casa, toque quando acabar'}"><b>${esc(i.n)}${fmtQ(i.q) ? ` <small>${fmtQ(i.q)}</small>` : ''}</b><span class="ls-st">${i.f ? 'Falta' : ''}</span></button><button class="ls-x" data-act="lsdel" data-id="${i.id}" aria-label="Remover ${esc(i.n)}">×</button></div>`;
   }
   SUBS.lista = () => {
     if (casaOn() && Date.now() - listaCasaAt > 6000) loadListasCasa();
@@ -9056,50 +9052,26 @@
       }, 8000);
     }
     if (!(db.listas || []).length && !(casaOn() && (listaCasa || []).length)) {
-      db.listas = [{ id: listaId(), nome: 'Mercado', itens: [] }];
+      db.listas = [{ id: listaId(), nome: 'O que falta?', itens: [] }];
       save();
     }
     const l = listaAtual();
-    if (!l) return '<h3>Lista de mercado</h3><div class="small muted">Carregando…</div>';
+    if (!l) return '<h3>O que falta?</h3><div class="small muted">Carregando…</div>';
     listaSel = l.id;
-    const chips =
-        listasTodas()
-          .map(
-            x =>
-              `<button class="chip ${x.id === l.id ? 'on' : ''}" data-act="lssel" data-id="${x.id}">${x.casa ? '<i class="ls-dot"></i>' : ''}${esc(x.nome)}</button>`
-          )
-          .join('') + `<button class="chip" data-act="lsnova">+ Nova</button>`,
-      pend = l.itens.filter(i => !i.f),
-      feitos = l.itens.filter(i => i.f),
-      porSetor = {};
-    pend.forEach(i => {
-      const s = i.s || setorDe(i.n);
-      (porSetor[s] = porSetor[s] || []).push(i);
-    });
-    const secoes = SETORES.filter(([k]) => porSetor[k])
-      .map(
-        ([k, nm]) =>
-          `<div class="ls-sec">${nm}</div><div class="mlist">${porSetor[k].map(i => listaItemHtml(i, l.casa)).join('')}</div>`
-      )
-      .join('');
-    const hist = Object.entries(db.listaHist || {})
-      .filter(([n]) => !l.itens.some(i => impNorm(i.n) === impNorm(n)))
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8);
-    const tot = itensTotal(l),
-      gp = gastosPorCat(fluxMonth()),
-      lim = db.budgets && db.budgets.mercado,
-      resto = lim ? lim - (gp.mercado || 0) : null;
-    return `<h3 style="margin-bottom:8px">Lista de mercado</h3>
-    <div class="chips scroll" style="margin-bottom:10px">${chips}</div>
-    ${l.casa ? `<div class="small muted" style="margin:-2px 2px 8px"><span class="ls-dot"></span> Lista da casa: todos veem e editam, e as marcações aparecem na hora para os outros.</div>` : ''}
-    <div class="ls-add"><input id="ls-add" placeholder="Adicionar item (ex.: 2 leite)" autocomplete="off" enterkeyhint="done"><button class="btn" data-act="lsadd">Adicionar</button></div>
-    ${hist.length ? `<div class="chips scroll" style="margin:8px 0 4px">${hist.map(([n]) => `<button class="chip sm" data-act="lssug" data-n="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>` : ''}
-    ${l.itens.length ? `<div class="stats" style="margin:10px 0"><div><span>Faltam</span><b>${pend.length} ${pend.length === 1 ? 'item' : 'itens'}</b></div><div><span>No carrinho</span><b>${feitos.length}</b></div><div><span>Estimado</span><b>${tot ? brl(tot) : '—'}</b></div></div>` : ''}
-    ${resto != null && tot ? `<div class="small ${tot > resto ? 'neg' : 'muted'}" style="margin:0 2px 8px">Orçamento de mercado do mês: ${resto >= 0 ? `ainda ${brl(resto)}` : `estourado em ${brl(-resto)}`}${tot > resto ? ' · esta lista passa do que sobra' : ''}</div>` : ''}
-    ${secoes || (feitos.length ? '<div class="empty">Tudo no carrinho. Falta só concluir a compra.</div>' : '<div class="empty">A lista está vazia. Digite o primeiro item acima.</div>')}
-    ${feitos.length ? `<div class="ls-sec">No carrinho (${feitos.length})</div><div class="mlist">${feitos.map(i => listaItemHtml(i, l.casa)).join('')}</div>` : ''}
-    <div class="actions" style="margin-top:14px;flex-wrap:wrap">${feitos.length ? '<button class="btn" data-act="lsfim">Concluir compra</button>' : ''}${pend.length ? '<button class="btn ghost" data-act="lssend">Enviar a lista</button>' : ''}<button class="btn ghost" data-act="lsopc">Opções da lista</button></div>`;
+    const todas = listasTodas(),
+      falta = l.itens.filter(i => i.f),
+      ok = l.itens.filter(i => !i.f),
+      ord = (a, b) => a.n.localeCompare(b.n, 'pt-BR');
+    falta.sort(ord);
+    ok.sort(ord);
+    return `<div class="ls-head"><h3>${esc(l.nome)}</h3><button class="ls-opc" data-act="lsopc" aria-label="Opções da lista">⋯</button></div>
+    ${todas.length > 1 ? `<div class="chips scroll" style="margin-bottom:8px">${todas.map(x => `<button class="chip ${x.id === l.id ? 'on' : ''}" data-act="lssel" data-id="${x.id}">${x.casa ? '<i class="ls-dot"></i>' : ''}${esc(x.nome)}</button>`).join('')}</div>` : ''}
+    <div class="ls-add"><input id="ls-add" placeholder="O que acabou? (ex.: leite)" autocomplete="off" enterkeyhint="done"><button class="btn" data-act="lsadd" aria-label="Adicionar">+</button></div>
+    ${l.casa ? '<div class="small muted" style="margin:6px 2px 0"><i class="ls-dot"></i>Compartilhada com a casa</div>' : ''}
+    ${l.itens.length ? '<p class="small muted" style="margin:10px 2px 6px">Toque no que acabou. Toque de novo quando repuser.</p>' : '<div class="empty">Nada por aqui. Adicione o que costuma acabar em casa.</div>'}
+    ${falta.length ? `<div class="ls-sec">Faltando · ${falta.length}</div><div class="ls-box">${falta.map(listaItemHtml).join('')}</div>` : l.itens.length ? '<div class="small muted" style="margin:8px 2px">Nada faltando.</div>' : ''}
+    ${ok.length ? `<div class="ls-sec">Em casa</div><div class="ls-box">${ok.map(listaItemHtml).join('')}</div>` : ''}
+    ${falta.length ? '<div class="actions" style="margin-top:12px"><button class="btn ghost" data-act="lssend">Enviar o que falta</button></div>' : ''}`;
   };
   let listaInit = false;
   const addItem = txt => {
@@ -9115,11 +9087,12 @@
       .slice(0, 30);
     listaMut(l, (itens, agora) => {
       partes.forEach(p => {
-        const { n, q } = parseItem(p),
-          ja = itens.find(i => !i.f && impNorm(i.n) === impNorm(n));
-        if (ja) ja.q = (ja.q || 1) + q;
-        else
-          itens.push({ id: itemId(), n, q, p: 0, s: setorDe(n), f: 0, u: agora, by: l.casa ? euNome() : '' });
+        const { n } = parseItem(p),
+          ex = itens.find(i => impNorm(i.n) === impNorm(n));
+        if (ex) {
+          ex.f = 1;
+          ex.fb = l.casa ? euNome() : '';
+        } else itens.push({ id: itemId(), n, q: 1, p: 0, s: '', f: 1, u: agora, by: l.casa ? euNome() : '' });
       });
       return itens;
     });
@@ -9136,9 +9109,6 @@
       render();
     }
   });
-  ACT.lssug = (b, d) => {
-    addItem(d.n);
-  };
   ACT.lssel = (b, d) => {
     listaSel = d.id;
   };
@@ -9155,44 +9125,16 @@
       return itens;
     });
   };
-  ACT.lsedit = (b, d) => {
-    const l = listaAtual(),
-      i = l && l.itens.find(x => x.id === d.id);
-    if (!i) return;
-    sheet(`<h3>Item<button data-act="close">×</button></h3>
-    <div class="field"><label>Nome</label><input id="li-n" value="${esc(i.n)}"></div>
-    <div class="two"><div class="field"><label>Quantidade</label><input id="li-q" inputmode="decimal" value="${String(i.q || 1).replace('.', ',')}"></div><div class="field"><label>Preço de cada (opcional)</label><input id="li-p" inputmode="decimal" placeholder="0,00" value="${i.p > 0 ? String(i.p).replace('.', ',') : ''}"></div></div>
-    <div class="field"><label>Setor</label><select id="li-s">${opts(SETORES, i.s || setorDe(i.n))}</select></div>
-    <div class="actions"><button class="btn" id="li-ok">Salvar</button><button class="btn danger" id="li-del">Remover</button></div>`);
-    $('#li-ok').onclick = () => {
-      const n = $('#li-n').value.trim();
-      if (!n) return toast('Informe o nome');
-      listaMut(l, itens => {
-        const x = itens.find(y => y.id === d.id);
-        if (x)
-          Object.assign(x, {
-            n,
-            q: num($('#li-q').value) || 1,
-            p: num($('#li-p').value) || 0,
-            s: $('#li-s').value
-          });
-        return itens;
-      });
-      closeSheet();
-      render();
-    };
-    $('#li-del').onclick = () => {
-      listaMut(l, itens => itens.filter(y => y.id !== d.id));
-      closeSheet();
-      render();
-    };
+  ACT.lsdel = (b, d) => {
+    const l = listaAtual();
+    if (l) listaMut(l, itens => itens.filter(i => i.id !== d.id));
   };
   ACT.lsnova = () => {
-    sheet(`<h3>Nova lista<button data-act="close">×</button></h3><div class="field"><label>Nome</label><input id="ln-n" placeholder="Ex.: Feira, Atacadão, Farmácia"></div>
+    sheet(`<h3>Nova lista<button data-act="close">×</button></h3><div class="field"><label>Nome</label><input id="ln-n" placeholder="Ex.: Farmácia, Feira"></div>
     ${casaOn() ? '<label class="chk"><input type="checkbox" id="ln-c" checked> Compartilhar com a casa</label><p class="small muted" style="margin:4px 0 8px">Quem está na sua casa vê e edita esta lista. As suas contas continuam privadas.</p>' : ''}
     <div class="actions"><button class="btn" id="ln-ok">Criar lista</button></div>`);
     $('#ln-ok').onclick = async () => {
-      const nome = ($('#ln-n').value || '').trim() || 'Lista de mercado',
+      const nome = ($('#ln-n').value || '').trim() || 'Outra lista',
         casa = !!($('#ln-c') && $('#ln-c').checked),
         id = listaId();
       if (casa) {
@@ -9269,64 +9211,13 @@
     }
     window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank', 'noopener');
   };
-  ACT.lsfim = () => {
-    const l = listaAtual();
-    if (!l) return;
-    const feitos = l.itens.filter(i => i.f),
-      soma = feitos.filter(i => i.p > 0).reduce((s, i) => s + i.p * (i.q || 1), 0),
-      contas = [
-        ...db.accounts.map(a => ['a:' + a.id, a.nome]),
-        ...db.cards.map(c => ['c:' + c.id, c.nome + ' (cartão)'])
-      ];
-    sheet(`<h3>Concluir compra<button data-act="close">×</button></h3><p class="small muted" style="margin:0 0 10px">${feitos.length} ${feitos.length === 1 ? 'item' : 'itens'} no carrinho. Informe o valor da nota para lançar a despesa.</p>
-    <div class="field"><label>Valor pago</label><input id="lf-v" class="amount" inputmode="decimal" placeholder="0,00" value="${soma ? String(soma.toFixed(2)).replace('.', ',') : ''}"></div>
-    <div class="field"><label>Pago com</label><select id="lf-f">${opts(contas, contas[0] && contas[0][0])}</select></div>
-    <div class="field"><label>Categoria</label><select id="lf-c">${catOpts('out', 'mercado')}</select></div>
-    <div class="field"><label>Data</label><input id="lf-d" type="date" value="${TODAY}"></div>
-    <label class="chk"><input type="checkbox" id="lf-r" checked> Tirar os itens comprados da lista</label>
-    <div class="actions" style="margin-top:10px"><button class="btn" id="lf-ok">Lançar despesa</button><button class="btn ghost" id="lf-sem">Só limpar a lista</button></div>`);
-    const limpa = () => {
-      db.listaHist = db.listaHist || {};
-      feitos.forEach(i => {
-        db.listaHist[i.n] = (db.listaHist[i.n] || 0) + 1;
-      });
-      const top = Object.entries(db.listaHist)
-        .sort((a, b) => b[1] - a[1])
-        .slice(0, 40);
-      db.listaHist = Object.fromEntries(top);
-      if ($('#lf-r').checked) listaMut(l, itens => itens.filter(i => !i.f));
-      else listaMut(l, itens => itens.map(i => ({ ...i, f: 0, fb: '' })));
-      save();
-    };
-    $('#lf-sem').onclick = () => {
-      limpa();
-      closeSheet();
-      toast('Lista atualizada');
-      render();
-    };
-    $('#lf-ok').onclick = () => {
-      const v = num($('#lf-v').value),
-        f = $('#lf-f').value,
-        cat = $('#lf-c').value,
-        data = $('#lf-d').value || TODAY;
-      if (!(v > 0) || !f) return toast('Informe o valor e a conta');
-      const desc = 'Compra de mercado' + (l.nome && l.nome !== 'Mercado' ? ' · ' + l.nome : '');
-      if (f.startsWith('c:'))
-        db.compras.push({ id: 'p' + Date.now(), cartao: f.slice(2), data, desc, total: v, n: 1, cat });
-      else db.tx.push({ id: 't' + Date.now(), data, desc, valor: -v, cat, conta: f.slice(2) });
-      limpa();
-      closeSheet();
-      toast('Despesa lançada');
-      render();
-    };
-  };
   MORE.push([
     53,
     'goto',
     'data-to="lista"',
     'list',
-    'Lista de mercado',
-    'Compre sem esquecer, sozinho ou com a casa'
+    'O que falta?',
+    'Marque o que acabou, desmarque ao repor'
   ]);
 
   /* ---------- Notificações do banco: valores recebidos e possíveis compras ---------- */
