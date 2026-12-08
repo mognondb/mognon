@@ -150,9 +150,37 @@
     return out;
   }
 
+  /** Extrato de conta do Nubank: "02 SET 2024  Total de entradas + 1.700,00" abre o dia; cada item vem sem sinal
+      ("Compra no débito  Mercado  30,00") e o sinal é dado pelo bloco "Total de entradas/saídas". "Saldo do dia" e resumos são ignorados. */
+  function parseNubankConta(lines) {
+    const dia = /^(\d{1,2})\s+([A-Za-zçÇ]{3})\s+(\d{4})\s*Total de (entradas|saídas|saidas)\b/i,
+      sec = /^Total de (entradas|saídas|saidas)\b/i,
+      item = /^(.*?\S)\s+(\d{1,3}(?:\.\d{3})*,\d{2})$/;
+    const out = []; let data = null, sinal = 0, achou = false;
+    lines.forEach(raw => {
+      const l = raw.replace(/ {2,}/g, '  ').trim(); let m = dia.exec(l);
+      if (m) { const mo = MES[norm(m[2])]; data = mo ? iso(+m[3], mo, +m[1]) : null; sinal = /^ent/i.test(m[4]) ? 1 : -1; achou = true; return; }
+      if ((m = sec.exec(l))) { sinal = /^ent/i.test(m[1]) ? 1 : -1; return; }
+      if (!data || !sinal) return;
+      if (/^saldo\b|^total\b|^rendimento l/i.test(norm(l))) { if (/^saldo do dia/.test(norm(l))) sinal = 0; return; }
+      if (!(m = item.exec(l))) return;
+      const v = parseNum(m[2]); if (isNaN(v)) return;
+      const cru = m[1].replace(/ - [•*\d].*$/, '').replace(/\s*-\s*$/, ''), partes = cru.split(/ {2,}/), tipo = partes[0].trim();
+      let det = (partes[1] || '').trim();
+      if (/^\d|^Ag[eê]ncia|^Conta:/i.test(det)) det = '';
+      out.push({ data, desc: det ? `${tipo} - ${det}` : tipo, valor: Math.round(sinal * v * 100) / 100, id: null });
+    });
+    return achou ? out : null;
+  }
+
   function parsePDFLines(lines, o = {}) {
+    const nu = parseNubankConta(lines);
+    if (nu && nu.length) return { tipo: 'pdf', linhas: nu, info: { semSinal: false, ref: nu[0].data } };
     const hoje = o.hoje ? new Date(o.hoje) : new Date(), full = [];
-    lines.forEach(l => { (l.match(/\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4}/g) || []).forEach(d => { const x = parseDate(d); if (x) full.push(x); }); });
+    lines.forEach(l => {
+      (l.match(/\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4}/g) || []).forEach(d => { const x = parseDate(d); if (x) full.push(x); });
+      if (/fatura|emiss[aã]o|vencimento/i.test(l)) (l.match(/\b\d{1,2}\s+[A-Za-z]{3}\s+\d{4}\b/g) || []).forEach(d => { const q = d.split(/\s+/), mo = MES[norm(q[1])]; const x = mo && iso(+q[2], mo, +q[0]); if (x) full.push(x); });
+    });
     const ref = full.length ? full.sort().slice(-1)[0] : iso(hoje.getFullYear(), hoje.getMonth() + 1, hoje.getDate());
     const refY = +ref.slice(0, 4), refM = +ref.slice(5, 7), cand = [];
     lines.forEach(raw => {
@@ -171,7 +199,7 @@
       const data = iso(y, c.mo, c.d); if (!data) return;
       let desc = c.resto.slice(0, c.nums[0].i).replace(/\s+/g, ' ').replace(/^[-–—·\s]+|[-–—·\s]+$/g, '');
       if (!desc) desc = c.resto.replace(NUM_RE, ' ').replace(/\s+/g, ' ').trim(); if (!desc) return; // linha só com data e valor = saldo do dia
-      if (IGN_RE.test(norm(desc))) return;
+      if (IGN_RE.test(norm(desc)) || /^pagamento em( \d|$)/.test(norm(desc))) return;
       let v = parseNum(n.t); if (isNaN(v)) return;
       const sinal = /^\s*(?:R\$\s*)?[-+(]|[-DCdc]\s*$|\)$/.test(n.t.trim());
       if (sinal) explicit++; else v = CRED_RE.test(norm(desc)) ? Math.abs(v) : -Math.abs(v);
