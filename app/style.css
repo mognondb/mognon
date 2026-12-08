@@ -1,15 +1,16 @@
 :root {
-  --olive: #5f6f52;
-  --olive-dark: #3f4c39;
-  --gold: #b18a52;
-  --beige: #d8cfc4;
-  --bg: #f8f6f1;
-  --bg-alt: #efe9df;
-  --text: #2e2e2e;
-  --muted: #6b6b63;
-  --border: #e0dacf;
-  --red: #a4553f;
-  --green: #4f7a4a;
+  --olive: #3d9ba3;
+  --olive-dark: #0e7c86;
+  --gold: #c97a1e;
+  --iris: #6a5bcd;
+  --beige: #d9d6ce;
+  --bg: #f6f5f2;
+  --bg-alt: #ecebe6;
+  --text: #17202b;
+  --muted: #5b6672;
+  --border: #d9d6ce;
+  --red: #c0433b;
+  --green: #2b8a66;
   --radius: 16px;
   --shadow: 0 6px 20px rgba(46, 46, 46, 0.07);
 }
@@ -32,7 +33,7 @@ body {
 h1,
 h2,
 h3 {
-  font-family: Fraunces, Inter, serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-weight: 500;
   color: var(--heading);
   margin: 0;
@@ -214,7 +215,8 @@ svg {
   font-size: 0.82rem;
 }
 .hero .big {
-  font-family: Fraunces, serif;
+  font-family: Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   font-size: 2.2rem;
   margin: 2px 0 6px;
   letter-spacing: -0.02em;
@@ -475,13 +477,14 @@ svg {
   margin-bottom: 10px;
 }
 .goal .head b {
-  font-family: Fraunces, serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   font-weight: 500;
   font-size: 1.05rem;
   color: var(--olive-dark);
 }
 .goal .pct {
-  font-family: Fraunces, serif;
+  font-family: Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   font-size: 1.5rem;
   color: var(--gold);
 }
@@ -592,7 +595,8 @@ svg {
   font: inherit;
 }
 .field input.amount {
-  font-family: Fraunces, serif;
+  font-family: Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   font-size: 1.7rem;
   border: 0;
   background: none;
@@ -956,7 +960,8 @@ svg {
   align-items: center;
 }
 .cc-top b {
-  font-family: Fraunces, serif;
+  font-family: Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   font-weight: 500;
   font-size: 1.2rem;
 }
@@ -1099,7 +1104,8 @@ svg {
   text-align: center;
 }
 .fnav b {
-  font-family: Fraunces, serif;
+  font-family: Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   font-weight: 500;
   font-size: 1.1rem;
   color: var(--olive-dark);
@@ -1365,7 +1371,8 @@ html[data-theme='dark'] .note li {
   background: var(--gold);
 }
 .proj-big {
-  font-family: Fraunces, serif;
+  font-family: Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   font-size: 2rem;
   color: var(--heading);
   letter-spacing: -0.02em;
@@ -1589,7 +1596,8 @@ html[data-theme='dark'] .note li {
   gap: 12px;
 }
 .nivel {
-  font-family: Fraunces, serif;
+  font-family: Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   font-size: 1.05rem;
 }
@@ -1658,7 +1666,7 @@ html[data-theme='dark'] .note li {
 }
 .ob h2,
 .lock h2 {
-  font-family: Fraunces, serif;
+  font-family: 'Cormorant Garamond', Georgia, serif;
   color: var(--heading);
 }
 .ob .obi > h2,
@@ -3030,4 +3038,26 @@ input[type='date']::-webkit-datetime-edit,
 input[type='month']::-webkit-datetime-edit,
 input[type='time']::-webkit-datetime-edit {
   padding: 0;
+}
+
+/* Identidade Juno */
+h1,h2,h3{font-weight:600}
+h3{font-size:1.15em}
+.fab{background:var(--olive-dark);box-shadow:0 6px 16px rgba(14,124,134,.35)}
+.casa-hero{background:var(--iris);color:#fff;border:0}
+.btn.gold{background:var(--iris)}
+.wordmark{font-family:Outfit,Inter,sans-serif;font-weight:600;letter-spacing:-.03em;text-transform:lowercase}
+/* Cormorant é mais miúda que a fonte anterior: compensa o tamanho */
+#top h2 {
+  font-size: 1.95rem;
+  line-height: 1;
+}
+.card h3 {
+  font-size: 1.3rem;
+}
+.sheet h3 {
+  font-size: 1.45rem;
+}
+.lock h2 {
+  font-size: 2.4rem;
 }
