@@ -70,3 +70,18 @@ test('PDF com lançamentos agrupados por dia (data em uma linha, valor com sinal
   assert.deepStrictEqual(r.linhas.map(x => [x.data, x.desc, x.valor]), [['2026-12-07', 'Mercado Central', -80.98], ['2026-12-05', 'Disponibilizacao De Valor', 100], ['2026-11-29', 'Padaria do Bairro', -1015.86]]);
   assert.strictEqual(r.info.semSinal, false);
 });
+
+test('Nubank conta: sinal pelo bloco de entradas/saídas, sem saldo do dia', () => {
+  const r = E.parsePDFLines(['01 DE ABRIL DE 2024 a 14 DE ABRIL DE 2024  VALORES EM R$', 'Saldo inicial  3.149,34', 'Rendimento líquido  +5,50', 'Total de entradas  +19.430,00', 'Total de saídas  -13.486,34', 'Saldo final do período  9.098,50', 'Movimentações',
+    '01 ABR 2024  Total de entradas  + 5.990,00', 'Transferência recebida pelo Pix  AUGUSTO CERQUEIRA DA COSTA - •••.205.535-•• -  5.990,00', 'PAGSEGURO INTERNET IP S.A. (0290) Agência: 1', 'Conta: 41262537-8',
+    'Total de saídas  - 6.333,07', 'Transferência enviada pelo Pix  Cosme Cardoso Ramos Filho - •••.973.315-•• - NU  250,00', 'PAGAMENTOS - IP (0260) Agência: 1 Conta:', '28125309-9', 'Compra no débito  Sao Rafael Postos de S  30,00', 'Compra no débito  Mercado Fernandes  7,40',
+    'Saldo do dia  107,94', '04 SET 2024  Total de saídas  - 42,00', 'Compra no débito  21,00', 'Saldo do dia  65,94', '1 de 7']);
+  assert.deepStrictEqual(r.linhas.map(x => [x.data, x.desc, x.valor]), [
+    ['2024-04-01', 'Transferência recebida pelo Pix - AUGUSTO CERQUEIRA DA COSTA', 5990], ['2024-04-01', 'Transferência enviada pelo Pix - Cosme Cardoso Ramos Filho', -250],
+    ['2024-04-01', 'Compra no débito - Sao Rafael Postos de S', -30], ['2024-04-01', 'Compra no débito - Mercado Fernandes', -7.4], ['2024-09-04', 'Compra no débito', -21]]);
+});
+
+test('Nubank fatura: ano pela emissão, ignora pagamento da fatura e notas', () => {
+  const r = E.parsePDFLines(['ADRIANO VIEIRA DA SILVA', 'FATURA 10 NOV 2023  EMISSÃO E ENVIO 03 NOV 2023', 'TRANSAÇÕES  DE 03 OUT A 03 NOV  VALORES EM R$', '03 OUT  Duty Dufry Free Shop - 2/4  159,75', '06 OUT  Pagamento em 06 OUT  597,59', '08 OUT  Ppro *Microsoft  49,99', '15 OUT  Htm*Curso Pedago  54,00', 'R$ 4,21 de juros).', '20 OUT  Uber *Uber *Trip  29,91', '4 de 5']);
+  assert.deepStrictEqual(r.linhas.map(x => [x.data, x.desc, x.valor]), [['2023-10-03', 'Duty Dufry Free Shop - 2/4', -159.75], ['2023-10-08', 'Ppro *Microsoft', -49.99], ['2023-10-15', 'Htm*Curso Pedago', -54], ['2023-10-20', 'Uber *Uber *Trip', -29.91]]);
+});
