@@ -3647,3 +3647,7 @@ button:focus-visible,
 .qfilhos .item {
   box-shadow: none;
 }
+
+/* quadros de resumo: rótulo no topo e valor sempre alinhado na base */
+.tiles>div{display:flex;flex-direction:column;justify-content:space-between;gap:4px}
+.tiles>div>span{line-height:1.2}

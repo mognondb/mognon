@@ -2577,7 +2577,7 @@
       `até ${fmtD(pj.fim)} · ${link('plan', 'data-v="agenda"', 'agenda')}`,
       `${chips}<div class="proj-big ${neg ? 'neg' : ''}">${brl(pj.projetado)}</div>
     <div class="small muted">${neg ? 'Atenção: as contas e faturas previstas superam o saldo disponível.' : projH === 0 ? `Você pode gastar cerca de <b>${brl(dia)}</b> por dia nos ${pj.diasRest} dias restantes.` : `Saldo estimado em ${fmtD(pj.fim)}, considerando contas fixas, parcelas e faturas previstas.`}</div>
-    <div class="tiles" style="margin-top:10px"><div><span>Saldo agora</span><b>${brl(pj.liquido)}</b></div><div><span>Contas e faturas</span><b>−${brl(pj.saidas + pj.faturas)}</b></div><div><span>A receber</span><b class="pos">+${brl(pj.entradas)}</b></div></div>
+    <div class="tiles" style="margin-top:10px"><div><span>Saldo agora</span><b>${brl(pj.liquido)}</b></div><div><span>A pagar</span><b>−${brl(pj.saidas + pj.faturas)}</b></div><div><span>A receber</span><b class="pos">+${brl(pj.entradas)}</b></div></div>
     ${prox.length ? `<div class="small muted" style="margin:12px 0 2px">Próximas contas e recebimentos</div>${prox.slice(0, 6).map(linha).join('')}${prox.length > 6 ? `<div class="small muted" style="padding:4px 0">+ ${prox.length - 6} previstos até ${fmtD(pj.fim)}.</div>` : ''}` : '<div class="small muted" style="margin-top:10px">Nenhuma conta prevista neste período. Cadastre contas fixas ou parcelas para acompanhar.</div>'}
     ${
       projH > 0 && Object.keys(meses).length
