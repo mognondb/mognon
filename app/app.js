@@ -4377,6 +4377,41 @@
     });
     return out;
   }
+  /** Contas fixas (aluguel, internet…) do mês da quebra que ainda não têm lançamento, mesmo que tenham sido cadastradas depois. */
+  function fixasDoMes(mk, want, jaTem) {
+    const out = [];
+    db.recorr.forEach(r => {
+      if ((r.tipo === 'in' ? 'in' : 'out') !== want) return;
+      if (r.fim && r.fim.slice(0, 7) < mk) return;
+      const id = `rec|${r.id}|${mk}`;
+      if (jaTem.has(id)) return;
+      if (db.tx.some(x => x.rec === r.id && x.recMes === mk)) return;
+      const antes = r.inicio && mk < r.inicio.slice(0, 7);
+      if (
+        db.tx.some(
+          x =>
+            (x.comp || x.data.slice(0, 7)) === mk &&
+            !x.transf &&
+            (x.desc || '').toLowerCase().startsWith(r.nome.toLowerCase())
+        )
+      )
+        return;
+      out.push({
+        id,
+        key: mk,
+        data: mk + '-' + String(Math.min(r.dia || 1, 28)).padStart(2, '0'),
+        nome: r.nome,
+        valor: r.valor,
+        tipo: want,
+        cat: r.cat,
+        conta: r.conta,
+        variavel: !!r.variavel,
+        fixa: true,
+        link: antes ? null : { rec: r.id, recMes: mk }
+      });
+    });
+    return out;
+  }
   /** Quebra um lançamento (ex.: um PIX) em vários, cada um com categoria, competência e vencimento. Também edita uma quebra existente. */
   function quebraSheet(id) {
     const t0 = db.tx.find(x => x.id === id);
@@ -4421,7 +4456,9 @@
         .filter(i => i.tipo === want)
         .filter(i => !(mk < curKey() && i.key > mk))
         .concat(want === 'out' ? parcelasAnteriores(mk) : []),
-      orig = rows
+      jaTem = new Set(cand.map(i => i.id));
+    cand.push(...fixasDoMes(mk, want, jaTem));
+    const orig = rows
         .filter(r => r.link)
         .map(r => ({
           id: r.item,
@@ -4434,7 +4471,9 @@
         })),
       lista = [
         ...orig,
-        ...cand.filter(i => !orig.some(o => o.id === i.id)).sort((x, y) => !!y.ant - !!x.ant)
+        ...cand
+          .filter(i => !orig.some(o => o.id === i.id))
+          .sort((x, y) => !!(y.ant || y.fixa) - !!(x.ant || x.fixa))
       ];
     const sug = () => (rows.some(r => r.link) ? null : combinaAbertos(cand, Math.round(total * 100)));
     const rowDe = it =>
@@ -4494,7 +4533,7 @@
               return s
                 ? `<button type="button" class="btn ghost sm" id="q-sug" style="margin-bottom:6px">Usar combinação que fecha ${brl(total)}: ${esc(s.map(i => i.nome).join(' + '))}</button>`
                 : '';
-            })()}<div style="max-height:300px;overflow-y:auto">${lista.map(it => `<label class="chk qab"><input type="checkbox" data-qab="${esc(it.id)}" ${rows.some(r => r.item === it.id) ? 'checked' : ''}><span class="qab-n">${esc(it.nome)}<small class="muted">${it.ant ? ` · parcela ${it.ant.n}/${it.ant.m} deste mês` : ` · vence ${fmtD(it.data)}${it.data < TODAY ? ' (atrasada)' : ''}`}</small></span><b>${brl(it.valor)}</b></label>`).join('')}</div></div>`
+            })()}<div style="max-height:300px;overflow-y:auto">${lista.map(it => `<label class="chk qab"><input type="checkbox" data-qab="${esc(it.id)}" ${rows.some(r => r.item === it.id) ? 'checked' : ''}><span class="qab-n">${esc(it.nome)}<small class="muted">${it.ant ? ` · parcela ${it.ant.n}/${it.ant.m} deste mês` : it.fixa ? ' · conta fixa do mês' : ` · vence ${fmtD(it.data)}${it.data < TODAY ? ' (atrasada)' : ''}`}</small></span><b>${brl(it.valor)}</b></label>`).join('')}</div></div>`
           : ''
       }
       ${rows
