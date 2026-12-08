@@ -7,9 +7,18 @@ require 'xcodeproj'
 raiz = File.expand_path('..', __dir__)
 proj_path = File.join(raiz, 'ios/App/App.xcodeproj')
 proj = Xcodeproj::Project.open(proj_path)
-exit 0 if proj.targets.any? { |t| t.name == 'JunoWidgets' }
-
 app = proj.targets.find { |t| t.name == 'App' }
+
+# Manifesto de privacidade exigido pela App Store (idempotente).
+unless proj.files.any? { |f| f.path == 'PrivacyInfo.xcprivacy' }
+  ref = proj.main_group['App'].new_file('PrivacyInfo.xcprivacy')
+  app.resources_build_phase.add_file_reference(ref)
+end
+
+if proj.targets.any? { |t| t.name == 'JunoWidgets' }
+  proj.save
+  exit 0
+end
 bundle = 'br.com.cmsolucoes.juno'
 ext = proj.new_target(:app_extension, 'JunoWidgets', :ios, '14.0')
 ext.add_system_framework('WidgetKit')

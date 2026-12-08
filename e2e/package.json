@@ -1,0 +1,7 @@
+{
+  "name": "juno-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test fluxo.test.mjs" },
+  "devDependencies": { "playwright": "^1.49.0" }
+}

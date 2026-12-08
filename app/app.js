@@ -1734,6 +1734,39 @@
       T('more', 'Mais', 'more');
   }
   let telaAnterior = '';
+  /** Acessibilidade: nomes para botões que só têm símbolo, e janela modal com papel correto. */
+  const ROTULOS = {
+    '×': 'Fechar',
+    '⋯': 'Mais opções',
+    '⌫': 'Apagar',
+    '+': 'Adicionar',
+    '‹': 'Anterior',
+    '›': 'Próximo'
+  };
+  function a11y(raiz) {
+    (raiz || document)
+      .querySelectorAll('button:not([aria-label]), [data-act]:not([aria-label])')
+      .forEach(b => {
+        const t = (b.textContent || '').trim();
+        if (ROTULOS[t] && !b.querySelector('svg')) b.setAttribute('aria-label', ROTULOS[t]);
+        else if (!t && !b.getAttribute('title') && b.querySelector('svg') && b.dataset.act)
+          b.setAttribute('aria-label', b.dataset.act);
+      });
+    const s = $('#sheet');
+    if (s && !s.hidden) {
+      s.setAttribute('role', 'dialog');
+      s.setAttribute('aria-modal', 'true');
+    }
+  }
+  let a11yPend = false;
+  new MutationObserver(() => {
+    if (a11yPend) return;
+    a11yPend = true;
+    requestAnimationFrame(() => {
+      a11yPend = false;
+      a11y();
+    });
+  }).observe(document.body, { childList: true, subtree: true });
   function render() {
     if (db.cats) rebuildCats(db.cats);
     header();
@@ -2306,6 +2339,7 @@
           'home'
         );
     });
+    padroesAlertas(push);
     meiAlertas(push);
     db.invest.forEach(i => {
       if (i.auto) return;
@@ -2736,6 +2770,9 @@
     } else if (g === 'casa') {
       tab = 'more';
       sub = 'pessoas';
+    } else if (g === 'assin') {
+      tab = 'more';
+      sub = 'assin';
     } else if (g === 'pat') {
       tab = 'more';
       sub = 'pat';
@@ -2768,7 +2805,7 @@
     MORE = [];
   /** Grupos do menu "Mais": cada entrada cai no primeiro grupo que a reconhece (por destino ou ação). */
   const MORE_GRUPOS = [
-    ['Minha vida financeira', ['pat', 'rel', 'ir', 'saude', 'acerto']],
+    ['Minha vida financeira', ['pat', 'rel', 'ir', 'saude', 'acerto', 'assin']],
     ['Organizar', ['lista', 'cats', 'regras', 'notif', 'import']],
     ['Casa e empresa', ['pessoas', 'mei']],
     ['Com a CM', ['cm', 'plano']],
@@ -5578,9 +5615,13 @@
       document.querySelector('.phone').appendChild(el);
     }
     let pin = '';
+    const tentaBio = async () => {
+      if (await JunoNative.biometria()) el.remove();
+    };
     const draw = (msg = '') => {
       el.innerHTML = `<img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><div class="wordmark brand">juno</div><p class="muted small">${msg || 'Digite seu PIN para entrar'}</p><div class="pdots">${[0, 1, 2, 3].map(i => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>
-    <div class="kp">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => (k ? `<button data-k="${k}">${k}</button>` : '<span></span>')).join('')}</div>`;
+    <div class="kp">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => (k ? `<button data-k="${k}">${k}</button>` : '<span></span>')).join('')}</div>${JunoNative.is && db.prefs.bio ? '<button class="btn ghost" id="lk-bio" style="margin-top:14px">Usar digital ou rosto</button>' : ''}`;
+      if ($('#lk-bio')) $('#lk-bio').onclick = tentaBio;
       el.querySelectorAll('[data-k]').forEach(
         b =>
           (b.onclick = async () => {
@@ -5601,6 +5642,7 @@
       );
     };
     draw();
+    if (JunoNative.is && db.prefs.bio) setTimeout(tentaBio, 250);
   }
   function pinSheet() {
     let pin = '',
@@ -5645,7 +5687,7 @@
   SUBS.seg = () => `<h3 style="margin-bottom:10px">Segurança e privacidade</h3>
   <div class="card"><h3>Bloqueio do app</h3><div class="item" style="cursor:default"><div class="mid"><b>PIN de 4 dígitos</b><span>${db.prefs.pin ? 'Ativado. O app pede o PIN ao abrir e após 1 minuto em segundo plano.' : 'Desativado'}</span></div></div>
     <div class="actions" style="margin-top:8px"><button class="btn ghost" data-act="pinset">${db.prefs.pin ? 'Alterar PIN' : 'Ativar PIN'}</button>${db.prefs.pin ? '<button class="btn ghost" data-act="lockn">Bloquear agora</button><button class="btn danger" data-act="pinoff">Desativar</button>' : ''}</div>
-    <div class="item" style="cursor:default;margin-top:6px"><div class="mid"><b>Biometria (digital ou rosto)</b><span>Disponível em breve no app instalado no celular. Por enquanto, use o PIN.</span></div></div>
+    ${JunoNative.is ? `<label class="chk" style="margin-top:10px"><input type="checkbox" ${db.prefs.bio ? 'checked' : ''} ${db.prefs.pin ? '' : 'disabled'} data-act="biotoggle"> <span><b>Desbloquear com digital ou rosto</b><br><small class="muted">${db.prefs.pin ? 'O PIN continua valendo como alternativa.' : 'Ative o PIN primeiro.'}</small></span></label>` : '<div class="item" style="cursor:default;margin-top:6px"><div class="mid"><b>Biometria (digital ou rosto)</b><span>Disponível no aplicativo instalado pela loja. No navegador, use o PIN.</span></div></div>'}
     <label class="chk" style="margin-top:8px"><input type="checkbox" ${db.prefs.oculto ? 'checked' : ''} data-act="eyetoggle"> Ocultar valores ao abrir o app</label></div>
   <div class="card"><h3>Meus dados (LGPD)</h3><p class="small muted">${REMOTE && SYNC && SYNC.user() ? 'Seus dados ficam na sua conta (servidor) e uma cópia neste aparelho.' : 'Seus dados ficam apenas neste aparelho. Baixe um backup de vez em quando.'} Você pode baixar ou excluir tudo quando quiser.</p>
     <div class="actions" style="margin-bottom:8px"><button class="btn ghost" data-act="backup">Baixar meus dados (JSON)</button></div><div class="field"><label>Restaurar backup</label><input type="file" id="bk-file" accept=".json,application/json"></div>
@@ -5662,10 +5704,29 @@
       .join('') || '<div class="small muted">Nada compartilhado no momento.</div>'
   }</div>
   <p class="small muted">Aviso: o PIN desta demonstração protege apenas a tela do app e não substitui a segurança do servidor do produto final.</p>`;
+  ACT.biotoggle = async (b, d) => {
+    if (!b.checked) {
+      db.prefs.bio = false;
+      save();
+      return;
+    }
+    if (!(await JunoNative.biometriaDisponivel())) {
+      b.checked = false;
+      toast('Nenhuma digital ou rosto cadastrado neste aparelho');
+      return render();
+    }
+    if (await JunoNative.biometria('Confirmar para ativar o desbloqueio biométrico')) {
+      db.prefs.bio = true;
+      save();
+      toast('Desbloqueio biométrico ativado');
+    } else b.checked = false;
+    render();
+  };
   ACT.pinset = () => pinSheet();
   ACT.lockn = () => showLock();
   ACT.pinoff = () => {
     db.prefs.pin = null;
+    db.prefs.bio = false;
     save();
     toast('PIN desativado');
   };
@@ -8658,7 +8719,10 @@
     invalid_input: 'Preencha e-mail e senha.',
     invalid_token: 'Não consegui confirmar o login. Tente de novo.',
     email_not_verified: 'O e-mail dessa conta ainda não foi verificado pelo provedor.',
-    social_not_configured: 'Esse tipo de login ainda não está ativo.'
+    social_not_configured: 'Esse tipo de login ainda não está ativo.',
+    invalid_code: 'Código incorreto ou vencido. Peça um novo.',
+    too_many_signups: 'Muitos cadastros deste aparelho em pouco tempo. Tente de novo mais tarde.',
+    too_many_requests: 'Muitos pedidos de código. Aguarde alguns minutos.'
   };
   let authTipo = 'independente',
     authProv = null;
@@ -8763,6 +8827,54 @@
       })
       .catch(() => {});
   }
+  /** Esqueci minha senha: 1) e-mail, 2) código recebido + senha nova. */
+  function authReset(ov, email, passo) {
+    passo = passo || 1;
+    ov.innerHTML = `<div class="obi au-card"><img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><div class="wordmark brand">juno</div><h2>Redefinir senha</h2>
+    ${
+      passo === 1
+        ? `<p class="muted small" style="text-align:center">Informe o e-mail da sua conta. Vamos enviar um código de 6 dígitos para criar uma senha nova.</p>
+    <form id="rs-f" novalidate><div class="field"><label>E-mail</label><input id="rs-e" type="email" autocomplete="username" inputmode="email" autocapitalize="none" value="${esc(email || '')}" required></div>`
+        : `<p class="muted small" style="text-align:center">Se existir uma conta para <b>${esc(email)}</b>, enviamos um código de 6 dígitos. Ele vale por 10 minutos.</p>
+    <form id="rs-f" novalidate><div class="field"><label>Código</label><input id="rs-c" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" required></div>
+    <div class="field"><label>Nova senha</label><div class="pw"><input id="rs-p" type="password" autocomplete="new-password" placeholder="Mínimo de 8 caracteres" required></div><div class="small muted" style="margin-top:4px">8 ou mais caracteres, com letras e números.</div></div>
+    <div class="field"><label>Confirmar nova senha</label><div class="pw"><input id="rs-p2" type="password" autocomplete="new-password" required></div></div>`
+    }
+    <p class="neg small" id="rs-err" role="alert" hidden></p><div class="actions"><button class="btn" id="rs-ok" type="submit">${passo === 1 ? 'Enviar código' : 'Salvar nova senha'}</button></div></form>
+    <p class="small" style="text-align:center;margin-top:12px"><a href="#" id="rs-back">Voltar para entrar</a></p></div>`;
+    const err = m => {
+      const e = $('#rs-err');
+      e.textContent = m;
+      e.hidden = !m;
+    };
+    $('#rs-back').onclick = e => {
+      e.preventDefault();
+      authScreen('login');
+    };
+    $('#rs-f').onsubmit = async e => {
+      e.preventDefault();
+      const b = $('#rs-ok');
+      err('');
+      try {
+        if (passo === 1) {
+          const em = $('#rs-e').value.trim();
+          if (!em) return err(AUTH_ERR.invalid_email);
+          b.disabled = true;
+          await SYNC.pedeCodigo(em);
+          return authReset(ov, em, 2);
+        }
+        const code = $('#rs-c').value.trim(),
+          p = $('#rs-p').value;
+        if (!/^\d{6}$/.test(code)) return err('Digite o código de 6 dígitos.');
+        if (p !== $('#rs-p2').value) return err('As senhas não são iguais.');
+        b.disabled = true;
+        await depoisDoLogin(await SYNC.redefine(email, code, p));
+      } catch (x) {
+        err(AUTH_ERR[x.code] || 'Não foi possível concluir (' + (x.code || 'erro') + ').');
+        b.disabled = false;
+      }
+    };
+  }
   function authScreen(modo) {
     modo = modo || 'login';
     let ov = $('#auth');
@@ -8783,6 +8895,7 @@
     <div class="field"><label>Senha</label><div class="pw"><input id="au-p" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="${reg ? 'Mínimo de 8 caracteres' : 'Sua senha'}" required><button type="button" class="pw-eye" id="au-eye" aria-label="Mostrar senha">${ICON.eye || 'ver'}</button></div>${reg ? '<div class="pw-meter" id="au-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div><ul class="pw-req" id="au-req"><li data-r="len">8 ou mais caracteres</li><li data-r="mix">Letras e números</li><li data-r="ok">Não é uma senha comum nem contém seu e-mail</li></ul>' : ''}</div>
     ${reg ? '<div class="field"><label>Confirmar senha</label><div class="pw"><input id="au-p2" type="password" autocomplete="new-password" placeholder="Digite a senha de novo" required></div><div class="small" id="au-match" style="margin-top:4px" aria-live="polite"></div></div>' : ''}
     <p class="neg small" id="au-err" role="alert" hidden></p><div class="actions"><button class="btn" id="au-ok" type="submit">${reg ? 'Criar conta e entrar' : 'Entrar'}</button></div></form>
+    ${reg ? '' : '<p class="small" style="text-align:center;margin-top:12px"><a href="#" id="au-forgot">Esqueci minha senha</a></p>'}
     ${reg ? '<p class="small muted au-lgpd">Ao criar a conta, você concorda com o uso dos seus dados descrito na <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</p>' : ''}</div>`;
     const err = m => {
       const e = $('#au-err');
@@ -8851,6 +8964,11 @@
       ['#au-p', '#au-p2', '#au-e'].forEach(s => ($(s).oninput = confere));
       $('#au-eye').addEventListener('click', () => ($('#au-p2').type = $('#au-p').type));
     }
+    if ($('#au-forgot'))
+      $('#au-forgot').onclick = e => {
+        e.preventDefault();
+        authReset(ov, $('#au-e').value.trim());
+      };
     authSocialInit(ov, err);
     $('#au-f').onsubmit = async e => {
       e.preventDefault();
@@ -9036,6 +9154,89 @@
       toast('Não foi possível alterar agora');
     }
   };
+  /* ---------- Padrões: assinaturas, cobranças duplicadas e gasto fora do padrão ---------- */
+  const lancsPadrao = () =>
+    allTx()
+      .filter(t => isFlux(t) && t.data)
+      .map(t => ({
+        desc: t.desc || '',
+        valor: eff(t),
+        data: t.data,
+        parcela: t.parcela || t.parc || null,
+        cat: t.cat
+      }));
+  const assinaturasHoje = () =>
+    Inteligencia.assinaturas(lancsPadrao()).filter(
+      a => a.ultimo >= keyAddDays(TODAY, -45) && a.ultimo <= keyAddDays(TODAY, 31)
+    );
+  function padroesAlertas(push) {
+    if (AS) return;
+    try {
+      Inteligencia.duplicadas(lancsPadrao(), keyAddDays(TODAY, -7))
+        .slice(0, 2)
+        .forEach(d =>
+          push(
+            'warn',
+            `Possível cobrança duplicada: ${esc(d.nome)} ${brl(d.valor)} (${d.data.slice(8)}/${d.data.slice(5, 7)})`,
+            'assin'
+          )
+        );
+      assinaturasHoje()
+        .filter(a => a.aumento > 0)
+        .slice(0, 2)
+        .forEach(a =>
+          push(
+            'info',
+            `${esc(a.nome)} ficou ${brl(a.aumento)} mais cara por mês (agora ${brl(a.valor)})`,
+            'assin'
+          )
+        );
+      const key = curKey(),
+        h = {};
+      for (let i = 0; i <= 3; i++) {
+        const k = keyAdd(key, -i);
+        h[k] = gastosPorCat(allTx().filter(t => compKey(t) === k));
+      }
+      // só avisa depois do dia 10, quando o mês já tem volume para comparar
+      if (today.getDate() >= 10)
+        Inteligencia.foraDoPadrao(h, key)
+          .slice(0, 2)
+          .forEach(o =>
+            push(
+              'info',
+              `Gasto com ${esc(catOf(o.cat).nome)} está ${Math.round((o.valor / o.media - 1) * 100)}% acima da sua média (${brl(o.valor)} contra ${brl(o.media)})`,
+              'orc'
+            )
+          );
+    } catch (e) {}
+  }
+  SUBS.assin = () => {
+    const l = Inteligencia.assinaturas(lancsPadrao()).filter(
+        a => a.ultimo >= keyAddDays(TODAY, -45) && a.ultimo <= keyAddDays(TODAY, 31)
+      ),
+      tot = l.reduce((s, a) => s + a.valor, 0);
+    return `<h3 style="margin-bottom:6px">Assinaturas e cobranças mensais</h3><p class="small muted" style="margin:0 0 10px">O Juno procura cobranças que se repetem todo mês nos seus lançamentos, como streaming, academia e planos.</p>
+    ${l.length ? `<div class="stats" style="margin-bottom:10px"><div><span>Por mês</span><b>${brl(tot)}</b></div><div><span>Por ano</span><b>${brl(tot * 12)}</b></div><div><span>Encontradas</span><b>${l.length}</b></div></div>` : ''}
+    <div class="mlist">${
+      l
+        .map(
+          a =>
+            `<div class="mrow" style="cursor:default"><span class="tx"><b>${esc(a.nome)}</b><small>${a.vezes} meses seguidos · última em ${a.ultimo.slice(8)}/${a.ultimo.slice(5, 7)}${a.aumento > 0 ? ` · <span class="neg">subiu ${brl(a.aumento)}</span>` : ''}</small></span><b>${brl(a.valor)}</b></div>`
+        )
+        .join('') ||
+      '<div class="empty" style="padding:16px">Ainda não encontrei cobranças mensais. Elas aparecem depois de 3 meses de lançamentos parecidos.</div>'
+    }</div>
+    <p class="small muted" style="margin-top:10px">Dica: se alguma você não usa mais, cancele para economizar. Para lembrar a data de cobrança, cadastre-a como conta recorrente em Planejar.</p>`;
+  };
+  MORE.push([
+    22,
+    'goto',
+    'data-to="assin"',
+    'bill',
+    'Assinaturas',
+    'Cobranças mensais encontradas nos seus gastos'
+  ]);
+
   /* ---------- Lista de mercado: individual ou compartilhada com a casa ---------- */
   const SETORES = [
     ['hort', 'Hortifruti'],
