@@ -63,3 +63,10 @@ test('CSV com datas americanas é detectado quando há evidência', () => {
 (function () { const E = require('../extrato.js'), assert = require('assert');
   const r = E.parsePDFLines(['01/12/2026  4.721,56', '01/12/2026 COMPRA DÉBITO MERCADOTEKA  -8,00']); assert.strictEqual(r.linhas.length, 1);
   const c = E.parseCSV('Data;Descrição;Valor\n01/12/2026;;4.721,56\n01/12/2026;Mercado;-8,00\n'); assert.strictEqual(c.linhas.length, 1); console.log('saldo ok'); })();
+
+test('PDF com lançamentos agrupados por dia (data em uma linha, valor com sinal no fim de cada lançamento)', () => {
+  const r = E.parsePDFLines(['Vale', 'Alimentação', 'Saldo disponível', 'R$ 191,54', '7 dezembro 2026', 'Mercado Central  -R$ 80,98', 'Compra no Alimentação • 19:54', '5 dezembro 2026', 'Disponibilizacao De Valor  +R$ 100,00', 'Alimentação • 00:00', '29 novembro 2026', 'PDF gerado em 08/12/2026 11:55', 'Padaria do Bairro  -R$ 1.015,86', 'Compra no Alimentação • 21:51']);
+  assert.strictEqual(r.linhas.length, 3);
+  assert.deepStrictEqual(r.linhas.map(x => [x.data, x.desc, x.valor]), [['2026-12-07', 'Mercado Central', -80.98], ['2026-12-05', 'Disponibilizacao De Valor', 100], ['2026-11-29', 'Padaria do Bairro', -1015.86]]);
+  assert.strictEqual(r.info.semSinal, false);
+});
