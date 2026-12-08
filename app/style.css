@@ -3920,3 +3920,22 @@ button:focus-visible,
 .dia .day em.pos {
   color: var(--green);
 }
+
+/* calculadora dentro de campos de valor */
+.calc-w {
+  position: relative;
+}
+.calc-w > input {
+  padding-right: 52px;
+}
+.calc-t.calc-sm {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+}
+.calc-box {
+  margin: 8px 0 4px;
+}
