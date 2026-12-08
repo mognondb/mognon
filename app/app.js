@@ -7271,52 +7271,136 @@
       if (!isCard && l.valor < 0 && db.cards.length && FAT_RE.test(impNorm(l.desc))) l.hint = 'fatura';
       if (!l.edited) impCatLinha(l, isCard);
     });
-    // duplicidade contra o que já existe no destino
-    const ex = isCard
-      ? db.compras
-          .filter(c => c.cartao === id && c.n === 1)
-          .map(c => ({ data: c.data, cents: impCents(-c.total), desc: c.desc, fitid: c.fitid }))
-      : db.tx
-          .filter(t => t.conta === id && !t.previsto)
-          .map(t => ({ data: t.data, cents: impCents(t.valor), desc: t.desc, fitid: t.fitid }));
-    const fit = new Set(ex.filter(e => e.fitid).map(e => e.fitid)),
-      cnt = {};
-    ex.forEach(e => {
-      const k = `${e.data}|${e.cents}|${impNorm(e.desc)}`;
-      cnt[k] = (cnt[k] || 0) + 1;
-    });
-    const usados = new Set();
+    // duplicidade contra o que já existe no destino. Lançamento quebrado em vários conta como UM (valor original)
+    const ex = [];
+    if (isCard)
+      db.compras
+        .filter(c => c.cartao === id && c.n === 1)
+        .forEach(c => ex.push({ data: c.data, cents: impCents(-c.total), desc: c.desc, fitid: c.fitid }));
+    else {
+      const grp = {};
+      db.tx
+        .filter(t => t.conta === id && !t.previsto)
+        .forEach(t => {
+          if (t.conc) {
+            const g =
+              grp[t.conc] ||
+              (grp[t.conc] = { data: t.data, cents: 0, desc: t.concDesc || t.desc, fitid: null, grp: true });
+            if (!grp[t.conc].n) ex.push(g);
+            g.n = (g.n || 0) + 1;
+            g.cents += impCents(t.valor);
+            if (t.fitid) g.fitid = t.fitid;
+            if (t.data < g.data) g.data = t.data;
+          } else ex.push({ data: t.data, cents: impCents(t.valor), desc: t.desc, fitid: t.fitid });
+        });
+    }
+    const usados = new Set(),
+      chave = (e, d, c, ds) => `${d}|${c}|${impNorm(ds)}`,
+      marca = (l, j, tipo) => {
+        usados.add(j);
+        l.dup = tipo;
+        l.dupQ = !!ex[j].grp;
+      };
     imp.linhas.forEach(l => {
-      if (l.ign) return;
-      const c = impCents(l.valor),
-        k = `${l.data}|${c}|${impNorm(l.desc)}`;
-      if (l.id && fit.has(l.id)) {
-        l.dup = 'exato';
-        return;
-      }
-      if (cnt[k] > 0) {
-        cnt[k]--;
-        l.dup = 'exato';
-        return;
-      }
+      if (l.ign || !l.id) return;
+      const j = ex.findIndex((e, n) => !usados.has(n) && e.fitid === l.id);
+      if (j >= 0) marca(l, j, 'exato');
+    });
+    imp.linhas.forEach(l => {
+      if (l.ign || l.dup) return;
+      const k = chave(null, l.data, impCents(l.valor), l.desc),
+        j = ex.findIndex((e, n) => !usados.has(n) && chave(null, e.data, e.cents, e.desc) === k);
+      if (j >= 0) marca(l, j, 'exato');
     });
     imp.linhas.forEach(l => {
       if (l.ign || l.dup) return;
       const c = impCents(l.valor);
-      const j = ex.findIndex(
-        (e, n) =>
-          !usados.has(n) && e.cents === c && (!e.fitid || !l.id) && Math.abs(diffDays(e.data, l.data)) <= 2
-      );
-      if (j >= 0) {
-        usados.add(j);
-        l.dup = 'prov';
-      }
+      let j = -1,
+        melhor = 9;
+      ex.forEach((e, n) => {
+        if (usados.has(n) || e.cents !== c || (e.fitid && l.id)) return;
+        const dd = Math.abs(diffDays(e.data, l.data));
+        if (dd <= 2 && dd < melhor) {
+          melhor = dd;
+          j = n;
+        }
+      });
+      if (j >= 0) marca(l, j, 'prov');
     });
     imp.linhas.forEach(l => {
       l.sel = !l.ign && !l.dup;
     });
     impCasaAbertos(isCard);
   }
+  /* Conferência pelo saldo do extrato: compara o saldo do app (com o que será importado) com o saldo do arquivo em cada data. */
+  const r2 = v => Math.round(v * 100) / 100;
+  function confere(id, saldos, extra) {
+    const a = accOf(id);
+    if (!a || !saldos || !saldos.length) return null;
+    const pts = saldos
+      .filter(q => q.data)
+      .map(q => {
+        const app = r2(
+          a.inicial +
+            sum(db.tx.filter(t => t.conta === id && !t.previsto && t.data <= q.data)) +
+            sum(extra.filter(l => l.data <= q.data))
+        );
+        return { data: q.data, arq: q.valor, app, dif: r2(app - q.valor) };
+      })
+      .sort((x, y) => x.data.localeCompare(y.data));
+    if (!pts.length) return null;
+    const quebras = [];
+    pts.forEach((q, i) => {
+      const ant = i ? pts[i - 1].dif : null;
+      if (ant != null && Math.abs(q.dif - ant) >= 0.01)
+        quebras.push({ de: pts[i - 1].data, ate: q.data, delta: r2(q.dif - ant) });
+    });
+    return { a, pts, quebras, dif0: pts[0].dif, ok: pts.every(q => Math.abs(q.dif) < 0.01) };
+  }
+  function confereHtml(c, depois) {
+    if (!c) return '';
+    const n = c.pts.length,
+      ult = c.pts[n - 1];
+    let msg;
+    if (c.ok)
+      msg = `<span class="pos">✓ Confere com o saldo do extrato${n > 1 ? ` em ${n} datas` : ` (${fmtD(ult.data)})`}.</span>`;
+    else if (!c.quebras.length)
+      msg = `Diferença de <b class="neg">${brl(Math.abs(c.dif0))}</b> em todas as datas do extrato (${c.dif0 > 0 ? 'o app tem a mais' : 'o app tem a menos'}). Como é constante, o mais provável é o <b>saldo inicial da conta</b> não cadastrado ou desatualizado.`;
+    else
+      msg = `${Math.abs(c.dif0) >= 0.01 ? `Já começa com diferença de <b class="neg">${brl(Math.abs(c.dif0))}</b> (possível saldo inicial). ` : ''}A diferença <b>muda</b> ${c.quebras
+        .slice(0, 3)
+        .map(
+          q =>
+            `entre ${fmtD(q.de)} e ${fmtD(q.ate)} (${q.delta > 0 ? 'sobram' : 'faltam'} ${brl(Math.abs(q.delta))})`
+        )
+        .join('; ')}: confira os lançamentos desses dias.`;
+    const ajusta =
+      !c.ok && Math.abs(c.dif0) >= 0.01
+        ? `<button class="btn sm ghost" data-act="impajusteini" data-id="${c.a.id}" data-v="${r2(c.a.inicial - c.dif0)}">Ajustar saldo inicial para ${brl(r2(c.a.inicial - c.dif0))}</button>`
+        : '';
+    return `<div class="card abcard" id="imp-conf"><b>Conferência com o saldo do extrato</b><div class="small" style="margin-top:4px">${msg}</div>${ajusta ? `<div style="margin-top:8px">${ajusta}</div>` : ''}${depois ? '' : `<div class="small muted" style="margin-top:6px">Considera o que está marcado para importar.</div>`}</div>`;
+  }
+  const impConfereAtual = () => {
+    if (impIsCard() || !imp.r.info) return '';
+    const sl = imp.r.info.saldos || (imp.r.info.saldo && imp.r.info.saldo.data ? [imp.r.info.saldo] : null);
+    return confereHtml(
+      confere(
+        impTargetId(),
+        sl,
+        imp.linhas.filter(l => l.sel && !l.ign)
+      ),
+      false
+    );
+  };
+  ACT.impajusteini = (b, d) => {
+    const a = accOf(d.id),
+      v = parseFloat(d.v);
+    if (!a || isNaN(v)) return;
+    a.inicial = v;
+    save();
+    toast(`Saldo inicial de ${a.nome} ajustado`);
+    closeSheet();
+  };
   const impCatOpts = l => {
     const out = l.valor < 0 || impIsCard(),
       ok = c => !c.mei || meiOn();
@@ -7397,9 +7481,9 @@
       l.ign
         ? `<b class="ib ig">${l.ign}, ignorado</b>`
         : l.dup === 'exato'
-          ? '<b class="ib du">já importado</b>'
+          ? `<b class="ib du">já importado${l.dupQ ? ' (quebrado)' : ''}</b>`
           : l.dup === 'prov'
-            ? '<b class="ib pv">parece já lançado</b>'
+            ? `<b class="ib pv">parece já lançado${l.dupQ ? ' (quebrado)' : ''}</b>`
             : l.hint === 'fatura'
               ? '<b class="ib pv">pagamento de fatura?</b>'
               : isCard && l.valor > 0
@@ -7414,7 +7498,7 @@
   <div class="card"><div class="field"><label>Importar para</label><select id="imp-t">${alvos}</select></div>
     ${isCard ? `<label class="chk"><input type="checkbox" id="imp-inv" ${imp.invert ? 'checked' : ''}> Os gastos aparecem como valores positivos neste arquivo (inverter sinais)</label><div class="small muted">Cada linha do extrato do cartão vira uma compra à vista, na fatura em que a data cai. Pagamentos da fatura são ignorados.</div>` : `<label class="chk"><input type="checkbox" id="imp-inv" ${imp.invert ? 'checked' : ''}> Inverter sinais (as saídas aparecem como valores positivos)</label>`}
     ${imp.r.info && imp.r.info.saldo ? `<div class="small muted" style="margin-top:6px">Saldo informado no arquivo: <b>${brl(imp.r.info.saldo.valor)}</b> em ${fmtD(imp.r.info.saldo.data)}</div>` : ''}${faturaPaga ? `<div class="small neg" style="margin-top:6px">${faturaPaga} compra(s) caem em faturas já pagas.</div>` : ''}</div>
-  ${impAbertoCard()}${impCsvPanel()}<div class="impbar" id="imp-sum">${impSummary()}</div><div class="actions" style="margin:8px 0"><button class="btn sm ghost" data-act="impall">Marcar todos</button><button class="btn sm ghost" data-act="impnone">Desmarcar todos</button><button class="btn sm ghost" data-act="impnew">Só novos</button></div>
+  <div id="imp-conf-w">${impConfereAtual()}</div>${impAbertoCard()}${impCsvPanel()}<div class="impbar" id="imp-sum">${impSummary()}</div><div class="actions" style="margin:8px 0"><button class="btn sm ghost" data-act="impall">Marcar todos</button><button class="btn sm ghost" data-act="impnone">Desmarcar todos</button><button class="btn sm ghost" data-act="impnew">Só novos</button></div>
   <div class="card" style="padding:4px 12px">${lista
     .slice(0, MAX)
     .map(
@@ -7561,6 +7645,7 @@
       imp.linhas[+t.dataset.i].sel = t.checked;
       t.closest('.ir').classList.toggle('off', !t.checked);
       $('#imp-sum').innerHTML = impSummary();
+      $('#imp-conf-w').innerHTML = impConfereAtual();
     } else if (t.classList.contains('imp-baixa')) {
       const l = imp.linhas[+t.dataset.i];
       l.baixa = t.checked;
@@ -7750,16 +7835,9 @@
       ate: dts[dts.length - 1]
     });
     let conf = '';
-    const sd = imp.r.info && imp.r.info.saldo;
-    if (!isCard && sd && sd.data) {
-      const a = accOf(id),
-        calc =
-          Math.round((a.inicial + sum(db.tx.filter(t => t.conta === id && t.data <= sd.data))) * 100) / 100,
-        dif = Math.round((calc - sd.valor) * 100) / 100;
-      conf =
-        Math.abs(dif) < 0.01
-          ? `<p class="pos">O saldo do app em ${fmtD(sd.data)} (${brl(calc)}) confere com o do arquivo.</p>`
-          : `<p class="small">Saldo do app em ${fmtD(sd.data)}: <b>${brl(calc)}</b>. Saldo do arquivo: <b>${brl(sd.valor)}</b>. Diferença de <b class="neg">${brl(Math.abs(dif))}</b>: pode haver lançamentos anteriores ao extrato ou o saldo inicial da conta precisa de ajuste.</p>`;
+    if (!isCard && imp.r.info) {
+      const sl = imp.r.info.saldos || (imp.r.info.saldo && imp.r.info.saldo.data ? [imp.r.info.saldo] : null);
+      conf = confereHtml(confere(id, sl, []), true);
     }
     save();
     const alvo = imp.target,

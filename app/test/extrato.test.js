@@ -85,3 +85,10 @@ test('Nubank fatura: ano pela emissão, ignora pagamento da fatura e notas', () 
   const r = E.parsePDFLines(['ADRIANO VIEIRA DA SILVA', 'FATURA 10 NOV 2023  EMISSÃO E ENVIO 03 NOV 2023', 'TRANSAÇÕES  DE 03 OUT A 03 NOV  VALORES EM R$', '03 OUT  Duty Dufry Free Shop - 2/4  159,75', '06 OUT  Pagamento em 06 OUT  597,59', '08 OUT  Ppro *Microsoft  49,99', '15 OUT  Htm*Curso Pedago  54,00', 'R$ 4,21 de juros).', '20 OUT  Uber *Uber *Trip  29,91', '4 de 5']);
   assert.deepStrictEqual(r.linhas.map(x => [x.data, x.desc, x.valor]), [['2023-10-03', 'Duty Dufry Free Shop - 2/4', -159.75], ['2023-10-08', 'Ppro *Microsoft', -49.99], ['2023-10-15', 'Htm*Curso Pedago', -54], ['2023-10-20', 'Uber *Uber *Trip', -29.91]]);
 });
+
+test('saldos por dia: Nubank (saldo do dia + saldo inicial) e CSV com coluna de saldo', () => {
+  const r = E.parsePDFLines(['01 DE SETEMBRO DE 2024 a 30 DE SETEMBRO DE 2024', 'Saldo inicial  1.807,94', '02 SET 2024  Total de entradas  + 1.700,00', 'Transferência Recebida  1.700,00', 'Total de saídas  - 3.400,00', 'Transferência enviada pelo Pix  1.700,00', 'Transferência enviada pelo Pix  1.700,00', 'Saldo do dia  107,94']);
+  assert.deepStrictEqual(r.info.saldos.map(s => [s.data, s.valor]), [['2024-08-31', 1807.94], ['2024-09-02', 107.94]]);
+  const c = E.parseExtrato('Data;Descrição;Valor;Saldo\n02/09/2024;A;-10,00;90,00\n02/09/2024;B;-5,00;85,00\n03/09/2024;C;-1,00;84,00\n');
+  assert.deepStrictEqual(c.info.saldos.map(s => [s.data, s.valor]), [['2024-09-02', 85], ['2024-09-03', 84]]);
+});
