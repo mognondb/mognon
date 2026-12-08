@@ -2909,6 +2909,7 @@
     const rcAtivo = () =>
       !S.forma.startsWith('c:') &&
       S.tipo !== 'transf' &&
+      S.tipo !== 'ini' &&
       !(t && ((t.rec && !t.recq) || (t.divida && !t.parc)));
     let rcFut = 0;
     const pushTx = obj => {
@@ -2980,7 +2981,7 @@
     };
     const catsOut = CATS.filter(c => c.tipo === 'out' && (!c.mei || meiOn())).map(c => [c.id, c.nome]);
     const draw = () => {
-      if (S.tipo === 'in' && S.forma.startsWith('c:')) S.forma = 'a:' + a0;
+      if ((S.tipo === 'in' || S.tipo === 'ini') && S.forma.startsWith('c:')) S.forma = 'a:' + a0;
       const want = S.tipo === 'in' ? 'in' : 'out',
         ci = CATS.find(c => c.id === S.cat);
       if (!ci || ci.tipo !== want) S.cat = S.tipo === 'in' ? 'salario' : 'outros';
@@ -2994,7 +2995,9 @@
       const formaOpts = `<optgroup label="Contas">${db.accounts.map(a => `<option value="a:${a.id}" ${S.forma === 'a:' + a.id ? 'selected' : ''}>${esc(a.nome)} — ${esc(a.banco)}</option>`).join('')}</optgroup>${S.tipo === 'out' && db.cards.length ? `<optgroup label="Cartões de crédito">${db.cards.map(c => `<option value="c:${c.id}" ${S.forma === 'c:' + c.id ? 'selected' : ''}>${esc(c.nome)} •• ${esc(c.final)}</option>`).join('')}</optgroup>` : ''}`;
       const valor = `<div class="field"><label>${isCard ? 'Valor total da compra' : 'Valor'}</label><input class="amount" id="f-val" inputmode="decimal" placeholder="0,00" value="${esc(S.val)}"></div>`;
       let body;
-      if (S.tipo === 'transf')
+      if (S.tipo === 'ini')
+        body = `<div class="field"><label>Valor do saldo inicial</label><input class="amount" id="f-val" inputmode="decimal" placeholder="0,00" value="${esc(S.val)}"></div><div class="field"><label>Conta</label><select id="f-forma">${db.accounts.map(a => `<option value="a:${a.id}" ${S.forma === 'a:' + a.id ? 'selected' : ''}>${esc(a.nome)} — ${esc(a.banco)}</option>`).join('')}</select></div><p class="small muted">Sem data: o saldo inicial vale desde antes de qualquer movimentação da conta. Substitui o saldo inicial atual (${brl((accOf(S.forma.slice(2)) || {}).inicial || 0)}).</p>`;
+      else if (S.tipo === 'transf')
         body =
           db.accounts.length < 2
             ? '<p class="muted">Cadastre ao menos duas contas para transferir entre elas.</p>'
@@ -3059,7 +3062,7 @@
               : ''
           ].join('');
       sheet(`<h3>${editing ? (cp ? 'Editar compra no cartão' : 'Editar lançamento') : 'Novo lançamento'}<button data-act="close">×</button></h3>
-      ${editing ? '' : `<div class="seg" id="seg"><button class="out ${S.tipo === 'out' ? 'on' : ''}" data-t="out">Despesa</button><button class="in ${S.tipo === 'in' ? 'on' : ''}" data-t="in">Receita</button><button class="${S.tipo === 'transf' ? 'on' : ''}" data-t="transf">Transferir</button></div>`}
+      ${editing ? '' : `<div class="seg" id="seg"><button class="out ${S.tipo === 'out' ? 'on' : ''}" data-t="out">Despesa</button><button class="in ${S.tipo === 'in' ? 'on' : ''}" data-t="in">Receita</button><button class="${S.tipo === 'transf' ? 'on' : ''}" data-t="transf">Transferir</button><button class="${S.tipo === 'ini' ? 'on' : ''}" data-t="ini">Saldo inicial</button></div>`}
       ${cp && cp.n > 1 ? `<p class="small muted" style="margin:-4px 0 10px">Compra parcelada em ${cp.n}x${cp.ant ? ' (parcelas antecipadas)' : ''}. Alterar valor, parcelas ou data refaz todas as parcelas.</p>` : ''}${src && src.reembolsado ? '<p class="small pos" style="margin:-4px 0 10px">Reembolso já recebido.</p>' : ''}${body}
       ${extras ? `<div class="xrow">${extras}</div>` : ''}<div class="actions">${editing ? '<button class="btn danger" id="f-del">Excluir</button>' : ''}<button class="btn" id="f-ok">${S.tipo === 'transf' ? 'Transferir' : 'Salvar'}</button></div>`);
       const fc = $('#f-cat');
@@ -3234,6 +3237,15 @@
     function save1() {
       capture();
       const v = num(S.val);
+      if (S.tipo === 'ini') {
+        const ac = accOf(S.forma.slice(2));
+        if (!ac || !String(S.val).trim() || isNaN(v)) return toast('Informe o valor do saldo inicial');
+        ac.inicial = v;
+        save();
+        closeSheet();
+        render();
+        return toast(`Saldo inicial de ${ac.nome} definido`);
+      }
       if (!(v > 0)) return toast('Informe um valor');
       const data = S.data || TODAY;
       if (S.tipo === 'transf') {
@@ -9797,6 +9809,13 @@
       linhas = [
         ['quick', 'data-tipo="out"', 'minus', 'Lançar despesa', 'Gasto manual, em conta ou cartão'],
         ['quick', 'data-tipo="in"', 'plus', 'Lançar receita', 'Salário, Pix recebido e outras entradas'],
+        [
+          'quick',
+          'data-tipo="ini"',
+          'plus',
+          'Definir saldo inicial',
+          'Saldo da conta antes de qualquer movimentação'
+        ],
         ['fabgo', 'data-to="import"', 'upload', 'Importar extrato', 'OFX, CSV ou PDF do banco ou da fatura'],
         ...(pend
           ? [['fabgo', 'data-to="notif"', 'bell', 'Notificações do banco', `${pend} para confirmar`]]
