@@ -275,6 +275,9 @@
         },
         false
       );
+      return aceita(j);
+    }
+    function aceita(j) {
       store.setItem(K.tok, j.token);
       if (state.user && state.user !== j.user.id) state = { seq: 0, snap: {}, user: null }; // outra conta neste aparelho: começa limpo
       state.user = j.user.id;
@@ -282,6 +285,16 @@
       jset(K.user, user);
       persist();
       return j.user;
+    }
+    /** Entrar (ou criar a conta) com o token de Google ou Apple. */
+    async function social(provider, idToken, tipo) {
+      const j = await req(
+        'POST',
+        '/v1/auth/social',
+        { provider, idToken, device: o.device || '', ...(tipo ? { kind: tipo } : {}) },
+        false
+      );
+      return aceita(j);
     }
     async function me() {
       const j = await req('GET', '/v1/me');
@@ -351,6 +364,7 @@
       sync,
       schedule,
       enter,
+      social,
       me,
       logout,
       firstLoad,

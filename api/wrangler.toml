@@ -17,3 +17,7 @@ PBKDF2_ITER = "100000"
 #   npx wrangler secret put AUTH_PEPPER
 #   npx wrangler secret put RESEND_API_KEY
 #   npx wrangler secret put BILLING_WEBHOOK_SECRET
+
+# Entrar com Google e Apple (opcional): defina como variáveis do Worker (separe vários IDs por vírgula):
+#   GOOGLE_CLIENT_IDS = "ID-do-cliente-web.apps.googleusercontent.com"
+#   APPLE_CLIENT_IDS  = "br.com.cmsolucoes.juno.web"   # Services ID (web) e, depois, o bundle id do app

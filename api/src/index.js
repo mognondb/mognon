@@ -2,6 +2,8 @@
 //
 // Rotas
 //   POST   /v1/auth/register    { email, password }       cria conta (só e-mails autorizados) e já entra
+//   POST   /v1/auth/social      { provider: 'google'|'apple', idToken, kind? }   entra (ou cria a conta) com o token do provedor
+//   GET    /v1/auth/providers   quais botões de entrada estão configurados
 //   POST   /v1/auth/login       { email, password }       devolve { token, user }
 //   POST   /v1/auth/password    { current, next }         troca a senha
 //   POST   /v1/auth/request     { email }                 (opcional) envia código de 6 dígitos por e-mail
@@ -22,6 +24,7 @@
 //            PBKDF2_ITER (padrão 100000, o máximo do Workers), RESEND_API_KEY e MAIL_FROM (login por código),
 //            BILLING_WEBHOOK_SECRET, DEV ("1" devolve o código no JSON, só em desenvolvimento)
 
+import { verificaToken, provedores } from './social.js';
 import { TABLES, SPEC, columnsOf, MEI_TABLES, toRows, fromRows } from './model.js';
 
 const enc = new TextEncoder();
@@ -92,6 +95,28 @@ async function authRegister(env, req) {
   const ph = await hashPassword(env, password);
   if (user) await env.DB.prepare('UPDATE users SET password_hash = ?, kind = ?, cm_access = ?, handle = ? WHERE id = ?').bind(ph, tipo, acesso, hd, user.id).run();
   else { user = { id: uuid(), email: em, plan: 'free', seq: 0, kind: tipo, cm_access: acesso, handle: hd }; await env.DB.prepare('INSERT INTO users (id, email, plan, password_hash, seq, created_at, kind, cm_access, handle) VALUES (?,?,?,?,?,?,?,?,?)').bind(user.id, em, 'free', ph, 0, now, tipo, acesso, hd).run(); }
+  return openSession(env, user, device);
+}
+
+async function authSocial(env, req) {
+  const { provider, idToken, kind, device } = await body(req);
+  let t;
+  try {
+    t = await verificaToken(env, provider, idToken);
+  } catch (e) {
+    if (e.message === 'social_not_configured') throw new HttpError(501, 'social_not_configured');
+    if (e.message === 'email_not_verified') throw forbid('email_not_verified');
+    throw new HttpError(401, 'invalid_token');
+  }
+  const now = Date.now(); let user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(t.email).first();
+  if (user && user.deleted_at) throw forbid('signup_closed');
+  if (!user) {
+    if (!(list(env.SIGNUP_EMAILS).includes(t.email) || env.ALLOW_SIGNUP === '1')) throw forbid('signup_closed');
+    const tipo = kind === 'acompanhada' ? 'acompanhada' : 'independente', acesso = tipo === 'acompanhada' ? 1 : 0;
+    user = { id: uuid(), email: t.email, plan: 'free', seq: 0, kind: tipo, cm_access: acesso, handle: null };
+    await env.DB.prepare('INSERT INTO users (id, email, name, plan, password_hash, seq, created_at, kind, cm_access, handle) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(user.id, t.email, t.name, 'free', null, 0, now, tipo, acesso, null).run();
+    await audit(env, user.id, 'signup_' + provider);
+  }
   return openSession(env, user, device);
 }
 
@@ -413,6 +438,8 @@ export default {
       let res;
       if (path === '/v1/auth/register' && m === 'POST') res = await authRegister(env, req);
       else if (path === '/v1/auth/login' && m === 'POST') res = await authLogin(env, req);
+      else if (path === '/v1/auth/social' && m === 'POST') res = await authSocial(env, req);
+      else if (path === '/v1/auth/providers' && m === 'GET') res = json(provedores(env));
       else if (path === '/v1/auth/request' && m === 'POST') res = await authRequest(env, req);
       else if (path === '/v1/auth/verify' && m === 'POST') res = await authVerify(env, req);
       else if (path === '/v1/billing/webhook' && m === 'POST') res = await billingWebhook(env, req);

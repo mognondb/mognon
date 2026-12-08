@@ -3324,3 +3324,178 @@ h3 {
 .tiles.dois b {
   font-size: 1.05rem;
 }
+
+/* ---------- Entrada e cadastro ---------- */
+.lock.auth {
+  background:
+    radial-gradient(
+      120% 60% at 50% -10%,
+      color-mix(in srgb, var(--olive-dark) 14%, transparent),
+      transparent 70%
+    ),
+    var(--bg);
+  justify-content: flex-start;
+  padding-top: max(28px, env(safe-area-inset-top, 0px));
+}
+.au-card {
+  margin: auto 0;
+  padding-bottom: 12px;
+}
+.au-tag {
+  text-align: center;
+  margin: 2px 0 16px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.au-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  background: var(--bg-alt);
+  border-radius: 14px;
+  padding: 4px;
+  gap: 4px;
+}
+.au-tabs button {
+  border: 0;
+  background: transparent;
+  border-radius: 11px;
+  padding: 10px 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted);
+}
+.au-tabs button.on {
+  background: #fff;
+  color: var(--olive-dark);
+  box-shadow: 0 1px 4px rgba(16, 35, 58, 0.12);
+}
+.au-sub {
+  text-align: center;
+  margin: 12px 4px 14px;
+}
+.au-tipos {
+  margin-bottom: 14px;
+}
+.au-tipos .tc {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.tc-ic {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: var(--bg-alt);
+  color: var(--olive-dark);
+  font-style: normal;
+}
+.tc-ic svg {
+  width: 18px;
+  height: 18px;
+}
+.tc.on .tc-ic {
+  background: var(--olive-dark);
+  color: #fff;
+}
+.tc-tx {
+  display: block;
+  min-width: 0;
+}
+.au-social {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.btn-soc {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font: inherit;
+  font-weight: 600;
+  font-size: 0.95rem;
+}
+.btn-soc.apple {
+  background: #000;
+  color: #fff;
+}
+.g-wrap {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+}
+.au-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin: 4px 0 6px;
+}
+.au-or::before,
+.au-or::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line, rgba(0, 0, 0, 0.12));
+}
+.pw {
+  position: relative;
+}
+.pw input {
+  width: 100%;
+  padding-right: 46px;
+}
+.pw-eye {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+}
+.pw-eye.on {
+  color: var(--olive-dark);
+}
+.pw-meter {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: 8px;
+}
+.pw-meter i {
+  height: 4px;
+  border-radius: 4px;
+  background: var(--bg-alt);
+}
+.pw-meter[data-n='1'] i:nth-child(-n + 1) {
+  background: #c0433b;
+}
+.pw-meter[data-n='2'] i:nth-child(-n + 2) {
+  background: #d9902f;
+}
+.pw-meter[data-n='3'] i:nth-child(-n + 3) {
+  background: #7aa84a;
+}
+.pw-meter[data-n='4'] i {
+  background: var(--olive-dark);
+}
+.au-lgpd {
+  text-align: center;
+  margin: 12px 6px 0;
+}
+.au-lgpd a {
+  color: var(--olive-dark);
+}
