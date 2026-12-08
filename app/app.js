@@ -4443,6 +4443,7 @@
         )
         .join('')}
       <button type="button" class="btn ghost" id="q-add" style="width:100%;margin-bottom:8px">+ Adicionar lançamento</button>
+      <div class="two" style="margin-bottom:8px"><button type="button" class="btn ghost sm" id="q-plan">Importar planilha</button><button type="button" class="btn ghost sm" id="q-cola">Colar da planilha</button></div><input type="file" id="q-arq" accept=".csv,.tsv,.txt,.xlsx" hidden>
       <div class="small" id="q-dif" style="margin-bottom:10px">${dif()}</div>
       <div class="actions">${t0.conc ? '<button class="btn ghost" id="q-un">Desfazer quebra</button>' : ''}<button class="btn" id="q-ok">Salvar quebra</button></div>`);
       document.querySelectorAll('[data-qab]').forEach(
@@ -4510,6 +4511,58 @@
             });
           })
       );
+      /* importar várias linhas de uma planilha (CSV, texto colado do Excel ou .xlsx) */
+      const usaLinhas = ls => {
+        if (!ls.length) return toast('Não encontrei linhas com valor. Use colunas de descrição e valor.');
+        ler();
+        semBranco();
+        const cs = CATS.filter(c => c.tipo === want),
+          achaCat = nome => {
+            const n = impNorm(nome);
+            if (!n) return null;
+            const c =
+              cs.find(x => impNorm(x.nome) === n) ||
+              cs.find(x => impNorm(x.nome).includes(n) || n.includes(impNorm(x.nome)));
+            return c ? c.id : null;
+          };
+        const padrao = want === 'in' ? 'extra' : 'outros';
+        ls.forEach(l => {
+          const o = nova(achaCat(l.cat) || (rows.length ? rows[rows.length - 1].cat : padrao), br(l.valor));
+          o.desc = l.desc || 'Item';
+          if (l.venc) o.venc = l.venc;
+          o.comp = l.comp || (l.venc ? l.venc.slice(0, 7) : mk);
+          rows.push(o);
+        });
+        draw();
+        toast(`${ls.length} lançamento${ls.length > 1 ? 's' : ''} importado${ls.length > 1 ? 's' : ''}`);
+      };
+      const arq = $('#q-arq');
+      $('#q-plan').onclick = () => arq.click();
+      arq.onchange = async () => {
+        const f = arq.files[0];
+        if (!f) return;
+        try {
+          const tab = /\.xlsx$/i.test(f.name)
+            ? await Planilha.xlsx(await f.arrayBuffer())
+            : Planilha.dividir(await f.text());
+          usaLinhas(Planilha.linhas(tab));
+        } catch (e) {
+          toast(e.message || 'Não consegui ler a planilha');
+        }
+      };
+      $('#q-cola').onclick = () => {
+        ler();
+        sheet(
+          `<h3>Colar da planilha<button data-act="close">×</button></h3><p class="small muted" style="margin:0 0 8px">Copie as células no Excel ou Google Planilhas e cole aqui. Colunas: descrição, valor e, se quiser, categoria, vencimento e competência. A primeira linha pode ser o cabeçalho.</p><textarea id="q-txt" rows="9" style="width:100%" placeholder="Aluguel\t1500,00\nCondomínio\t480,00"></textarea><div class="actions" style="margin-top:10px"><button class="btn ghost" id="q-vt">Voltar</button><button class="btn" id="q-us">Usar linhas</button></div>`
+        );
+        $('#q-vt').onclick = () => draw();
+        $('#q-us').onclick = () => {
+          const ls = Planilha.linhas(Planilha.dividir($('#q-txt').value));
+          if (!ls.length) return toast('Não encontrei linhas com valor');
+          draw();
+          usaLinhas(ls);
+        };
+      };
       $('#q-add').onclick = () => {
         ler();
         const f = falta();
