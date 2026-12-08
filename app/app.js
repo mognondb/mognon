@@ -3039,10 +3039,10 @@
   ];
   const moreKey = m => (/data-to="(\w+)"/.exec(m[2]) || [])[1] || m[1];
   const moreRow = ([, act, extra, icon, t, s]) =>
-    `<button class="mrow${/data-to="(pessoas|casa)"/.test(extra) ? ' iris' : ''}" data-act="${act}" ${extra}><span class="ic">${ICON[icon] || ICON.more}</span><span class="tx"><b>${t}</b><small>${typeof s === 'function' ? s() : s}</small></span><span class="go">${ICON.right}</span></button>`;
+    `<button class="mrow${/data-to="(pessoas|casa)"/.test(extra) ? ' iris' : ''}" data-act="${act}" ${extra}><span class="ic">${ICON[icon] || ICON.more}</span><span class="tx"><b>${t}${PRO_SUBS[moreKey([0, act, extra])] && !isPro() ? ' <small class="pro">PRO</small>' : ''}</b><small>${typeof s === 'function' ? s() : s}</small></span><span class="go">${ICON.right}</span></button>`;
   function vMore() {
     if (sub && SUBS[sub])
-      return `<button class="back" data-act="back">${ICON.left} Voltar</button>${SUBS[sub]()}`;
+      return `<button class="back" data-act="back">${ICON.left} Voltar</button>${PRO_SUBS[sub] && !isPro() ? proGate(PRO_SUBS[sub]) : SUBS[sub]()}`;
     const itens = MORE.filter(m => !m[6] || m[6]()).sort((x, y) => x[0] - y[0]),
       usados = new Set();
     const grupos = MORE_GRUPOS.map(([nome, chaves]) => {
@@ -6602,14 +6602,23 @@
   const meiTiles = a =>
     `<div class="tiles">${a.map(([l, v, c]) => `<div><span>${l}</span><b class="${c || ''}">${v}</b></div>`).join('')}</div>`;
   const PRO_ITENS = [
-    'Controle do MEI: faturamento contra o limite anual e projeção',
-    'DAS mensal com vencimento, pagamento e alertas',
-    'Cobranças a receber e ranking de clientes',
-    'Separação entre contas e cartões pessoais e da empresa',
-    'Cartão corporativo: compras viram despesa do MEI',
-    'Retirada de pró-labore e relatório de receitas (Excel e PDF)',
-    'Lembrete da declaração anual (DASN-SIMEI)'
+    'Sincronização entre aparelhos e backup na nuvem',
+    'Casal e família: casa compartilhada, acerto de contas e listas em conjunto',
+    'Relatórios e exportação: relatório mensal, ficha do Imposto de Renda e exportação para Excel (CSV)',
+    'Módulo MEI: faturamento contra o limite, DAS, cobranças, clientes, pró-labore e relatório de receitas'
   ];
+  /* telas do Mais que são do plano Pro */
+  const PRO_SUBS = {
+    rel: 'Relatórios e exportação',
+    ir: 'Ficha do Imposto de Renda',
+    pessoas: 'Casal e família',
+    casa: 'Casa compartilhada'
+  };
+  function proGate(nome) {
+    return `<h3 style="margin-bottom:10px">${esc(nome)} <small class="pro">PRO</small></h3><div class="card cm"><h3>Recurso do plano Pro</h3><p class="small">${esc(nome)} faz parte do plano Pro. Seus dados continuam guardados e voltam a aparecer quando o plano estiver ativo.</p></div>
+  <div class="card"><h3>O que o plano Pro inclui</h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0">${PRO_ITENS.map(i => `<li>${i}</li>`).join('')}</ul></div>
+  <div class="actions"><button class="btn gold" data-act="goplano">Conhecer o plano Pro</button></div>`;
+  }
   function meiPaywall() {
     const tem =
       db.mei &&
@@ -6621,8 +6630,8 @@
   function planoSheetInfo() {}
   SUBS.plano =
     () => `<h3 style="margin-bottom:10px">Meu plano</h3><div class="card"><div class="small muted">Plano atual</div><div class="proj-big" style="font-size:1.6rem">${isPro() ? 'Pro' : 'Gratuito'}</div></div>
-  <div class="card"><h3>Gratuito</h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0"><li>Contas, cartões, parcelas e orçamento</li><li>Metas, dívidas, investimentos e patrimônio</li><li>Agenda, alertas e saúde financeira</li><li>Relatórios, backup e diagnóstico com a CM</li></ul></div>
-  <div class="card ${isPro() ? '' : 'cm'}"><h3>Pro <small class="pro">PRO</small></h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0">${PRO_ITENS.map(i => `<li>${i}</li>`).join('')}</ul><div class="small ${isPro() ? 'muted' : ''}">Valor do plano: a definir.</div>
+  <div class="card"><h3>Gratuito</h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0"><li>Contas, cartões, parcelas e orçamento</li><li>Metas, dívidas, investimentos e patrimônio</li><li>Agenda, alertas e saúde financeira</li><li>Cópia dos seus dados (JSON) e diagnóstico com a CM</li></ul></div>
+  <div class="card ${isPro() ? '' : 'cm'}"><h3>Pro <small class="pro">PRO</small></h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0">${PRO_ITENS.map(i => `<li>${i}</li>`).join('')}</ul><div class="small ${isPro() ? 'muted' : ''}">Valor do plano: R$ 7,90 por usuário ao mês.</div>
   <div class="actions" style="margin-top:10px">${isPro() ? '<button class="btn ghost" data-act="prooff">Voltar ao gratuito</button>' : '<button class="btn gold" data-act="proon">Ativar Pro (demonstração)</button>'}</div></div>
   <p class="small muted">Nesta demonstração não há cobrança: o botão só liga e desliga o plano neste aparelho. Ao desligar, seus dados do MEI ficam guardados.</p>`;
   ACT.goplano = () => {
