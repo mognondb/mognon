@@ -2829,10 +2829,6 @@ body {
   margin-bottom: var(--sp-4);
 }
 .back {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--bg);
   padding: 6px 0;
   margin: 0 0 var(--sp-2);
 }
@@ -3631,4 +3627,12 @@ button:focus-visible,
 }
 .calc-pad button.op {
   font-weight: 700;
+}
+
+.day .sdia {
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+  opacity: 0.85;
+  margin-left: 4px;
 }
