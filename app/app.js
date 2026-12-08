@@ -2872,7 +2872,7 @@
     MORE = [];
   /** Grupos do menu "Mais": cada entrada cai no primeiro grupo que a reconhece (por destino ou ação). */
   const MORE_GRUPOS = [
-    ['Minha vida financeira', ['pat', 'rel', 'ir', 'saude', 'acerto', 'assin']],
+    ['Minha vida financeira', ['pat', 'rel', 'saldia', 'ir', 'saude', 'acerto', 'assin']],
     ['Organizar', ['lista', 'cats', 'regras', 'notif', 'import']],
     ['Casa e empresa', ['pessoas', 'mei']],
     ['Com a CM', ['cm', 'plano']],
@@ -9435,6 +9435,82 @@
       toast('Não foi possível alterar agora');
     }
   };
+  /* ---------- Saldo por dia, por banco ---------- */
+  let sdBanco = 'all',
+    sdVazios = false;
+  ACT.sdbanco = (b, d) => {
+    sdBanco = d.b;
+  };
+  ACT.sdvazios = () => {
+    sdVazios = !sdVazios;
+  };
+  const bancoDe = a => (a.banco || a.nome || 'Conta').trim();
+  SUBS.saldia = () => {
+    const bancos = [...new Set(db.accounts.map(bancoDe))];
+    if (sdBanco !== 'all' && !bancos.includes(sdBanco)) sdBanco = 'all';
+    const contas = db.accounts.filter(a => sdBanco === 'all' || bancoDe(a) === sdBanco),
+      key = ymKey(ym.y, ym.m),
+      ini = key + '-01',
+      fimMes = key + '-' + pad(new Date(ym.y, ym.m + 1, 0).getDate()),
+      real = t => !t.previsto || t.data > TODAY,
+      nav = `<div class="gd-nav"><button class="iconbtn" data-act="mprev" aria-label="Mês anterior">${ICON.left}</button><b>${MESES[ym.m]} ${ym.y}</b><button class="iconbtn" data-act="mnext" aria-label="Próximo mês" style="transform:scaleX(-1)">${ICON.left}</button></div>`,
+      chips = `<div class="chips scroll"><button class="chip ${sdBanco === 'all' ? 'on' : ''}" data-act="sdbanco" data-b="all">Todos os bancos</button>${bancos.map(b => `<button class="chip ${sdBanco === b ? 'on' : ''}" data-act="sdbanco" data-b="${esc(b)}">${esc(b)}</button>`).join('')}</div>`;
+    if (!db.accounts.length)
+      return `<h3 style="margin-bottom:6px">Saldo por dia</h3><div class="empty">Cadastre uma conta para ver o saldo por dia.</div>`;
+    // saldo de cada conta no começo do mês
+    const bal = {};
+    contas.forEach(a => {
+      bal[a.id] = r2(a.inicial + sum(db.tx.filter(t => t.conta === a.id && t.data < ini && real(t))));
+    });
+    const ini0 = r2(Object.values(bal).reduce((x, y) => x + y, 0)),
+      porDia = {};
+    db.tx
+      .filter(t => bal[t.conta] !== undefined && t.data >= ini && t.data <= fimMes && real(t))
+      .forEach(t => {
+        const d = (porDia[t.data] = porDia[t.data] || {});
+        d[t.conta] = (d[t.conta] || 0) + t.valor;
+      });
+    const dias = [];
+    let ent = 0,
+      sai = 0;
+    for (let n = 1; n <= new Date(ym.y, ym.m + 1, 0).getDate(); n++) {
+      const d = key + '-' + pad(n),
+        mv = porDia[d] || {};
+      let mov = 0;
+      contas.forEach(a => {
+        const v = mv[a.id] || 0;
+        bal[a.id] = r2(bal[a.id] + v);
+        mov += v;
+      });
+      Object.values(db.tx.filter(t => bal[t.conta] !== undefined && t.data === d && real(t))).forEach(t => {
+        if (t.transf) return;
+        if (t.valor > 0) ent += t.valor;
+        else sai += -t.valor;
+      });
+      dias.push({
+        d,
+        mov: r2(mov),
+        tem: Object.keys(mv).length > 0,
+        total: r2(Object.values(bal).reduce((x, y) => x + y, 0)),
+        porBanco: bancos
+          .map(b => [
+            b,
+            r2(contas.filter(a => bancoDe(a) === b).reduce((x, a) => x + bal[a.id], 0)),
+            contas.some(a => bancoDe(a) === b)
+          ])
+          .filter(x => x[2])
+      });
+    }
+    const fim = dias.length ? dias[dias.length - 1].total : ini0,
+      vis = dias.filter(x => sdVazios || x.tem || x.d === TODAY).reverse();
+    const linha = x =>
+      `<div class="item" style="cursor:default"><div class="mid"><b>${fmtDay(x.d)}${x.d > TODAY ? ' <small class="muted">(previsto)</small>' : ''}</b><span class="${x.mov > 0 ? 'pos' : ''}">${x.tem ? (x.mov === 0 ? 'movimentos que se anulam' : (x.mov > 0 ? '+' : '') + brl(x.mov)) : 'sem movimento'}</span>${sdBanco === 'all' && x.porBanco.length > 1 ? `<div class="small muted">${x.porBanco.map(([b, v]) => `${esc(b)} ${brl(v)}`).join(' · ')}</div>` : ''}</div><div class="val ${x.total < 0 ? 'neg' : ''}">${brl(x.total)}</div></div>`;
+    return `<h3 style="margin-bottom:6px">Saldo por dia</h3><p class="small muted" style="margin:0 0 10px">Saldo no fim de cada dia, por banco. Considera o saldo inicial e todos os lançamentos das contas.</p>${chips}${nav}
+    <div class="tiles dois"><div><span>Saldo em ${fmtD(ini)}</span><b>${brl(ini0)}</b></div><div><span>Saldo no fim do mês</span><b class="${fim < 0 ? 'neg' : ''}">${brl(fim)}</b></div><div><span>Entradas</span><b class="pos">${brl(r2(ent))}</b></div><div><span>Saídas</span><b>${brl(r2(sai))}</b></div></div>
+    <div class="card" style="padding:4px 12px">${vis.map(linha).join('') || '<div class="empty">Sem movimentos neste mês.</div>'}</div>
+    <label class="chk" style="margin-top:10px"><input type="checkbox" ${sdVazios ? 'checked' : ''} data-act="sdvazios"> Mostrar dias sem movimento</label><p class="small muted">Transferências entre suas contas mudam o saldo de cada banco, mas não entram em entradas e saídas.</p>`;
+  };
+  MORE.push([23, 'goto', 'data-to="saldia"', 'bill', 'Saldo por dia', 'Saldo no fim de cada dia, por banco']);
   /* ---------- Padrões: assinaturas, cobranças duplicadas e gasto fora do padrão ---------- */
   const lancsPadrao = () =>
     allTx()
