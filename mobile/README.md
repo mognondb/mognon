@@ -30,3 +30,11 @@ Em *Actions → Aplicativo → Run workflow*:
 
 ## Como o app nativo conversa com o servidor
 `CapacitorHttp` está ativo, então as chamadas ao servidor saem pelo próprio sistema e não dependem das regras de origem (CORS) do site.
+
+## Widgets da tela inicial
+
+O app grava um resumo já formatado (itens em falta e contas dos próximos 7 dias) e os widgets só o desenham. Tocar abre o Juno em `juno://acao/despesa|receita|falta|vencer`.
+
+- **Android** (`android/app/src/main/java/.../Juno*Widget.java`): três widgets — Atalhos (despesa, receita, o que falta), O que falta? e A vencer. O plugin próprio `JunoWidget` guarda o resumo e atualiza os widgets na hora; além disso o Android atualiza a cada 30 min.
+- **iOS** (`ios/JunoWidgets/`): os mesmos três em WidgetKit. O alvo é criado por `scripts/add-ios-widget.rb` (o workflow já roda). O app e o widget dividem o App Group `group.br.com.cmsolucoes.juno`, que precisa ser criado na conta Apple Developer. O iOS atualiza o widget por conta própria (cerca de a cada 15 min).
+- No navegador (PWA) não existem widgets; no lugar, o ícone do app tem atalhos de pressionar e segurar: nova despesa, nova receita, O que falta? e contas a vencer.

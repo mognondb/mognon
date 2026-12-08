@@ -4,4 +4,7 @@
     <string name="title_activity_main">Juno</string>
     <string name="package_name">br.com.cmsolucoes.juno</string>
     <string name="custom_url_scheme">br.com.cmsolucoes.juno</string>
+    <string name="widget_desc_atalhos">Lance uma despesa ou receita e abra a lista com um toque</string>
+    <string name="widget_desc_falta">O que está faltando em casa</string>
+    <string name="widget_desc_vencer">Contas e faturas dos próximos 7 dias</string>
 </resources>

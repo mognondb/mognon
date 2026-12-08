@@ -18,7 +18,49 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="juno" android:host="acao" />
+            </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".JunoAtalhosWidget"
+            android:exported="false"
+            android:label="Juno · Atalhos">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/juno_widget_atalhos" />
+        </receiver>
+
+        <receiver
+            android:name=".JunoFaltaWidget"
+            android:exported="false"
+            android:label="Juno · O que falta?">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/juno_widget_falta" />
+        </receiver>
+
+        <receiver
+            android:name=".JunoVencerWidget"
+            android:exported="false"
+            android:label="Juno · A vencer">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/juno_widget_vencer" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"
