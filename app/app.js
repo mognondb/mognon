@@ -4384,8 +4384,11 @@
       tot = ativas.reduce((s, d) => s + divSaldo(d), 0),
       par = ativas.reduce((s, d) => s + d.valorParcela, 0),
       m = mediaMensal(),
-      pc = m.r ? (par / m.r) * 100 : 0;
+      pc = m.r ? (par / m.r) * 100 : 0,
+      contr = db.dividas.reduce((a, d) => a + d.parcelas * d.valorParcela, 0),
+      pago = db.dividas.reduce((a, d) => a + Math.min(divPagas(d), d.parcelas) * d.valorParcela, 0);
     return `<div class="card"><h3>Visão geral das dívidas</h3><div class="tiles"><div><span>Saldo devedor</span><b>${brl(tot)}</b></div><div><span>Parcelas por mês</span><b>${brl(par)}</b></div><div><span>Renda comprometida</span><b class="${pc > 30 ? 'neg' : 'pos'}">${m.r ? Math.round(pc) + '%' : '—'}</b></div></div>
+    ${db.dividas.length ? `<div class="tiles" style="margin-top:8px"><div><span>Total contratado</span><b>${brl(contr)}</b></div><div><span>Já pago</span><b class="pos">${brl(pago)}</b></div><div><span>Falta pagar</span><b>${brl(contr - pago)}</b></div></div><div class="small muted" style="margin-top:6px">Total contratado e já pago somam todas as parcelas, inclusive de dívidas quitadas. O saldo devedor é o que custaria quitar hoje, sem os juros futuros.</div>` : ''}
     <div class="small muted" style="margin-top:8px">${pc > 30 ? 'Atenção: o ideal é manter as parcelas de dívidas abaixo de 30% da renda.' : 'Parcelas dentro do limite saudável de 30% da renda.'}</div></div>
     ${dividaCatCard()}
     ${
@@ -4393,7 +4396,7 @@
         .map(d => {
           const pg = divPagas(d),
             p = Math.min(100, (pg / d.parcelas) * 100);
-          return `<div class="card" data-act="editdiv" data-id="${d.id}" style="cursor:pointer"><div class="inst-top"><b style="font-family:Fraunces,serif;font-size:1.05rem">${esc(d.nome)}</b><span>${brl(divSaldo(d))}</span></div><div class="small muted" style="margin-bottom:8px">${esc(d.tipo)} · ${esc(d.credor)} · juros ${String(d.taxa).replace('.', ',')}% a.m.</div>
+          return `<div class="card" data-act="editdiv" data-id="${d.id}" style="cursor:pointer"><div class="inst-top"><b style="font-family:Fraunces,serif;font-size:1.05rem">${esc(d.nome)}</b><span>${brl(divSaldo(d))}</span></div><div class="small muted" style="margin-bottom:8px">${esc(d.tipo)} · ${esc(d.credor)} · juros ${String(d.taxa).replace('.', ',')}% a.m.<br>Total ${brl(d.parcelas * d.valorParcela)} · pago ${brl(Math.min(pg, d.parcelas) * d.valorParcela)} · falta ${brl((d.parcelas - Math.min(pg, d.parcelas)) * d.valorParcela)}</div>
         <div class="bar"><i style="width:${p}%"></i></div><div class="small muted" style="margin-top:6px">${Math.min(pg, d.parcelas)} de ${d.parcelas} parcelas pagas · ${d.parcelas - Math.min(pg, d.parcelas)} restantes · ${brl(d.valorParcela)}/mês · termina em ${fimDiv(d)}</div></div>`;
         })
         .join('') ||
