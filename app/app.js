@@ -66,6 +66,14 @@
     swap: ic('<path d="M7 7h12l-3-3M17 17H5l3 3"/>', 18),
     edit: ic('<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>', 16),
     search: ic('<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>', 18),
+    shield: ic(
+      '<path d="M12 3.5 19 6v5.8c0 4.3-2.9 7.3-7 8.7-4.1-1.4-7-4.4-7-8.7V6z"/><path d="m9 12 2 2 4-4"/>',
+      20
+    ),
+    people: ic(
+      '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19.5c0-3.2 2.5-5 5.5-5s5.500 1.800 5.500 5"/><circle cx="17" cy="9.500" r="2.300"/><path d="M16.500 14.600c2.600-.2 4.500 1.400 4.500 4"/>',
+      20
+    ),
     eye: ic('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 18),
     eyeoff: ic(
       '<path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.7A16.6 16.6 0 0 0 2 12s4 7 10 7a9.7 9.7 0 0 0 4.3-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
@@ -8646,9 +8654,96 @@
     too_many_attempts: 'Muitas tentativas erradas. Aguarde 15 minutos.',
     offline: 'Sem conexão com o servidor. Verifique a internet.',
     invalid_email: 'E-mail inválido.',
-    invalid_input: 'Preencha e-mail e senha.'
+    invalid_input: 'Preencha e-mail e senha.',
+    invalid_token: 'Não consegui confirmar o login. Tente de novo.',
+    email_not_verified: 'O e-mail dessa conta ainda não foi verificado pelo provedor.',
+    social_not_configured: 'Esse tipo de login ainda não está ativo.'
   };
-  let authTipo = 'independente';
+  let authTipo = 'independente',
+    authProv = null;
+  const G_SVG =
+    '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
+  const A_SVG =
+    '<svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
+  const forcaSenha = p => {
+    let n = 0;
+    if (p.length >= 8) n++;
+    if (p.length >= 12) n++;
+    if (/[a-z]/.test(p) && /[A-Z]/.test(p)) n++;
+    if (/\d/.test(p) && /[^\w\s]|_/.test(p)) n++;
+    return Math.min(n, 4);
+  };
+  const carregaScript = src =>
+    new Promise((ok, no) => {
+      if (document.querySelector(`script[src="${src}"]`)) return ok();
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = ok;
+      s.onerror = () => no(new Error('script'));
+      document.head.appendChild(s);
+    });
+  /** Botões "Continuar com Apple/Google": só aparecem se o servidor tiver os provedores configurados. */
+  async function authSocialInit(ov, err) {
+    if (JunoNative.is) return; // no app nativo isso entra com os plugins de Apple/Google do sistema
+    try {
+      authProv = authProv || (await SYNC.req('GET', '/v1/auth/providers', null, false));
+    } catch (e) {
+      return;
+    }
+    const box = ov.querySelector('#au-social');
+    if (!box || !(authProv.google || authProv.apple)) return;
+    const entra = async (prov, idToken) => {
+      err('');
+      try {
+        await depoisDoLogin(await SYNC.social(prov, idToken, authTipo));
+      } catch (x) {
+        err(
+          AUTH_ERR[x.code] ||
+            'Não foi possível entrar com ' + (prov === 'apple' ? 'a Apple' : 'o Google') + '.'
+        );
+      }
+    };
+    box.innerHTML = `${authProv.apple ? `<button type="button" class="btn-soc apple" id="au-apple">${A_SVG}<span>Continuar com a Apple</span></button>` : ''}${authProv.google ? '<div id="au-google" class="g-wrap"></div>' : ''}<div class="au-or"><span>ou com e-mail</span></div>`;
+    if (authProv.apple)
+      box.querySelector('#au-apple').onclick = async () => {
+        try {
+          await carregaScript(
+            'https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/pt_BR/appleid.auth.js'
+          );
+          AppleID.auth.init({
+            clientId: authProv.apple,
+            scope: 'name email',
+            redirectURI: location.origin + location.pathname,
+            usePopup: true
+          });
+          const r = await AppleID.auth.signIn();
+          if (r && r.authorization) entra('apple', r.authorization.id_token);
+        } catch (e) {
+          if (!e || (e.error !== 'popup_closed_by_user' && e.error !== 'user_cancelled_authorize'))
+            err('Não foi possível abrir o login da Apple agora.');
+        }
+      };
+    if (authProv.google)
+      carregaScript('https://accounts.google.com/gsi/client')
+        .then(() => {
+          google.accounts.id.initialize({
+            client_id: authProv.google,
+            callback: r => r && r.credential && entra('google', r.credential)
+          });
+          const g = box.querySelector('#au-google');
+          google.accounts.id.renderButton(g, {
+            type: 'standard',
+            theme: 'outline',
+            size: 'large',
+            text: 'continue_with',
+            shape: 'pill',
+            locale: 'pt-BR',
+            width: Math.min(340, Math.max(220, g.clientWidth || 300))
+          });
+        })
+        .catch(() => {});
+  }
   function authScreen(modo) {
     modo = modo || 'login';
     let ov = $('#auth');
@@ -8658,18 +8753,31 @@
       ov.className = 'lock auth';
       document.querySelector('.phone').appendChild(ov);
     }
-    const reg = modo === 'register';
-    ov.innerHTML = `<div class="obi"><img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><div class="wordmark brand">juno</div><h2>${reg ? 'Criar sua conta' : 'Entrar'}</h2><p class="muted small" style="text-align:center">${reg ? 'Escolha o tipo de conta, use o e-mail autorizado pela CM e crie uma senha com 8 ou mais caracteres.' : 'Seus dados ficam guardados com segurança no servidor e aparecem em qualquer aparelho.'}</p>
-    <form id="au-f" novalidate>${
-      reg
-        ? `<div class="field"><label>Tipo de conta</label><div class="tipoc">
-      <label class="tc ${authTipo === 'independente' ? 'on' : ''}"><input type="radio" name="au-t" value="independente" ${authTipo === 'independente' ? 'checked' : ''}><b>Conta independente</b><span>Só você acessa seus dados. Você usa o app por conta própria.</span></label>
-      <label class="tc ${authTipo === 'acompanhada' ? 'on' : ''}"><input type="radio" name="au-t" value="acompanhada" ${authTipo === 'acompanhada' ? 'checked' : ''}><b>Conta acompanhada pela CM</b><span>Acesso compartilhado entre você e a equipe da CM, que cuida das suas finanças ou do seu MEI junto com você. Você pode encerrar o compartilhamento quando quiser.</span></label></div></div>`
-        : ''
-    }<div class="field"><label>E-mail</label><input id="au-e" type="email" autocomplete="username" inputmode="email" autocapitalize="none" required></div>${reg ? '<div class="field"><label>Nome de usuário (opcional)</label><input id="au-u" autocapitalize="none" autocomplete="off" placeholder="Ex.: ana.silva" maxlength="24"><div class="small muted" style="margin-top:2px">Letras, números, ponto e _. Serve para outra pessoa te encontrar e vincular a casa.</div></div>' : ''}
-    <div class="field"><label>Senha</label><input id="au-p" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" required></div>
+    const reg = modo === 'register',
+      tipos = [
+        [
+          'independente',
+          'Conta independente',
+          'Só você acessa seus dados e usa o app por conta própria.',
+          'shield'
+        ],
+        [
+          'acompanhada',
+          'Conta acompanhada pela CM',
+          'Você e a equipe da CM cuidam das suas finanças ou do seu MEI juntos. Dá para encerrar o compartilhamento quando quiser.',
+          'people'
+        ]
+      ];
+    ov.innerHTML = `<div class="obi au-card"><img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><div class="wordmark brand">juno</div><p class="au-tag">Suas finanças, em ordem.</p>
+    <div class="au-tabs" role="tablist"><button type="button" role="tab" aria-selected="${!reg}" class="${reg ? '' : 'on'}" ${reg ? 'id="au-sw"' : ''}>Entrar</button><button type="button" role="tab" aria-selected="${reg}" class="${reg ? 'on' : ''}" ${reg ? '' : 'id="au-sw"'}>Criar conta</button></div>
+    <p class="muted small au-sub">${reg ? 'Leva menos de um minuto. Você escolhe como quer usar o Juno.' : 'Seus dados ficam guardados com segurança e aparecem em qualquer aparelho.'}</p>
+    ${reg ? `<div class="tipoc au-tipos">${tipos.map(([v, t, d, ic]) => `<label class="tc ${authTipo === v ? 'on' : ''}"><input type="radio" name="au-t" value="${v}" ${authTipo === v ? 'checked' : ''}><i class="tc-ic">${ICON[ic] || ''}</i><span class="tc-tx"><b>${t}</b><span>${d}</span></span></label>`).join('')}</div>` : ''}
+    <div id="au-social" class="au-social"></div>
+    <form id="au-f" novalidate>
+    <div class="field"><label>E-mail</label><input id="au-e" type="email" autocomplete="username" inputmode="email" autocapitalize="none" placeholder="voce@email.com" required></div>${reg ? '<div class="field"><label>Nome de usuário <em>(opcional)</em></label><input id="au-u" autocapitalize="none" autocomplete="off" placeholder="ana.silva" maxlength="24"><div class="small muted" style="margin-top:2px">Letras, números, ponto e _. Serve para outra pessoa te encontrar e vincular a casa.</div></div>' : ''}
+    <div class="field"><label>Senha</label><div class="pw"><input id="au-p" type="password" autocomplete="${reg ? 'new-password' : 'current-password'}" placeholder="${reg ? 'Mínimo de 8 caracteres' : 'Sua senha'}" required><button type="button" class="pw-eye" id="au-eye" aria-label="Mostrar senha">${ICON.eye || 'ver'}</button></div>${reg ? '<div class="pw-meter" id="au-meter" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="small muted" id="au-meter-t" style="margin-top:4px">Use 8 ou mais caracteres. Misturar letras, números e símbolos deixa mais forte.</div>' : ''}</div>
     <p class="neg small" id="au-err" role="alert" hidden></p><div class="actions"><button class="btn" id="au-ok" type="submit">${reg ? 'Criar conta e entrar' : 'Entrar'}</button></div></form>
-    <p class="small" style="text-align:center;margin-top:12px"><a href="#" id="au-sw">${reg ? 'Já tenho conta' : 'Criar conta'}</a></p></div>`;
+    ${reg ? '<p class="small muted au-lgpd">Ao criar a conta, você concorda com o uso dos seus dados descrito na <a href="privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</p>' : ''}</div>`;
     const err = m => {
       const e = $('#au-err');
       e.textContent = m;
@@ -8686,6 +8794,25 @@
       e.preventDefault();
       authScreen(reg ? 'login' : 'register');
     };
+    $('#au-eye').onclick = () => {
+      const p = $('#au-p'),
+        ver = p.type === 'password';
+      p.type = ver ? 'text' : 'password';
+      $('#au-eye').setAttribute('aria-label', ver ? 'Ocultar senha' : 'Mostrar senha');
+      $('#au-eye').classList.toggle('on', ver);
+    };
+    if (reg)
+      $('#au-p').oninput = () => {
+        const n = forcaSenha($('#au-p').value),
+          v = $('#au-p').value;
+        $('#au-meter').dataset.n = v ? n : 0;
+        $('#au-meter-t').textContent = !v
+          ? 'Use 8 ou mais caracteres. Misturar letras, números e símbolos deixa mais forte.'
+          : v.length < 8
+            ? 'Ainda curta: faltam ' + (8 - v.length) + ' caracteres.'
+            : ['', 'Senha fraca', 'Senha razoável', 'Senha boa', 'Senha forte'][n] || 'Senha razoável';
+      };
+    authSocialInit(ov, err);
     $('#au-f').onsubmit = async e => {
       e.preventDefault();
       const em = $('#au-e').value.trim(),
@@ -8693,7 +8820,7 @@
       if (!em || !pw) return err(AUTH_ERR.invalid_input);
       const b = $('#au-ok');
       b.disabled = true;
-      b.textContent = 'Entrando…';
+      b.textContent = reg ? 'Criando…' : 'Entrando…';
       err('');
       try {
         const u = await (reg

@@ -301,3 +301,30 @@ test('lista da casa: só membros, edições de duas pessoas se juntam item a ite
   assert.equal((await L(ana.token, 'GET', '/v1/household/lists')).body.lists.length, 0);
   assert.equal((await L(ana.token, 'PUT', '/v1/household/lists/mercado-1', { items: [] })).status, 410);
 });
+
+test('entrar com Google/Apple: confere assinatura, destinatário e e-mail verificado; cria ou entra', async () => {
+  const kp = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = { ...(await crypto.subtle.exportKey('jwk', kp.publicKey)), kid: 'k1' };
+  const b64 = o => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
+  const tok = async (claims, alg = 'RS256') => {
+    const h = b64({ alg, kid: 'k1' }), p = b64({ iss: 'https://accounts.google.com', aud: 'cli-google', exp: Date.now() / 1000 + 600, email: 'g@exemplo.com', email_verified: true, name: 'Gê', ...claims });
+    const sig = Buffer.from(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', kp.privateKey, new TextEncoder().encode(h + '.' + p))).toString('base64url');
+    return `${h}.${p}.${sig}`;
+  };
+  const env = { ...mk(), ALLOW_SIGNUP: '1', GOOGLE_CLIENT_IDS: 'cli-google', APPLE_CLIENT_IDS: 'br.app.juno', SOCIAL_JWKS: { google: { keys: [jwk] }, apple: { keys: [jwk] } } };
+  const pv = await call(env, 'GET', '/v1/auth/providers'); assert.deepEqual(pv.body, { google: 'cli-google', apple: 'br.app.juno' });
+  const sem = await call(mk(), 'GET', '/v1/auth/providers'); assert.deepEqual(sem.body, { google: null, apple: null });
+  assert.equal((await call(mk(), 'POST', '/v1/auth/social', { body: { provider: 'google', idToken: await tok({}) } })).status, 501);
+  const ok = await call(env, 'POST', '/v1/auth/social', { body: { provider: 'google', idToken: await tok({}) } });
+  assert.equal(ok.status, 200); assert.equal(ok.body.user.email, 'g@exemplo.com');
+  const de = await call(env, 'GET', '/v1/me', { token: ok.body.token }); assert.equal(de.status, 200);
+  const de2 = await call(env, 'POST', '/v1/auth/social', { body: { provider: 'google', idToken: await tok({}) } });
+  assert.equal(de2.body.user.id, ok.body.user.id); // segunda vez entra na mesma conta
+  for (const ruim of [await tok({ aud: 'outro' }), await tok({ exp: 1 }), await tok({ iss: 'https://evil.com' }), (await tok({})).slice(0, -4) + 'AAAA', 'lixo'])
+    assert.equal((await call(env, 'POST', '/v1/auth/social', { body: { provider: 'google', idToken: ruim } })).status, 401);
+  assert.equal((await call(env, 'POST', '/v1/auth/social', { body: { provider: 'google', idToken: await tok({ email_verified: false, email: 'x@x.com' }) } })).status, 403);
+  const ap = await call(env, 'POST', '/v1/auth/social', { body: { provider: 'apple', idToken: await tok({ iss: 'https://appleid.apple.com', aud: 'br.app.juno', email: 'a@icloud.com', email_verified: 'true' }) } });
+  assert.equal(ap.status, 200);
+  const fechado = { ...env, ALLOW_SIGNUP: '0', SIGNUP_EMAILS: '' };
+  assert.equal((await call(fechado, 'POST', '/v1/auth/social', { body: { provider: 'google', idToken: await tok({ email: 'novo@x.com' }) } })).status, 403);
+});
