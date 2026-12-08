@@ -3554,3 +3554,16 @@ h3 {
   color: #1f1f1f;
   border-color: #dadce0;
 }
+
+/* Acessibilidade: foco visível para quem navega por teclado ou leitor de tela */
+:focus-visible {
+  outline: 2px solid var(--olive-dark);
+  outline-offset: 2px;
+}
+button:focus-visible,
+[data-act]:focus-visible {
+  outline-offset: 1px;
+}
+.lock .kp button:focus-visible {
+  outline-color: var(--heading);
+}

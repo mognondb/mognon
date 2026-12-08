@@ -8,6 +8,7 @@
 //   POST   /v1/auth/password    { current, next }         troca a senha
 //   POST   /v1/auth/request     { email }                 (opcional) envia código de 6 dígitos por e-mail
 //   POST   /v1/auth/verify      { email, code, device? }  (opcional) devolve { token, user }
+//   POST   /v1/auth/reset       { email, code, password } esqueci a senha: código por e-mail (/auth/request com purpose:'reset') + senha nova
 //   POST   /v1/auth/logout
 //   GET    /v1/me
 //   GET    /v1/sync?since=N                               alterações com seq > N (em janelas)
@@ -95,6 +96,7 @@ async function authRegister(env, req) {
   const tipo = kind === 'acompanhada' ? 'acompanhada' : 'independente', acesso = tipo === 'acompanhada' ? 1 : 0;
   const em = email.trim().toLowerCase();
   if (!(list(env.SIGNUP_EMAILS).includes(em) || env.ALLOW_SIGNUP === '1')) throw forbid('signup_closed');
+  const ipk = await limiteCadastro(env, req);
   const hd = handle ? await handleCheck(env, handle, null) : null;
   const now = Date.now(); let user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(em).first();
   if (user && user.deleted_at) throw forbid('signup_closed');
@@ -102,6 +104,7 @@ async function authRegister(env, req) {
   const ph = await hashPassword(env, password);
   if (user) await env.DB.prepare('UPDATE users SET password_hash = ?, kind = ?, cm_access = ?, handle = ? WHERE id = ?').bind(ph, tipo, acesso, hd, user.id).run();
   else { user = { id: uuid(), email: em, plan: 'free', seq: 0, kind: tipo, cm_access: acesso, handle: hd }; await env.DB.prepare('INSERT INTO users (id, email, plan, password_hash, seq, created_at, kind, cm_access, handle) VALUES (?,?,?,?,?,?,?,?,?)').bind(user.id, em, 'free', ph, 0, now, tipo, acesso, hd).run(); }
+  if (ipk) await audit(env, user.id, 'signup', ipk);
   return openSession(env, user, device);
 }
 
@@ -119,10 +122,12 @@ async function authSocial(env, req) {
   if (user && user.deleted_at) throw forbid('signup_closed');
   if (!user) {
     if (!(list(env.SIGNUP_EMAILS).includes(t.email) || env.ALLOW_SIGNUP === '1')) throw forbid('signup_closed');
+    const ipk = await limiteCadastro(env, req);
     const tipo = kind === 'acompanhada' ? 'acompanhada' : 'independente', acesso = tipo === 'acompanhada' ? 1 : 0;
     user = { id: uuid(), email: t.email, plan: 'free', seq: 0, kind: tipo, cm_access: acesso, handle: null };
     await env.DB.prepare('INSERT INTO users (id, email, name, plan, password_hash, seq, created_at, kind, cm_access, handle) VALUES (?,?,?,?,?,?,?,?,?,?)').bind(user.id, t.email, t.name, 'free', null, 0, now, tipo, acesso, null).run();
     await audit(env, user.id, 'signup_' + provider);
+    if (ipk) await audit(env, user.id, 'signup', ipk);
   }
   return openSession(env, user, device);
 }
@@ -149,7 +154,7 @@ async function authPassword(env, req, user) {
 }
 
 async function authRequest(env, req) {
-  const { email } = await body(req); if (!emailOk(email)) throw bad('invalid_email');
+  const { email, purpose } = await body(req); if (!emailOk(email)) throw bad('invalid_email');
   const now = Date.now(), em = email.trim().toLowerCase();
   const recent = await env.DB.prepare('SELECT COUNT(*) n FROM login_codes WHERE email = ? AND created_at > ?').bind(em, now - CODE_MS).first('n');
   if (recent >= 5) throw new HttpError(429, 'too_many_requests');
@@ -157,26 +162,54 @@ async function authRequest(env, req) {
   await env.DB.prepare('INSERT INTO login_codes (email, code_hash, expires_at, created_at) VALUES (?,?,?,?)').bind(em, await sha256(`${code}|${em}|${env.AUTH_PEPPER || ''}`), now + CODE_MS, now).run();
   let sent = false;
   if (env.RESEND_API_KEY) {
-    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: env.MAIL_FROM, to: [em], subject: 'Seu código de acesso — CM Finanças', text: `Seu código é ${code}. Ele vale por 10 minutos. Se não foi você, ignore este e-mail.` }) });
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: env.MAIL_FROM, to: [em], subject: purpose === 'reset' ? 'Redefinir sua senha — Juno' : 'Seu código de acesso — Juno', text: `Seu código é ${code}. Ele vale por 10 minutos. ${purpose === 'reset' ? 'Use-o para criar uma senha nova no Juno. ' : ''}Se não foi você, ignore este e-mail e não compartilhe o código.` }) });
     sent = r.ok;
   }
   // Resposta idêntica para qualquer e-mail: não revela se a conta existe.
   return json(env.DEV === '1' ? { ok: true, dev_code: code } : { ok: true, sent });
 }
 
-async function authVerify(env, req) {
-  const { email, code, device } = await body(req); if (!emailOk(email) || !/^\d{6}$/.test(String(code))) throw bad('invalid_input');
-  const now = Date.now(), em = email.trim().toLowerCase();
+/** Confere o código de 6 dígitos enviado por e-mail (máx. 5 tentativas) e o consome. */
+async function checkCode(env, em, code) {
+  const now = Date.now();
   const row = await env.DB.prepare('SELECT rowid, code_hash, attempts FROM login_codes WHERE email = ? AND expires_at > ? ORDER BY created_at DESC LIMIT 1').bind(em, now).first();
   if (!row) throw new HttpError(401, 'invalid_code');
   if (row.attempts >= 5) throw new HttpError(429, 'too_many_attempts');
   await env.DB.prepare('UPDATE login_codes SET attempts = attempts + 1 WHERE rowid = ?').bind(row.rowid).run();
   if (!eq(row.code_hash, await sha256(`${code}|${em}|${env.AUTH_PEPPER || ''}`))) throw new HttpError(401, 'invalid_code');
   await env.DB.prepare('DELETE FROM login_codes WHERE email = ?').bind(em).run();
+}
+
+async function authVerify(env, req) {
+  const { email, code, device } = await body(req); if (!emailOk(email) || !/^\d{6}$/.test(String(code))) throw bad('invalid_input');
+  const now = Date.now(), em = email.trim().toLowerCase();
+  await checkCode(env, em, code);
   let user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(em).first();
   if (user && user.deleted_at) throw new HttpError(401, 'invalid_code');
   if (!user) { user = { id: uuid(), email: em, plan: 'free', seq: 0, created_at: now }; await env.DB.prepare('INSERT INTO users (id, email, plan, seq, created_at) VALUES (?,?,?,?,?)').bind(user.id, em, 'free', 0, now).run(); }
   return openSession(env, user, device);
+}
+
+/** Esqueci a senha: com o código recebido por e-mail, define uma senha nova, encerra as outras sessões e entra. */
+async function authReset(env, req) {
+  const { email, code, password, device } = await body(req); if (!emailOk(email) || !/^\d{6}$/.test(String(code))) throw bad('invalid_input');
+  if (!passwordForte(password, email)) throw bad('weak_password');
+  const em = email.trim().toLowerCase();
+  await checkCode(env, em, code);
+  const user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(em).first();
+  if (!user || user.deleted_at) throw new HttpError(401, 'invalid_code');
+  await env.DB.batch([env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(await hashPassword(env, password), user.id), env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').bind(Date.now(), user.id), env.DB.prepare('DELETE FROM auth_failures WHERE email = ?').bind(em)]);
+  await audit(env, user.id, 'password_reset');
+  return openSession(env, user, device);
+}
+
+/** Limite de cadastros novos por origem: 5 por hora (só quando a Cloudflare informa o IP). */
+async function limiteCadastro(env, req) {
+  const ip = req.headers.get('CF-Connecting-IP'); if (!ip) return null;
+  const k = (await sha256(ip + '|' + (env.AUTH_PEPPER || ''))).slice(0, 16);
+  const n = await env.DB.prepare("SELECT COUNT(*) n FROM audit_log WHERE action = 'signup' AND detail = ? AND at > ?").bind(k, Date.now() - 36e5).first('n');
+  if (n >= 5) throw new HttpError(429, 'too_many_signups');
+  return k;
 }
 
 async function authenticate(env, req) {
@@ -447,6 +480,7 @@ export default {
       else if (path === '/v1/auth/login' && m === 'POST') res = await authLogin(env, req);
       else if (path === '/v1/auth/social' && m === 'POST') res = await authSocial(env, req);
       else if (path === '/v1/auth/providers' && m === 'GET') res = json(provedores(env));
+      else if (path === '/v1/auth/reset' && m === 'POST') res = await authReset(env, req);
       else if (path === '/v1/auth/request' && m === 'POST') res = await authRequest(env, req);
       else if (path === '/v1/auth/verify' && m === 'POST') res = await authVerify(env, req);
       else if (path === '/v1/billing/webhook' && m === 'POST') res = await billingWebhook(env, req);

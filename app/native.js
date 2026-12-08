@@ -95,7 +95,34 @@
     return t;
   }
 
+  /** Digital ou rosto (plugin BiometricAuth). Sem plugin ou sem biometria cadastrada: indisponível. */
+  async function biometriaDisponivel() {
+    const B = P.BiometricAuth;
+    if (!B) return false;
+    try {
+      return !!(await B.checkBiometry()).isAvailable;
+    } catch (e) {
+      return false;
+    }
+  }
+  async function biometria(motivo) {
+    const B = P.BiometricAuth;
+    if (!B) return false;
+    try {
+      await B.authenticate({
+        reason: motivo || 'Desbloquear o Juno',
+        cancelTitle: 'Usar PIN',
+        allowDeviceCredential: false
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   root.JunoNative = {
+    biometriaDisponivel,
+    biometria,
     plataforma,
     entrarSocial,
     is,

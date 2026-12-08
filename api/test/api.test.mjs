@@ -331,3 +331,27 @@ test('entrar com Google/Apple: confere assinatura, destinatário e e-mail verifi
   const fechado = { ...env, ALLOW_SIGNUP: '0', SIGNUP_EMAILS: '' };
   assert.equal((await call(fechado, 'POST', '/v1/auth/social', { body: { provider: 'google', idToken: await tok({ email: 'novo@x.com' }) } })).status, 403);
 });
+
+test('esqueci a senha: código por e-mail troca a senha, derruba sessões antigas e exige senha forte', async () => {
+  const env = mk(); env.ALLOW_SIGNUP = '1';
+  const r = await call(env, 'POST', '/v1/auth/register', { body: { email: 'rec@exemplo.com', password: 'Senhaboa123' } }); assert.equal(r.status, 200);
+  const velho = r.body.token;
+  const rq = await call(env, 'POST', '/v1/auth/request', { body: { email: 'rec@exemplo.com', purpose: 'reset' } }); const code = rq.body.dev_code;
+  assert.equal((await call(env, 'POST', '/v1/auth/reset', { body: { email: 'rec@exemplo.com', code: code === '000000' ? '111111' : '000000', password: 'Novasenha456' } })).status, 401);
+  assert.equal((await call(env, 'POST', '/v1/auth/reset', { body: { email: 'rec@exemplo.com', code, password: '12345678' } })).status, 400);
+  const ok = await call(env, 'POST', '/v1/auth/reset', { body: { email: 'rec@exemplo.com', code, password: 'Novasenha456' } });
+  assert.equal(ok.status, 200); assert.ok(ok.body.token);
+  assert.equal((await call(env, 'GET', '/v1/me', { token: velho })).status, 401); // sessão antiga encerrada
+  assert.equal((await call(env, 'POST', '/v1/auth/login', { body: { email: 'rec@exemplo.com', password: 'Senhaboa123' } })).status, 401);
+  assert.equal((await call(env, 'POST', '/v1/auth/login', { body: { email: 'rec@exemplo.com', password: 'Novasenha456' } })).status, 200);
+  assert.equal((await call(env, 'POST', '/v1/auth/reset', { body: { email: 'rec@exemplo.com', code, password: 'Outrasenha789' } })).status, 401); // código já usado
+});
+
+test('cadastro: no máximo 5 contas novas por hora por origem', async () => {
+  const env = mk(); env.ALLOW_SIGNUP = '1';
+  const reg = i => call(env, 'POST', '/v1/auth/register', { headers: { 'CF-Connecting-IP': '203.0.113.9' }, body: { email: `u${i}@exemplo.com`, password: 'Senhaboa123' } });
+  for (let i = 0; i < 5; i++) assert.equal((await reg(i)).status, 200);
+  assert.equal((await reg(5)).status, 429);
+  const outro = await call(env, 'POST', '/v1/auth/register', { headers: { 'CF-Connecting-IP': '203.0.113.10' }, body: { email: 'v@exemplo.com', password: 'Senhaboa123' } });
+  assert.equal(outro.status, 200);
+});

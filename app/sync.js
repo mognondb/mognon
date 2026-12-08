@@ -286,6 +286,13 @@
       persist();
       return j.user;
     }
+    /** Esqueci a senha: pede o código por e-mail, depois troca a senha com ele. */
+    const pedeCodigo = email => req('POST', '/v1/auth/request', { email, purpose: 'reset' }, false);
+    async function redefine(email, code, password) {
+      return aceita(
+        await req('POST', '/v1/auth/reset', { email, code, password, device: o.device || '' }, false)
+      );
+    }
     /** Entrar (ou criar a conta) com o token de Google ou Apple. */
     async function social(provider, idToken, tipo) {
       const j = await req(
@@ -365,6 +372,8 @@
       schedule,
       enter,
       social,
+      pedeCodigo,
+      redefine,
       me,
       logout,
       firstLoad,
