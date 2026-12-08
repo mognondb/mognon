@@ -384,7 +384,7 @@
   const DATA_RE =
     /^(\d{1,2})[\/.\-](\d{1,2})(?:[\/.\-](\d{4}|\d{2}))?(?![\d,.]\d)|^(\d{1,2})\s+(?:de\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?(?:\s+(?:de\s+)?(\d{4}))?/i;
   const CRED_RE =
-    /recebid|credito|credit|deposito|salario|estorno|rendimento|reembolso|devolu|cashback|resgate/;
+    /recebid|recebimento|credito|credit|deposito|salario|estorno|rendimento|\brend\b|^entrada\b|provento|dividendo|reembolso|devolu|cashback|resgate/;
   const IGN_RE =
     /^(saldo|total|subtotal|resumo|limite|pagamento minimo|encargos|juros|valor da fatura|fatura anterior|lancamentos? (futuros|do mes))|\bsaldo (anterior|final|do dia|disponivel|em conta)\b/;
   /** lines: array de strings (uma por linha do PDF). Devolve o mesmo formato dos outros parsers. */

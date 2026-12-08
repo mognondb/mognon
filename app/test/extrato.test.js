@@ -92,3 +92,8 @@ test('saldos por dia: Nubank (saldo do dia + saldo inicial) e CSV com coluna de 
   const c = E.parseExtrato('Data;Descrição;Valor;Saldo\n02/09/2024;A;-10,00;90,00\n02/09/2024;B;-5,00;85,00\n03/09/2024;C;-1,00;84,00\n');
   assert.deepStrictEqual(c.info.saldos.map(s => [s.data, s.valor]), [['2024-09-02', 85], ['2024-09-03', 84]]);
 });
+
+test('PDF sem sinal: rendimento abreviado e "entrada" contam como crédito', () => {
+  const r = E.parsePDFLines(['Extrato Itaú 10/12/2026', '03/12 ENTRADA REND PAGO APLIC AUT APR 0,02', '04/12 REND PAGO APLIC AUT 0,03', '05/12 Mercado 20,00']);
+  assert.deepStrictEqual(r.linhas.map(l => l.valor), [0.02, 0.03, -20]);
+});
