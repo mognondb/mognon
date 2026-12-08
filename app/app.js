@@ -74,6 +74,7 @@
       '<circle cx="9" cy="8.5" r="3"/><path d="M3.5 19.5c0-3.2 2.5-5 5.5-5s5.500 1.800 5.500 5"/><circle cx="17" cy="9.500" r="2.300"/><path d="M16.500 14.600c2.600-.2 4.500 1.400 4.500 4"/>',
       20
     ),
+    minus: ic('<path d="M5 12h14"/>', 20),
     eye: ic('<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>', 18),
     eyeoff: ic(
       '<path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 3.9M6.6 6.7A16.6 16.6 0 0 0 2 12s4 7 10 7a9.7 9.7 0 0 0 4.3-1M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
@@ -1824,7 +1825,7 @@
     t.textContent = m;
     t.hidden = false;
     clearTimeout(toast.t);
-    toast.t = setTimeout(() => (t.hidden = true), 2400);
+    toast.t = setTimeout(() => (t.hidden = true), Math.min(7000, 2400 + String(m).length * 45));
   }
   const num = s => {
     const v = parseFloat(String(s).replace(/\./g, '').replace(',', '.'));
@@ -2097,7 +2098,7 @@
 
   /* ---------- Importação ---------- */
 
-  ACT.quick = () => {
+  ACT.quick = (b, d) => {
     if (!db.accounts.length && !db.cards.length) {
       toast('Adicione uma conta para começar');
       return accountSheet();
@@ -2105,7 +2106,7 @@
     let forma;
     if (tab === 'acc' && det) forma = det.tipo === 'card' ? 'c:' + det.id : 'a:' + det.id;
     else if (acc !== 'all' && (tab === 'home' || tab === 'tx')) forma = acc;
-    txSheet({ forma, quick: true });
+    txSheet({ forma, quick: true, ...(d && d.tipo ? { tipo: d.tipo } : {}) });
   };
   ACT.eye = () => {
     db.prefs.oculto = !db.prefs.oculto;
@@ -7267,11 +7268,15 @@
     )}${lista.length > MAX ? `<div class="small muted" style="padding:10px 0">Mostrando os ${MAX} primeiros. Os demais seguem a seleção padrão.</div>` : ''}</div>
   <button class="btn ghost" style="width:100%;margin-top:10px" data-act="impcancel">Escolher outro arquivo</button>`;
   }
+  let impErro = null;
   function impPick() {
     if (!impTargetOk(imp && imp.target)) {
     }
-    const log = db.importacoes || [];
-    return `<h3 style="margin-bottom:6px">Importar extrato</h3><p class="muted small">Envie o arquivo OFX, CSV ou PDF exportado do seu banco ou do cartão. Você confere tudo antes de importar: detectamos duplicados, sugerimos categorias e o app aprende com as suas correções.</p>
+    const log = db.importacoes || [],
+      erro = impErro
+        ? `<div class="card imp-erro" role="alert"><b>${esc(impErro.titulo)}</b><p class="small" style="margin:6px 0 0">${esc(impErro.texto)}</p>${impErro.linhas && impErro.linhas.length ? `<details style="margin-top:8px"><summary class="small" style="cursor:pointer">Ver o que o app leu do arquivo</summary><pre class="small" style="white-space:pre-wrap;word-break:break-word;margin:6px 0 0;max-height:180px;overflow:auto">${esc(impErro.linhas.slice(0, 25).join('\n'))}</pre></details>` : ''}<div class="actions" style="margin-top:10px"><button class="btn ghost sm" data-act="imperroX">Entendi</button></div></div>`
+        : '';
+    return `<h3 style="margin-bottom:6px">Importar extrato</h3>${erro}<p class="muted small">Envie o arquivo OFX, CSV ou PDF exportado do seu banco ou do cartão. Você confere tudo antes de importar: detectamos duplicados, sugerimos categorias e o app aprende com as suas correções.</p>
     <div class="drop" id="drop">${ICON.upload}<div style="margin:6px 0 10px">Arraste um arquivo ou escolha abaixo</div><input type="file" id="file" accept=".ofx,.qfx,.csv,.txt,.pdf,text/csv,application/pdf"></div>
     <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">Ou cole o conteúdo do extrato</summary><textarea id="imp-paste" style="margin-top:8px;min-height:110px" placeholder="Cole aqui o texto do CSV ou do OFX"></textarea><button class="btn ghost" style="width:100%;margin-top:8px" data-act="imppaste">Analisar texto</button></details>
     <button class="btn ghost" style="width:100%" data-act="demo">Usar extrato de exemplo</button>
@@ -7326,13 +7331,26 @@
   async function impArquivo(file) {
     try {
       if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+        impErro = null;
         toast('Lendo o PDF…');
         const lines = await pdfLinhas(await file.arrayBuffer());
-        if (!lines.length)
-          return toast('Este PDF não tem texto (parece escaneado). Baixe o OFX ou CSV do banco.');
+        if (!lines.length) {
+          impErro = {
+            titulo: 'Este PDF não tem texto para ler',
+            texto:
+              'Ele parece ser uma imagem escaneada ou uma foto. No app ou site do banco, baixe o extrato em OFX ou CSV, ou o PDF original (não impresso e escaneado).'
+          };
+          return render();
+        }
         const r = Extrato.parsePDFLines(lines);
-        if (!r.linhas.length)
-          return toast('Não encontrei lançamentos neste PDF. Tente o OFX ou CSV do banco.');
+        if (!r.linhas.length) {
+          impErro = {
+            titulo: 'Não reconheci lançamentos neste PDF',
+            texto: `Li ${lines.length} ${lines.length === 1 ? 'linha' : 'linhas'} de texto, mas nenhuma tem o formato de data, descrição e valor que o app entende. Cada banco monta o PDF de um jeito. O mais seguro é baixar o extrato em OFX ou CSV no app do banco. Dá para ver abaixo o que foi lido: se quiser que eu ensine o Juno a ler este modelo, me mande um exemplo com os dados pessoais apagados.`,
+            linhas: lines
+          };
+          return render();
+        }
         impLoad('', file.name, { r });
         if (r.info.semSinal) toast('O PDF não indica entradas e saídas: confira os sinais antes de importar');
       } else impLoad(Extrato.decode(await file.arrayBuffer()), file.name);
@@ -7340,6 +7358,9 @@
       if (!(x && x.cancel)) toast('Não consegui ler este arquivo');
     }
   }
+  ACT.imperroX = () => {
+    impErro = null;
+  };
   function impBind() {
     const f = $('#file');
     if (f)
@@ -9770,6 +9791,30 @@
       );
     } catch (e) {}
   }
+  /* ---------- Botão + : o que você quer adicionar? ---------- */
+  ACT.fabmenu = () => {
+    const pend = nPend().length,
+      linhas = [
+        ['quick', 'data-tipo="out"', 'minus', 'Lançar despesa', 'Gasto manual, em conta ou cartão'],
+        ['quick', 'data-tipo="in"', 'plus', 'Lançar receita', 'Salário, Pix recebido e outras entradas'],
+        ['fabgo', 'data-to="import"', 'upload', 'Importar extrato', 'OFX, CSV ou PDF do banco ou da fatura'],
+        ...(pend
+          ? [['fabgo', 'data-to="notif"', 'bell', 'Notificações do banco', `${pend} para confirmar`]]
+          : []),
+        ['fabgo', 'data-to="lista"', 'list', 'O que falta?', 'Marcar algo que acabou em casa']
+      ];
+    sheet(
+      `<h3>Adicionar<button data-act="close">×</button></h3><div class="mlist">${linhas.map(([act, extra, ic, t, s]) => `<button class="mrow" data-act="${act}" ${extra}><span class="ic">${ICON[ic] || ICON.plus}</span><span class="tx"><b>${t}</b><small>${s}</small></span><span class="go">${ICON.right}</span></button>`).join('')}</div>`
+    );
+  };
+  ACT.fabgo = (b, d) => {
+    closeSheet();
+    tab = 'more';
+    sub = d.to;
+    det = null;
+    goTop = true;
+  };
+
   /* ---------- Atalhos do ícone e widgets da tela inicial ---------- */
   /** ?acao=despesa|receita|falta|vencer (atalhos do ícone no navegador) e juno://acao/... (widgets do app) */
   const ACOES = ['despesa', 'receita', 'falta', 'vencer'];
