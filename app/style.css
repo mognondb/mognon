@@ -3061,3 +3061,46 @@ h3{font-size:1.15em}
 .lock h2 {
   font-size: 2.4rem;
 }
+/* Casa compartilhada em Íris */
+.casa-hero {
+  background: linear-gradient(135deg, #5a4bbd, #6a5bcd);
+  color: #fff;
+  border: 0;
+}
+.casa-hero h3,
+.casa-hero .numbig {
+  color: #fff;
+}
+.casa-hero h3 small,
+.casa-hero .muted,
+.casa-hero .small,
+.casa-hero .prv .top span,
+.casa-hero .prv em {
+  color: #e2defa;
+}
+.casa-hero .prv .top b {
+  color: #fff;
+}
+.casa-hero .bar {
+  background: rgba(255, 255, 255, 0.25);
+}
+.casa-hero .bar i {
+  background: #fff;
+}
+.mrow.iris .ic {
+  background: #ece9fb;
+  color: var(--iris);
+}
+/* palavra da marca nas telas de entrada */
+.wordmark.brand {
+  font-size: 2.6rem;
+  line-height: 1;
+  color: var(--heading);
+  margin: 10px 0 8px;
+  text-align: center;
+}
+.lock .wordmark.brand + h2,
+.obi .wordmark.brand + h2 {
+  font-size: 1.5rem;
+}
+#tabs button.on::after{background:var(--olive-dark)}

@@ -2761,7 +2761,7 @@
   ];
   const moreKey = m => (/data-to="(\w+)"/.exec(m[2]) || [])[1] || m[1];
   const moreRow = ([, act, extra, icon, t, s]) =>
-    `<button class="mrow" data-act="${act}" ${extra}><span class="ic">${ICON[icon] || ICON.more}</span><span class="tx"><b>${t}</b><small>${typeof s === 'function' ? s() : s}</small></span><span class="go">${ICON.right}</span></button>`;
+    `<button class="mrow${/data-to="(pessoas|casa)"/.test(extra) ? ' iris' : ''}" data-act="${act}" ${extra}><span class="ic">${ICON[icon] || ICON.more}</span><span class="tx"><b>${t}</b><small>${typeof s === 'function' ? s() : s}</small></span><span class="go">${ICON.right}</span></button>`;
   function vMore() {
     if (sub && SUBS[sub])
       return `<button class="back" data-act="back">${ICON.left} Voltar</button>${SUBS[sub]()}`;
@@ -5556,7 +5556,7 @@
     }
     let pin = '';
     const draw = (msg = '') => {
-      el.innerHTML = `<img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>Juno</h2><p class="muted small">${msg || 'Digite seu PIN para entrar'}</p><div class="pdots">${[0, 1, 2, 3].map(i => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>
+      el.innerHTML = `<img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><div class="wordmark brand">juno</div><p class="muted small">${msg || 'Digite seu PIN para entrar'}</p><div class="pdots">${[0, 1, 2, 3].map(i => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>
     <div class="kp">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => (k ? `<button data-k="${k}">${k}</button>` : '<span></span>')).join('')}</div>`;
       el.querySelectorAll('[data-k]').forEach(
         b =>
@@ -5780,7 +5780,7 @@
       `<div class="actions" style="margin-top:14px">${st > 1 ? '<button class="btn ghost" id="ob-b">Voltar</button>' : ''}${skip ? '<button class="btn ghost" id="ob-s">Pular</button>' : ''}<button class="btn" id="ob-n">${next || 'Continuar'}</button></div>`;
     let h;
     if (st === 0)
-      h = `<img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>Bem-vindo ao Juno</h2><p class="muted">Controle suas contas, cartões, parcelas, dívidas e metas em um só lugar. Em 2 minutos deixamos tudo pronto.</p><div class="actions" style="flex-direction:column"><button class="btn" id="ob-zero">Começar do zero</button><button class="btn ghost" id="ob-demo">Explorar com dados de exemplo</button></div><p class="small muted" style="margin-top:12px">Seus dados ficam neste aparelho. Nada é enviado à CM sem a sua autorização.</p>`;
+      h = `<img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><div class="wordmark brand">juno</div><h2>Bem-vindo</h2><p class="muted">Controle suas contas, cartões, parcelas, dívidas e metas em um só lugar. Em 2 minutos deixamos tudo pronto.</p><div class="actions" style="flex-direction:column"><button class="btn" id="ob-zero">Começar do zero</button><button class="btn ghost" id="ob-demo">Explorar com dados de exemplo</button></div><p class="small muted" style="margin-top:12px">Seus dados ficam neste aparelho. Nada é enviado à CM sem a sua autorização.</p>`;
     else if (st === 1)
       h = `<h2>Sua primeira conta</h2><p class="muted small">Cadastre a conta que você mais usa. Depois você pode adicionar outras.</p><div class="field"><label>Nome da conta</label><input id="o-n" placeholder="Ex.: Conta Corrente"></div><div class="field"><label>Banco</label><input id="o-b" placeholder="Ex.: Banco Verde"></div><div class="field"><label>Saldo atual</label><input class="amount" id="o-s" inputmode="decimal" placeholder="0,00"></div>${nav()}`;
     else if (st === 2)
@@ -8634,7 +8634,7 @@
       document.querySelector('.phone').appendChild(ov);
     }
     const reg = modo === 'register';
-    ov.innerHTML = `<div class="obi"><img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><h2>${reg ? 'Criar sua conta' : 'Entrar no Juno'}</h2><p class="muted small" style="text-align:center">${reg ? 'Escolha o tipo de conta, use o e-mail autorizado pela CM e crie uma senha com 8 ou mais caracteres.' : 'Seus dados ficam guardados com segurança no servidor e aparecem em qualquer aparelho.'}</p>
+    ov.innerHTML = `<div class="obi"><img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><div class="wordmark brand">juno</div><h2>${reg ? 'Criar sua conta' : 'Entrar'}</h2><p class="muted small" style="text-align:center">${reg ? 'Escolha o tipo de conta, use o e-mail autorizado pela CM e crie uma senha com 8 ou mais caracteres.' : 'Seus dados ficam guardados com segurança no servidor e aparecem em qualquer aparelho.'}</p>
     <form id="au-f" novalidate>${
       reg
         ? `<div class="field"><label>Tipo de conta</label><div class="tipoc">
@@ -9115,7 +9115,7 @@
       pn = soEu.length;
     return `<h3 style="margin-bottom:6px">Visão da casa</h3><p class="small muted" style="margin:0 0 10px">Só entra aqui o que cada pessoa escolheu compartilhar. Na visão de cada um, aparece apenas a parte que é dele.</p>
   <div class="pjchips" style="margin-bottom:10px"><button class="chip" data-act="casames" data-id="${keyAdd(key, -1)}">‹ ${mesAno(keyAdd(key, -1))}</button><button class="chip on">${mesAno(key)}</button>${key < curKey() ? `<button class="chip" data-act="casames" data-id="${keyAdd(key, 1)}">${mesAno(keyAdd(key, 1))} ›</button>` : ''}</div>
-  <div class="card"><div class="small muted">Gastos compartilhados em ${mesAno(key)}</div><div class="numbig">${brl(r.tot)}</div>
+  <div class="card casa-hero"><div class="small muted">Gastos compartilhados em ${mesAno(key)}</div><div class="numbig">${brl(r.tot)}</div>
     ${r.pessoas.length ? '<div class="small muted" style="margin-top:8px">Quem pagou</div>' : ''}${r.pessoas.map(([n, v]) => `<div class="prv" style="margin-top:8px"><div class="top"><span>${esc(n)}</span><b>${brl(v)} <em>${r.tot ? Math.round((v / r.tot) * 100) : 0}%</em></b></div><div class="bar"><i style="width:${r.tot ? (v / r.tot) * 100 : 0}%"></i></div></div>`).join('') || '<div class="empty">Nada compartilhado neste mês.</div>'}
     ${pn === 0 ? '<div class="small muted" style="margin-top:8px">A outra pessoa ainda não aceitou o convite.</div>' : ''}</div>
   ${
@@ -9149,11 +9149,7 @@
     }
     const r = casaResumo(curKey());
     if (!r.tot) return '';
-    return card(
-      'Casa',
-      link('goto', 'data-to="casa"', 'ver tudo'),
-      `<div class="numbig">${brl(r.tot)} <span class="small muted">compartilhados no mês</span></div><div class="small muted" style="margin-top:4px">${r.pessoas.map(([n, v]) => `${esc(n)} ${brl(v)}`).join(' · ')}</div>`
-    );
+    return `<div class="card casa-hero"><h3>Casa<small><span data-act="goto" data-to="casa" style="cursor:pointer;color:#fff">ver tudo</span></small></h3><div class="numbig">${brl(r.tot)} <span class="small muted">compartilhados no mês</span></div><div class="small muted" style="margin-top:4px">${r.pessoas.map(([n, v]) => `${esc(n)} ${brl(v)}`).join(' · ')}</div></div>`;
   };
   const shDef = () => ({ accounts: [], cards: [], cats: null, detail: true });
   function casaCard() {
