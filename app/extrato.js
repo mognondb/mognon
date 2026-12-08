@@ -134,6 +134,22 @@
   const CRED_RE = /recebid|credito|credit|deposito|salario|estorno|rendimento|reembolso|devolu|cashback|resgate/;
   const IGN_RE = /^(saldo|total|subtotal|resumo|limite|pagamento minimo|encargos|juros|valor da fatura|fatura anterior|lancamentos? (futuros|do mes))|\bsaldo (anterior|final|do dia|disponivel|em conta)\b/;
   /** lines: array de strings (uma por linha do PDF). Devolve o mesmo formato dos outros parsers. */
+  /** Layout "por dia": uma linha de data ("7 dezembro 2026") e, abaixo, cada lançamento terminando no valor com sinal
+      ("Superm. Bistek  -R$ 80,98"), às vezes seguido de uma linha de detalhe ("Compra no Alimentação • 19:54"). Ex.: extratos de vale-alimentação. */
+  function parseAgrupado(lines) {
+    const dia = /^(\d{1,2})\s+(?:de\s+)?([a-zçãé]{3,9})\.?\s+(?:de\s+)?(\d{4})$/i, item = /^(.*?\S)\s+([-+−])\s*R\$\s*(\d{1,3}(?:\.\d{3})*,\d{2})$/;
+    const out = []; let data = null;
+    lines.forEach(raw => {
+      const l = raw.replace(/\s+/g, ' ').trim(), d = dia.exec(l);
+      if (d) { const mo = MES[norm(d[2]).slice(0, 3)]; data = mo ? iso(+d[3], mo, +d[1]) : null; return; }
+      const m = item.exec(l); if (!m || !data) return;
+      const desc = m[1].replace(/^[-–—·\s]+|[-–—·\s]+$/g, ''); if (!desc || IGN_RE.test(norm(desc))) return;
+      const v = parseNum(m[3]); if (isNaN(v)) return;
+      out.push({ data, desc, valor: Math.round((m[2] === '+' ? v : -v) * 100) / 100, id: null });
+    });
+    return out;
+  }
+
   function parsePDFLines(lines, o = {}) {
     const hoje = o.hoje ? new Date(o.hoje) : new Date(), full = [];
     lines.forEach(l => { (l.match(/\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{4}/g) || []).forEach(d => { const x = parseDate(d); if (x) full.push(x); }); });
@@ -161,6 +177,8 @@
       if (sinal) explicit++; else v = CRED_RE.test(norm(desc)) ? Math.abs(v) : -Math.abs(v);
       out.push({ data, desc, valor: Math.round(v * 100) / 100, id: null });
     });
+    const ag = parseAgrupado(lines);
+    if (ag.length > out.length) return { tipo: 'pdf', linhas: ag, info: { semSinal: false, ref: ag[0].data } };
     return { tipo: 'pdf', linhas: out, info: { semSinal: explicit === 0, ref } };
   }
 
