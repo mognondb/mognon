@@ -2003,6 +2003,31 @@
       };
       return;
     }
+    if (t.reemb || t.invest) {
+      const orig = t.reembDe && rachaSrc(t.reembDe);
+      sheet(
+        `<h3>${t.reemb ? 'Reembolso recebido' : 'Aplicação'}<button data-act="close">×</button></h3><p><b>${esc(t.desc)}</b></p><p class="muted">${brl(Math.abs(t.valor))} em ${fmtD(t.data)}.${t.reemb ? ` ${orig ? `Reembolso do rateio “${esc(orig.desc)}”.` : ''} Não conta como receita.` : ' Não conta como despesa nem receita.'}</p><div class="actions"><button class="btn danger" id="i-del">Excluir</button>${t.reemb ? '<button class="btn ghost" id="i-unl">Tratar como receita comum</button>' : ''}<button class="btn" data-act="close">Fechar</button></div>`
+      );
+      $('#i-del').onclick = () => {
+        db.tx = db.tx.filter(x => x.id !== t.id);
+        save();
+        closeSheet();
+        render();
+        toast('Lançamento excluído');
+      };
+      const un = $('#i-unl');
+      if (un)
+        un.onclick = () => {
+          delete t.reemb;
+          delete t.reembDe;
+          t.cat = 'salario';
+          save();
+          closeSheet();
+          render();
+          toast('Agora conta como receita');
+        };
+      return;
+    }
     sheet(
       `<h3>Pagamento de fatura<button data-act="close">×</button></h3><p><b>${esc(t.desc)}</b></p><p class="muted">${brl(Math.abs(t.valor))} debitados de ${esc((accOf(t.conta) || {}).nome || 'conta')} em ${fmtD(t.data)}. Não conta como despesa, pois as compras já entraram pelo cartão.</p><div class="actions"><button class="btn danger" id="i-del">Desfazer pagamento</button><button class="btn" data-act="close">Fechar</button></div>`
     );
@@ -3036,7 +3061,7 @@
             ? `<div class="field"><label>Dividir esta despesa</label><select id="f-modo">${opts(
                 [
                   ['nao', 'Não dividir'],
-                  ['rachar', 'Rachar com outras pessoas'],
+                  ['rachar', 'Paguei por outras pessoas (receber depois)'],
                   ['parts', 'Dividir em categorias']
                 ],
                 S.modo
@@ -3078,8 +3103,11 @@
             cp && !cp.estorno
               ? `<button class="btn ghost sm" data-act="estorno" data-id="${cp.id}">Registrar estorno</button>`
               : '',
-            src && src.rachar > 1 && !src.reembolsado
-              ? `<button class="btn ghost sm" data-act="reemb" data-id="${src.id}">Registrar reembolso</button>`
+            src && src.rachar > 1 && rachaResta(src) >= 0.01
+              ? `<button class="btn ghost sm" data-act="reemb" data-id="${src.id}">Receber rateio</button>`
+              : '',
+            t && t.valor > 0 && !t.rec && !t.divida
+              ? `<button class="btn ghost sm" data-act="reembvinc" data-id="${t.id}">É reembolso de rateio</button>`
               : ''
           ].join('');
       sheet(`<h3>${editing ? (cp ? 'Editar compra no cartão' : 'Editar lançamento') : 'Novo lançamento'}<button data-act="close">×</button></h3>
@@ -3448,35 +3476,111 @@
       toast('Estorno registrado');
     };
   }
-  function reembSheet(id) {
-    const t = db.tx.find(x => x.id === id),
-      cp = !t && db.compras.find(x => x.id === id),
-      src = t || cp;
-    if (!src) return;
-    const tot = t ? Math.abs(t.valor) : cp.total,
-      falta = Math.round((tot - tot / src.rachar) * 100) / 100;
-    sheet(`<h3>Registrar reembolso<button data-act="close">×</button></h3><p class="muted small">${esc(src.desc)} foi dividida por ${src.rachar}. O que as outras pessoas devolveram entra na conta escolhida e não conta como receita.</p>
-    <div class="field"><label>Valor recebido</label><input class="amount" id="rb-v" inputmode="decimal" value="${String(falta).replace('.', ',')}"></div><div class="field"><label>Conta que recebeu</label><select id="rb-c">${accOpts(t ? t.conta : db.accounts[0].id)}</select></div>
-    <div class="actions"><button class="btn" id="rb-ok">Registrar</button></div>`);
-    $('#rb-ok').onclick = () => {
-      const v = num($('#rb-v').value);
-      if (!(v > 0)) return toast('Valor inválido');
-      db.tx.push({
-        id: 't' + Date.now(),
-        data: TODAY,
-        desc: 'Reembolso: ' + src.desc,
-        valor: v,
-        cat: 'reemb',
-        conta: $('#rb-c').value,
-        reemb: true
+  /* ---------- Rateio: pagar por todos e receber depois ---------- */
+  const rachaSrc = id => {
+    const t = db.tx.find(x => x.id === id);
+    return t || db.compras.find(x => x.id === String(id).split('#')[0]) || null;
+  };
+  const rachaTotal = src => (src.total != null && src.cartao ? src.total : Math.abs(src.valor));
+  const rachaFalta = src => Math.round((rachaTotal(src) - rachaTotal(src) / src.rachar) * 100) / 100;
+  const rachaRecebido = src =>
+    Math.round(db.tx.filter(x => x.reembDe === src.id).reduce((s, x) => s + x.valor, 0) * 100) / 100;
+  const rachaResta = src =>
+    src.reembolsado ? 0 : Math.max(0, Math.round((rachaFalta(src) - rachaRecebido(src)) * 100) / 100);
+  const rachasPend = () => {
+    const vistos = {},
+      out = [];
+    allTx()
+      .filter(t => t.rachar > 1 && t.valor < 0 && !t.previsto)
+      .forEach(t => {
+        const src = rachaSrc(t.id);
+        if (!src || vistos[src.id] || rachaResta(src) < 0.01) return;
+        vistos[src.id] = 1;
+        out.push({ src, data: t.data, resta: rachaResta(src) });
       });
-      src.reembolsado = true;
+    return out.sort((x, y) => y.data.localeCompare(x.data));
+  };
+  const pixLivres = () =>
+    db.tx
+      .filter(
+        t =>
+          t.valor > 0 &&
+          !t.transf &&
+          !t.reemb &&
+          !t.fatura &&
+          !t.invest &&
+          !t.ret &&
+          !t.retg &&
+          !t.previsto &&
+          !t.rec &&
+          !t.divida
+      )
+      .sort((x, y) => y.data.localeCompare(x.data))
+      .slice(0, 40);
+  function vincula(tx, src) {
+    tx.reemb = true;
+    tx.cat = 'reemb';
+    tx.reembDe = src.id;
+    save();
+  }
+  function reembSheet(id) {
+    const src = rachaSrc(id);
+    if (!src) return;
+    const falta = rachaFalta(src),
+      rec = rachaRecebido(src),
+      resta = rachaResta(src),
+      livres = pixLivres();
+    sheet(`<h3>Receber o rateio<button data-act="close">×</button></h3><p class="muted small">${esc(src.desc)}: você pagou ${brl(rachaTotal(src))} e dividiu por ${src.rachar}. As outras pessoas devem ${brl(falta)}${rec > 0 ? ` · já recebido ${brl(rec)}` : ''} · <b>falta ${brl(resta)}</b>. O que elas devolvem entra na conta mas não conta como receita.</p>
+    ${livres.length ? `<div class="field"><label>Esse Pix já está nos seus lançamentos?</label><select id="rb-pix"><option value="">Não, registrar um novo recebimento</option>${livres.map(x => `<option value="${x.id}">${fmtD(x.data)} · ${esc(x.desc)} · ${brl(x.valor)}</option>`).join('')}</select></div>` : ''}
+    <div id="rb-novo"><div class="field"><label>Valor recebido</label><input class="amount" id="rb-v" inputmode="decimal" value="${String(resta || falta).replace('.', ',')}"></div><div class="field"><label>Quem pagou (opcional)</label><input id="rb-q" placeholder="Ex.: João"></div><div class="field"><label>Conta que recebeu</label><select id="rb-c">${accOpts(src.conta || db.accounts[0].id)}</select></div><div class="field"><label>Data</label><input type="date" id="rb-d" value="${TODAY}"></div></div>
+    <div class="actions"><button class="btn" id="rb-ok">Registrar</button></div>`);
+    const pix = $('#rb-pix');
+    if (pix) pix.onchange = () => ($('#rb-novo').hidden = !!pix.value);
+    $('#rb-ok').onclick = () => {
+      if (pix && pix.value) {
+        const x = db.tx.find(q => q.id === pix.value);
+        if (!x) return;
+        vincula(x, src);
+      } else {
+        const v = num($('#rb-v').value);
+        if (!(v > 0)) return toast('Valor inválido');
+        const q = $('#rb-q').value.trim();
+        db.tx.push({
+          id: 't' + Date.now(),
+          data: $('#rb-d').value || TODAY,
+          desc: 'Reembolso' + (q ? ' de ' + q : '') + ': ' + src.desc,
+          valor: v,
+          cat: 'reemb',
+          conta: $('#rb-c').value,
+          reemb: true,
+          reembDe: src.id
+        });
+      }
       save();
       closeSheet();
       render();
-      toast('Reembolso registrado');
+      toast(rachaResta(src) < 0.01 ? 'Rateio quitado' : `Registrado · falta ${brl(rachaResta(src))}`);
     };
   }
+  ACT.reembvinc = (b, d) => {
+    const x = db.tx.find(q => q.id === d.id),
+      pend = rachasPend();
+    if (!x) return;
+    if (!pend.length) return toast('Nenhum rateio pendente. Marque uma despesa como dividida primeiro');
+    sheet(`<h3>Esse Pix é de um rateio<button data-act="close">×</button></h3><p class="muted small">${esc(x.desc)} · ${brl(x.valor)} em ${fmtD(x.data)}. Escolha a despesa que ele reembolsa: deixa de contar como receita.</p>
+    <div class="mlist">${pend.map(p => `<button class="mrow" data-rv="${p.src.id}"><b>${esc(p.src.desc)}</b><span class="small muted">${fmtD(p.data)} · falta ${brl(p.resta)}</span></button>`).join('')}</div>`);
+    document.querySelectorAll('[data-rv]').forEach(
+      bt =>
+        (bt.onclick = () => {
+          const src = rachaSrc(bt.dataset.rv);
+          if (!src) return;
+          vincula(x, src);
+          closeSheet();
+          render();
+          toast(rachaResta(src) < 0.01 ? 'Rateio quitado' : `Vinculado · falta ${brl(rachaResta(src))}`);
+        })
+    );
+  };
   function payFatSheet(cid, key) {
     const c = cardOf(cid),
       fi = faturaInfo(c, key),
@@ -4892,10 +4996,8 @@
   ]);
   SUBS.acerto = () => {
     const { net, sug } = acertoCalc(),
-      rach = allTx()
-        .filter(t => t.rachar > 1 && !t.reembolsado && t.valor < 0 && !t.previsto)
-        .sort((x, y) => y.data.localeCompare(x.data)),
-      aRec = rach.reduce((s, t) => s + Math.abs(t.valor) * (1 - 1 / t.rachar), 0);
+      rach = rachasPend(),
+      aRec = rach.reduce((s, p) => s + p.resta, 0);
     return `<h3 style="margin-bottom:6px">Acerto de contas</h3>${
       db.prefs.familia
         ? `<p class="small muted" style="margin:0 0 10px">Despesas marcadas como “Compartilhado” em “Quem gastou” são divididas por igual entre as ${db.pessoas.length} pessoas. Quem pagou de uma conta própria recebe a diferença.</p>
@@ -4910,7 +5012,7 @@
     }</div>`
         : '<div class="card"><div class="small muted">Ative o modo casal e família em Mais → Casal e família para dividir despesas entre as pessoas da casa.</div></div>'
     }
-  <div class="card"><h3>A receber de outras pessoas <small>${brl(aRec)}</small></h3><div class="small muted" style="margin-bottom:6px">Despesas que você dividiu (racha) e ainda não registrou o reembolso.</div>${rach.map(t => `<div class="item" data-act="reemb" data-id="${t.id}"><div class="mid"><b>${esc(t.desc)}</b><span>${fmtD(t.data)} · dividida por ${t.rachar}</span></div><div class="val">${brl(Math.abs(t.valor) * (1 - 1 / t.rachar))}</div></div>`).join('') || '<div class="empty">Nada a receber.</div>'}</div>`;
+  <div class="card"><h3>A receber de outras pessoas <small>${brl(aRec)}</small></h3><div class="small muted" style="margin-bottom:6px">Despesas que você dividiu (racha) e ainda não recebeu de volta. Ao receber (Pix, dinheiro), toque na despesa e registre ou vincule o Pix.</div>${rach.map(p => `<div class="item" data-act="reemb" data-id="${p.src.id}"><div class="mid"><b>${esc(p.src.desc)}</b><span>${fmtD(p.data)} · dividida por ${p.src.rachar}${rachaRecebido(p.src) > 0 ? ` · já recebido ${brl(rachaRecebido(p.src))}` : ''}</span></div><div class="val">${brl(p.resta)}</div></div>`).join('') || '<div class="empty">Nada a receber.</div>'}</div>`;
   };
   ACT.acertar = (b, d) => {
     const s = acertoCalc().sug[+d.i];
