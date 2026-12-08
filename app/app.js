@@ -1562,9 +1562,88 @@
   }
 
   /* ---------- Lançamentos ---------- */
+  /* filtro por categoria: id da categoria ou 'g:Grupo' (todas as do grupo) */
+  let fcat = null;
+  const grupoDe = id => {
+    const c = CATS.find(x => x.id === id);
+    return c ? c.g || grupoBase(c.id) : null;
+  };
+  const catBate = t =>
+    !fcat ||
+    (fcat.startsWith('g:')
+      ? grupoDe(t.cat) === fcat.slice(2) || (t.parts || []).some(p => grupoDe(p.cat) === fcat.slice(2))
+      : t.cat === fcat || (t.parts || []).some(p => p.cat === fcat));
+  const fcatNome = () => (!fcat ? '' : fcat.startsWith('g:') ? fcat.slice(2) : catOf(fcat).nome);
+  ACT.fcat = (b, d) => {
+    fcat = d.v || null;
+    closeSheet();
+  };
+  ACT.fcatsheet = () => {
+    const base = scope()
+        .filter(monthOf)
+        .concat(previstosMes().filter(inScope))
+        .filter(t => !t.transf && !t.fatura && !t.invest && !t.reemb),
+      uso = {};
+    base.forEach(t => {
+      const ids = t.parts && t.parts.length ? t.parts.map(p => p.cat) : [t.cat];
+      ids.forEach(id => {
+        const u = (uso[id] = uso[id] || { n: 0, v: 0 });
+        u.n++;
+        u.v += Math.abs(t.valor);
+      });
+    });
+    const grupos = {};
+    Object.keys(uso).forEach(id => {
+      const c = CATS.find(x => x.id === id);
+      if (!c) return;
+      const g = c.tipo === 'in' ? 'Receitas' : grupoDe(id) || 'Outras';
+      (grupos[g] = grupos[g] || []).push(c);
+    });
+    const tot = cs => cs.reduce((x, c) => x + uso[c.id].v, 0),
+      row = (v, nome, sub, ind, on) =>
+        `<button class="mrow" data-act="fcat" data-v="${esc(v)}" style="${ind ? 'padding-left:28px' : ''}"><span class="tx"><b>${on ? '✓ ' : ''}${esc(nome)}</b><small>${sub}</small></span></button>`;
+    sheet(
+      `<h3>Filtrar por categoria<button data-act="close">×</button></h3><p class="small muted" style="margin:0 0 8px">Categorias com lançamentos em ${MESES[ym.m]} ${ym.y}.</p><div class="mlist">${row('', 'Todas as categorias', '', false, !fcat)}${Object.keys(
+        grupos
+      )
+        .sort((x, y) => tot(grupos[y]) - tot(grupos[x]))
+        .map(g => {
+          const cs = grupos[g].sort((x, y) => uso[y.id].v - uso[x.id].v);
+          if (cs.length === 1 && g !== 'Receitas')
+            return row(
+              cs[0].id,
+              cs[0].nome,
+              `${uso[cs[0].id].n} lançamento${uso[cs[0].id].n > 1 ? 's' : ''} · ${brl(uso[cs[0].id].v)}`,
+              false,
+              fcat === cs[0].id
+            );
+          return (
+            row(
+              'g:' + g,
+              g === 'Receitas' ? 'Todas as receitas' : g + ' (tudo)',
+              brl(tot(cs)),
+              false,
+              fcat === 'g:' + g
+            ) +
+            cs
+              .map(c =>
+                row(
+                  c.id,
+                  c.nome,
+                  `${uso[c.id].n} lançamento${uso[c.id].n > 1 ? 's' : ''} · ${brl(uso[c.id].v)}`,
+                  true,
+                  fcat === c.id
+                )
+              )
+              .join('')
+          );
+        })
+        .join('')}</div>`
+    );
+  };
   function vTx() {
-    const raw = scope().filter(monthOf),
-      prev = previstosMes().filter(inScope);
+    const raw = scope().filter(monthOf).filter(catBate),
+      prev = previstosMes().filter(inScope).filter(catBate);
     let l = raw.concat(prev);
     if (acc === 'all') l = l.filter(t => !(t.transf && t.valor > 0));
     const { r: rec, d: des } = rd(raw),
@@ -1615,7 +1694,7 @@
       })
       .join('');
     return `${chipsFiltro()}${showSearch || busca ? `<input class="search" id="q" placeholder="Buscar por descrição, categoria ou #tag" value="${esc(busca)}">` : ''}
-    <div class="chips" style="align-items:center">${[
+    <div class="chips" style="align-items:center;flex-wrap:wrap">${[
       ['todos', 'Todos'],
       ['in', 'Receitas'],
       ['out', 'Despesas']
@@ -1626,7 +1705,7 @@
       )
       .join(
         ''
-      )}<button class="iconbtn sm" style="margin-left:auto" data-act="search" aria-label="Buscar">${ICON.search}</button></div>
+      )}<button class="chip ${fcat ? 'on' : ''}" data-act="fcatsheet">${fcat ? esc(fcatNome()) : 'Categoria'} ▾</button><button class="iconbtn sm" style="margin-left:auto" data-act="search" aria-label="Buscar">${ICON.search}</button></div>
     <div class="stats"><div><span>Receitas</span><b class="pos">${brl(rec)}</b></div><div><span>Despesas</span><b>${brl(des)}</b></div>${aPagar || aReceber ? `<div><span>${aReceber && !aPagar ? 'A receber' : 'A pagar'}</span><b class="${aReceber && !aPagar ? 'pos' : ''}">${brl(aPagar || aReceber)}</b></div>` : ''}</div>
     <div>${h || '<div class="empty">Nenhum lançamento encontrado.</div>'}</div>`;
   }

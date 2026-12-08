@@ -3649,5 +3649,20 @@ button:focus-visible,
 }
 
 /* quadros de resumo: rótulo no topo e valor sempre alinhado na base */
-.tiles>div{display:flex;flex-direction:column;justify-content:space-between;gap:4px}
-.tiles>div>span{line-height:1.2}
+.tiles > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+}
+.tiles > div > span {
+  line-height: 1.2;
+}
+
+.chip[data-act='fcatsheet'] {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 0 1 auto;
+}
