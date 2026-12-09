@@ -4123,3 +4123,10 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .card.foco .fmore{display:inline-block;margin-top:12px;padding:8px 14px;border-radius:99px;background:rgba(14,124,134,.09);font-size:.8rem}
 .cmp{background:rgba(23,32,43,.035);border-radius:14px;padding:6px 12px}
 #tabs button{font-weight:600}
+#top h2{font-size:1.25rem;white-space:nowrap;flex:none}
+#top .hr{min-width:0;flex-shrink:1}
+.month{flex-shrink:1;min-width:0}
+.month button{width:28px;height:28px;flex:none}
+.gr-v{font-size:.72rem;margin-top:1px}
+#view > .card:last-child{margin-bottom:96px}
+.gr-v em{font-style:normal;font-weight:600}.gr-v em.vg{color:var(--green)}.gr-v em.vb{color:var(--red)}

@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 96; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 97; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -1394,25 +1394,39 @@
     const { b } = P,
       n = b.length,
       max = Math.max(...b.map(x => Math.max(x.r, x.d)), 1),
-      H = 105,
+      H = 110,
+      OFF = 20,
       slot = 320 / n,
-      bw = Math.min(18, slot / 3);
+      bw = Math.min(20, slot / 3),
+      mediaD = b.reduce((s, x) => s + x.d, 0) / n;
+    const hh = v => Math.max((v / max) * H, v > 0 ? 3 : 0);
     const svg = b
       .map((x, i) => {
-        const cx = slot * (i + 0.5);
-        return `<rect x="${cx - bw - 1}" y="${H - (x.r / max) * H + 4}" width="${bw}" height="${(x.r / max) * H}" rx="4" style="fill:var(--olive)"/><rect x="${cx + 1}" y="${H - (x.d / max) * H + 4}" width="${bw}" height="${(x.d / max) * H}" rx="4" style="fill:var(--gold)"/><text x="${cx}" y="128" text-anchor="middle" style="fill:var(--muted);font:11px Inter;text-transform:capitalize">${esc(x.label)}</text>`;
+        const cx = slot * (i + 0.5),
+          res = x.r - x.d,
+          top = OFF + H - Math.max(hh(x.r), hh(x.d)),
+          op = x.parcial ? 0.55 : 1,
+          sinal = res < 0 ? '−' : '+';
+        return `<g data-act="barinfo" data-i="${i}" style="cursor:pointer"><rect x="${cx - slot / 2}" y="0" width="${slot}" height="${OFF + H + 24}" fill="transparent"/><text x="${cx}" y="${top - 6}" text-anchor="middle" style="fill:${res < 0 ? 'var(--red)' : 'var(--green)'};font:700 10.5px Inter;opacity:${op}">${x.r || x.d ? sinal + kfmt(Math.abs(res)) : ''}</text><rect x="${cx - bw - 1.5}" y="${OFF + H - hh(x.r)}" width="${bw}" height="${hh(x.r)}" rx="5" style="fill:var(--olive);opacity:${op}"/><rect x="${cx + 1.5}" y="${OFF + H - hh(x.d)}" width="${bw}" height="${hh(x.d)}" rx="5" style="fill:var(--gold);opacity:${op}"/><text x="${cx}" y="${OFF + H + 17}" text-anchor="middle" style="fill:${i === n - 1 ? 'var(--olive-dark)' : 'var(--muted)'};font:${i === n - 1 ? 700 : 500} 11px Inter;text-transform:capitalize">${esc(x.label)}${x.parcial ? '*' : ''}</text></g>`;
       })
       .join('');
-    let delta = b[n - 1].parcial ? '<span>último período em andamento</span>' : '';
-    if (n >= 2 && b[n - 2].d > 0 && !b[n - 1].parcial) {
+    const ym0 = OFF + H - (mediaD / max) * H,
+      linha =
+        n >= 3 && mediaD > 0
+          ? `<line x1="0" x2="320" y1="${ym0}" y2="${ym0}" stroke="var(--gold)" stroke-width="1" stroke-dasharray="3 4" opacity=".6"/>`
+          : '';
+    let delta = '';
+    if (n >= 2 && b[n - 2].d > 0) {
       const pc = Math.round(((b[n - 1].d - b[n - 2].d) / b[n - 2].d) * 100);
-      delta = `<span class="${pc > 0 ? 'neg' : 'pos'}">Despesas ${pc > 0 ? '+' : ''}${pc}% vs. anterior</span>`;
+      delta = `<span class="${pc > 0 ? 'neg' : 'pos'}">Despesas ${pc > 0 ? '+' : ''}${pc}% vs. anterior${b[n - 1].parcial ? ' (parcial)' : ''}</span>`;
     }
+    const mel = b.filter(x => !x.parcial && x.r + x.d > 0).sort((p, q) => q.r - q.d - (p.r - p.d))[0];
     return {
       titulo: P.titulo,
-      html: `<svg viewBox="0 0 320 136" width="100%" style="stroke:none">${svg}</svg>
-    <div class="small muted" style="display:flex;gap:14px;flex-wrap:wrap;margin-top:2px"><span><span style="color:var(--olive)">●</span> Receitas</span><span><span style="color:var(--gold)">●</span> Despesas</span><span style="margin-left:auto">${delta}</span></div>
-    <div class="small muted" style="margin-top:6px">Base: ${P.span} ${P.span === 1 ? 'dia' : 'dias'} de histórico</div>`
+      html: `<svg viewBox="0 0 320 ${OFF + H + 28}" width="100%" style="stroke:none">${linha}${svg}</svg>
+    <div class="small muted" style="display:flex;gap:14px;flex-wrap:wrap;margin-top:2px;align-items:center"><span><span style="color:var(--olive)">●</span> Receitas</span><span><span style="color:var(--gold)">●</span> Despesas</span>${linha ? '<span><span style="color:var(--gold)">┄</span> média</span>' : ''}</div>
+    <div class="small" style="margin-top:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">${delta}${mel ? `<span class="muted">Melhor: <b>${esc(mel.label)}</b></span>` : ''}</div>
+    <div class="small muted" style="margin-top:4px;font-size:.72rem">O número sobre as barras é a sobra (+) ou falta (−) do período. Toque numa barra para ver os valores.${b[n - 1].parcial ? ' * período em andamento.' : ''}</div>`
     };
   }
 
@@ -1501,18 +1515,24 @@
           MESES[ym.m],
           `<div class="empty">Sem despesas neste mês.</div>${pv ? `<button class="btn ghost" data-act="goto" data-to="gastos" style="width:100%">Ver ${brl(pv)} previstos</button>` : ''}`
         );
-      const top = g.slice(0, 5),
-        resto = g.slice(5),
+      const top = g.slice(0, 4),
+        resto = g.slice(4),
+        g0 = gastosPorCat(mesAnt()),
+        PAL = ['#0e7c86', '#c97a1e', '#6a5bcd', '#2b8a66'],
+        corDe = id => PAL[top.findIndex(x => x[0] === id)] || '#c9ccd1',
         rv = resto.reduce((s, x) => s + x[1], 0),
         pc = v => ((v / tot) * 100 < 1 ? '<1%' : Math.round((v / tot) * 100) + '%'),
         mx = top[0][1];
-      const fatias = top.map(([id, v]) => [catOf(id).cor, v]).concat(rv ? [['#cfc8b8', rv]] : []);
+      const fatias = top.map(([id, v]) => [corDe(id), v]).concat(rv ? [['#c9ccd1', rv]] : []);
       const lin = ([id, v]) =>
-        `<div class="gr" data-act="gdopen" data-id="${id}"><i class="gdot" style="background:${catOf(id).cor}"></i><div class="gr-m"><div class="gr-t"><b>${esc(catOf(id).nome)}</b><span>${brl(v)} <em>${pc(v)}</em></span></div></div></div>`;
+        `<div class="gr" data-act="gdopen" data-id="${id}"><i class="gdot" style="background:${corDe(id)}"></i><div class="gr-m"><div class="gr-t"><b>${esc(catOf(id).nome)}</b><span>${brl(v)} <em>${pc(v)}</em></span></div><div class="gr-v">${(() => {
+          const p = varPct(v, g0[id] || 0);
+          return p !== null && Math.abs(p) >= 10 ? `${setaVar(p, false)} <span class="muted">vs. mês passado</span>` : '<span class="muted">estável vs. mês passado</span>';
+        })()}</div></div></div>`;
       return card(
         'Para onde foi o dinheiro',
         MESES[ym.m],
-        `<div class="dg-wrap">${donutG(fatias, tot)}</div>${top.map(lin).join('')}${rv ? `<div class="gr" data-act="gdopen" data-id=""><i class="gdot" style="background:#cfc8b8"></i><div class="gr-m"><div class="gr-t"><b>Demais categorias <small>(${resto.length})</small></b><span>${brl(rv)} <em>${pc(rv)}</em></span></div></div></div>` : ''}${pv ? `<div class="small muted" style="margin:6px 0 0">Mais ${brl(pv)} previstos neste mês (parcelas e contas fixas).</div>` : ''}<button class="btn ghost" data-act="goto" data-to="gastos" style="width:100%;margin-top:10px">Ver detalhamento por categoria</button>`
+        `<div class="dg-wrap">${donutG(fatias, tot)}</div>${top.map(lin).join('')}${rv ? `<div class="gr" data-act="gdopen" data-id=""><i class="gdot" style="background:#c9ccd1"></i><div class="gr-m"><div class="gr-t"><b>Demais categorias <small>(${resto.length})</small></b><span>${brl(rv)} <em>${pc(rv)}</em></span></div></div></div>` : ''}${pv ? `<div class="small muted" style="margin:6px 0 0">Mais ${brl(pv)} previstos neste mês (parcelas e contas fixas).</div>` : ''}<button class="btn ghost" data-act="goto" data-to="gastos" style="width:100%;margin-top:10px">Ver detalhamento por categoria</button>`
       );
     },
     orcamento: () => {
@@ -1688,6 +1708,12 @@
       topo.map(focoRow).join('') ||
       '<div class="small muted">Sem pontos de atenção por enquanto. Registre seus lançamentos para receber orientações.</div>'
     }<div class="fdet">${resto.map(focoRow).join('')}${tem ? compTabela(l) : ''}</div><button type="button" class="fmore" data-act="focotog"><span class="fm-a">Ver análise completa</span><span class="fm-b">Recolher</span></button></div>`;
+  };
+  ACT.barinfo = (b, d) => {
+    const x = (periodo() || { b: [] }).b[+d.i];
+    if (!x) return;
+    toast(`${x.label}: receitas ${brl(x.r)} · despesas ${brl(x.d)} · ${x.r - x.d < 0 ? 'falta' : 'sobra'} ${brl(Math.abs(x.r - x.d))}`);
+    skipRender = true;
   };
   ACT.focotog = b => {
     const el = b.closest('.foco');
