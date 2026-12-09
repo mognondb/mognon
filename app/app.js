@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 101; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 102; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -145,14 +145,26 @@
     { id: 'fatura', nome: 'Pagamento de fatura', cor: '#9c8f7a', tipo: 'sys' },
     { id: 'transf', nome: 'Transferência', cor: '#6b7d8a', tipo: 'sys' },
     { id: 'mei_rec', nome: 'MEI · Receita de serviços', cor: '#2f6f8f', tipo: 'in', mei: true },
+    { id: 'mei_venda', nome: 'MEI · Venda de produtos', cor: '#3f8a9a', tipo: 'in', mei: true },
+    { id: 'mei_outrar', nome: 'MEI · Outras receitas do negócio', cor: '#6aa3b0', tipo: 'in', mei: true },
     { id: 'mei_ret', nome: 'MEI · Retirada (pró-labore)', cor: '#5b8a9a', tipo: 'in', mei: true },
-    { id: 'mei_das', nome: 'MEI · DAS (imposto)', cor: '#c0433b', tipo: 'out', mei: true },
-    { id: 'mei_insumos', nome: 'MEI · Materiais e insumos', cor: '#8a7a5b', tipo: 'out', mei: true },
-    { id: 'mei_equip', nome: 'MEI · Equipamentos', cor: '#6b7d8a', tipo: 'out', mei: true },
-    { id: 'mei_mkt', nome: 'MEI · Marketing', cor: '#b5838d', tipo: 'out', mei: true },
-    { id: 'mei_serv', nome: 'MEI · Software e serviços', cor: '#4b7a8a', tipo: 'out', mei: true },
-    { id: 'mei_ops', nome: 'MEI · Internet e transporte', cor: '#7d9a6b', tipo: 'out', mei: true },
-    { id: 'mei_desp', nome: 'MEI · Outras despesas', cor: '#9c8f7a', tipo: 'out', mei: true }
+    { id: 'mei_insumos', nome: 'MEI · Materiais e insumos', cor: '#8a7a5b', tipo: 'out', mei: true, g: 'Operação' },
+    { id: 'mei_merc', nome: 'MEI · Mercadorias para revenda', cor: '#a08a5b', tipo: 'out', mei: true, g: 'Operação' },
+    { id: 'mei_terc', nome: 'MEI · Terceiros e freelancers', cor: '#7a6b8a', tipo: 'out', mei: true, g: 'Operação' },
+    { id: 'mei_frete', nome: 'MEI · Frete e entregas', cor: '#8a8f5b', tipo: 'out', mei: true, g: 'Operação' },
+    { id: 'mei_transp', nome: 'MEI · Transporte e combustível', cor: '#7d9a6b', tipo: 'out', mei: true, g: 'Operação' },
+    { id: 'mei_equip', nome: 'MEI · Equipamentos e ferramentas', cor: '#6b7d8a', tipo: 'out', mei: true, g: 'Operação' },
+    { id: 'mei_alug', nome: 'MEI · Aluguel e coworking', cor: '#5b6b7a', tipo: 'out', mei: true, g: 'Estrutura' },
+    { id: 'mei_luz', nome: 'MEI · Energia e água do negócio', cor: '#b0a06b', tipo: 'out', mei: true, g: 'Estrutura' },
+    { id: 'mei_ops', nome: 'MEI · Internet e telefone', cor: '#5b8a8a', tipo: 'out', mei: true, g: 'Estrutura' },
+    { id: 'mei_serv', nome: 'MEI · Software e assinaturas', cor: '#4b7a8a', tipo: 'out', mei: true, g: 'Estrutura' },
+    { id: 'mei_contab', nome: 'MEI · Contador e serviços', cor: '#5b7a9a', tipo: 'out', mei: true, g: 'Estrutura' },
+    { id: 'mei_mkt', nome: 'MEI · Marketing e divulgação', cor: '#b5838d', tipo: 'out', mei: true, g: 'Crescimento' },
+    { id: 'mei_curso', nome: 'MEI · Cursos e capacitação', cor: '#9a83b5', tipo: 'out', mei: true, g: 'Crescimento' },
+    { id: 'mei_das', nome: 'MEI · DAS (imposto)', cor: '#c0433b', tipo: 'out', mei: true, g: 'Impostos e taxas' },
+    { id: 'mei_taxas', nome: 'MEI · Tarifas e maquininha', cor: '#c07a5b', tipo: 'out', mei: true, g: 'Impostos e taxas' },
+    { id: 'mei_lic', nome: 'MEI · Licenças e alvarás', cor: '#b05b5b', tipo: 'out', mei: true, g: 'Impostos e taxas' },
+    { id: 'mei_desp', nome: 'MEI · Outras despesas', cor: '#9c8f7a', tipo: 'out', mei: true, g: 'Outras' }
   ];
   const REGRAS = [
     ['uber|99|posto|shell|ipiranga|metro', 'transp'],
@@ -1892,7 +1904,10 @@
       .map(
         tp =>
           `<div class="small muted" style="margin:8px 0 2px">${tp === 'out' ? 'Despesas' : 'Receitas'}</div>` +
-          catsAtivas(tp)
+          (meiOn() && db.prefs.txCen === 'mei'
+            ? CATS.filter(c => c.mei && c.tipo === tp && c.id !== 'mei_ret')
+            : catsAtivas(tp)
+          )
             .map(
               c =>
                 `<button class="mrow" data-act="txbcatset" data-v="${c.id}"><span class="tx"><b>${dotc(c.cor)}${esc(c.nome)}</b></span></button>`
@@ -1900,6 +1915,17 @@
             .join('')
       )
       .join('');
+  const meiSemCat = () =>
+    db.tx.filter(t => empOf(t) && !t.transf && !t.ret && !t.fatura && !t.invest && !t.previsto && !catOf(t.cat).mei);
+  ACT.txorgmei = () => {
+    const l = meiSemCat(),
+      sai = l.filter(t => t.valor < 0),
+      alvo = sai.length ? sai : l;
+    selMode = true;
+    selIds.clear();
+    alvo.forEach(t => selIds.add(t.id));
+    ACT.txbcat();
+  };
   ACT.txbcat = () => {
     if (!selReais().length) return toast('Selecione lançamentos');
     sheet(`<h3>Mudar categoria de ${selIds.size}<button data-act="close">×</button></h3><div class="mlist">${catRows()}</div>`);
@@ -2100,6 +2126,7 @@
     ${ativos ? `<div class="txativos">${esc(ativos)}<span data-act="tfx" data-k="limpar" role="button">limpar</span></div>` : ''}
     <div class="txsum"><div class="txres"><span>${ehMei ? 'Lucro do MEI em ' : 'Resultado de '}${MESES[ym.m]}</span><b class="${res < 0 ? 'neg' : 'pos'}">${res < 0 ? '−' : '+'}${brl(Math.abs(res))}</b>${vp !== null ? `<em>Despesas ${setaVar(vp, false)} vs. mês passado</em>` : ''}</div>
     <div class="txmini"><div><span>Receitas</span><b class="pos">${brl(rec)}</b></div><div><span>Despesas</span><b>${brl(des)}</b></div>${aPagar || aReceber ? `<div data-act="txaba" data-v="prev" role="button"><span>${aReceber && !aPagar ? 'A receber' : 'A pagar'} ›</span><b class="${aReceber && !aPagar ? 'pos' : ''}">${brl(aPagar || aReceber)}</b></div>` : ''}</div></div>
+    ${ehMei && meiSemCat().length ? `<div class="txlate" style="background:rgba(47,111,143,.08);border-color:rgba(47,111,143,.2)" data-act="txorgmei" role="button"><i style="background:#2f6f8f"></i><span><b>${meiSemCat().length} lançamento${meiSemCat().length > 1 ? 's' : ''} do MEI</b> com categoria pessoal</span><em style="color:#2f6f8f">Organizar ›</em></div>` : ''}
     ${atrasados.length && txAba !== 'prev' ? `<div class="txlate" data-act="txaba" data-v="prev" role="button"><i></i><span><b>${atrasados.length} atrasado${atrasados.length > 1 ? 's' : ''}</b> · ${brl(Math.abs(sum(atrasados)))} para resolver</span><em>Ver ›</em></div>` : ''}
     ${achado}<div class="txlist-h"><span>${l.length} lançamento${l.length === 1 ? '' : 's'}</span><span data-act="txsel" role="button">${selMode ? 'Cancelar seleção' : 'Selecionar'}</span></div>
     <div>${h || `<div class="empty">${txAba === 'prev' ? 'Nada previsto neste mês.' : 'Nenhum lançamento encontrado.'}</div>`}</div>
@@ -3723,11 +3750,15 @@
       const want = S.tipo === 'in' ? 'in' : 'out',
         ci = CATS.find(c => c.id === S.cat);
       if (!ci || ci.tipo !== want) S.cat = S.tipo === 'in' ? 'salario' : 'outros';
+      const emp0 = meiOn() && (S.forma.startsWith('c:') ? !!(cardOf(S.forma.slice(2)) || {}).corp : !!(accOf(S.forma.slice(2)) || {}).mei),
+        ctxCat = meiOn() ? (emp0 ? 'mei' : 'pessoal') : undefined,
+        eMeiCat = !!(CATS.find(c => c.id === S.cat) || {}).mei;
+      if (ctxCat === 'mei' && (!eMeiCat || S.cat === 'mei_ret') && (S.tipo === 'in' || S.tipo === 'out')) S.cat = S.tipo === 'in' ? 'mei_rec' : 'mei_desp';
+      else if (ctxCat === 'pessoal' && eMeiCat && S.cat !== 'mei_ret') S.cat = S.tipo === 'in' ? 'salario' : 'outros';
       if (S.para === S.de || !accOf(S.para)) S.para = (db.accounts.find(a => a.id !== S.de) || {}).id || '';
       const isCard = S.forma.startsWith('c:'),
         card = isCard ? cardOf(S.forma.slice(2)) : null,
         fam = db.prefs.familia;
-      if (card && card.corp && meiOn() && !(CATS.find(c => c.id === S.cat) || {}).mei) S.cat = 'mei_desp';
       const rcOn = rcAtivo();
       if (S.tipo === 'in') S.rc.parc = false;
       const formaOpts = `<optgroup label="Contas">${db.accounts.map(a => `<option value="a:${a.id}" ${S.forma === 'a:' + a.id ? 'selected' : ''}>${esc(a.nome)} — ${esc(a.banco)}</option>`).join('')}</optgroup>${S.tipo === 'out' && db.cards.length ? `<optgroup label="Cartões de crédito">${db.cards.map(c => `<option value="c:${c.id}" ${S.forma === 'c:' + c.id ? 'selected' : ''}>${esc(c.nome)} •• ${esc(c.final)}</option>`).join('')}</optgroup>` : ''}`;
@@ -3765,7 +3796,7 @@
         ${S.modo === 'rachar' ? `<div class="field"><label>Dividida entre quantas pessoas (incluindo você)</label><input type="number" min="2" max="30" id="f-nr" value="${S.nr}"><div class="small muted" id="rprev"></div></div><div class="field"><label>Sua parte em R$ (opcional)</label><input id="f-minha" inputmode="decimal" placeholder="Em branco = divisão igual" value="${esc(S.minha)}"><div class="small muted">Preencha se a divisão não for igual. O restante é o que os outros devem te devolver, em qualquer proporção.</div></div>` : ''}${parts}`
             : '';
         body = `${valor}<div class="field"><label>Descrição</label><input id="f-desc" placeholder="Ex.: Uber, Mercado, Salário" value="${esc(S.desc)}"></div>
-      <div class="field"><label>Categoria${S.modo === 'parts' ? ' principal' : ''}</label><button type="button" class="catb" id="f-catb"><span></span><i>▾</i></button><select id="f-cat" style="display:none">${catOpts(want, S.cat)}<option value="__nova" disabled>──────────</option>${want === 'out' ? '<option value="__sub">+ Nova subcategoria…</option>' : ''}<option value="__cat">+ ${want === 'out' ? 'Nova categoria (grupo)' : 'Nova categoria'}…</option></select></div>${S.nova ? novaCatPanel(S, want) : ''}
+      <div class="field"><label>Categoria${S.modo === 'parts' ? ' principal' : ''}</label><button type="button" class="catb" id="f-catb"><span></span><i>▾</i></button><select id="f-cat" style="display:none">${catOpts(want, S.cat, ctxCat)}<option value="__nova" disabled>──────────</option>${want === 'out' ? '<option value="__sub">+ Nova subcategoria…</option>' : ''}<option value="__cat">+ ${want === 'out' ? 'Nova categoria (grupo)' : 'Nova categoria'}…</option></select></div>${S.nova ? novaCatPanel(S, want) : ''}
       <div class="field"><label>${S.tipo === 'in' ? 'Conta de destino' : 'Pago com'}</label><select id="f-forma">${formaOpts}</select></div>
       ${isCard ? `<div class="field"><label>Parcelas</label><select id="f-n">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${+S.n === i + 1 ? 'selected' : ''}>${i ? i + 1 + 'x' : 'À vista (1x)'}</option>`).join('')}</select></div>` : ''}
       ${isCard && card && card.adicionais && card.adicionais.length ? `<div class="field"><label>Quem usou o cartão</label><select id="f-portador">${opts([['', 'Titular'], ...card.adicionais.map(a => [a.id, 'Adicional — ' + a.nome])], S.portador)}</select></div>` : ''}
@@ -7581,14 +7612,7 @@
     const c = (db.mei.clientes || []).find(x => x.id === id);
     return c ? c.nome : '';
   };
-  const MEI_CATS_OUT = [
-    ['mei_insumos', 'Materiais e insumos'],
-    ['mei_equip', 'Equipamentos e ferramentas'],
-    ['mei_mkt', 'Marketing e divulgação'],
-    ['mei_serv', 'Software, contador e serviços'],
-    ['mei_ops', 'Internet, telefone e transporte'],
-    ['mei_desp', 'Outras despesas do negócio']
-  ];
+  const MEI_CATS_OUT = ALL_CATS.filter(c => c.mei && c.tipo === 'out' && c.id !== 'mei_das').map(c => [c.id, c.nome.replace('MEI · ', '')]);
   function meiMesesAtivos(y) {
     const ab = db.mei.abertura;
     if (!ab) return 12;
@@ -9979,8 +10003,14 @@
     save();
     return id;
   }
-  function catOpts(want, sel) {
-    const l = CATS.filter(c => c.tipo === want && (!c.mei || meiOn()));
+  /* ctx: 'mei' mostra só categorias do negócio; 'pessoal' esconde as do MEI (exceto a retirada, que entra na pessoal) */
+  function catOpts(want, sel, ctx) {
+    const l = CATS.filter(
+      c =>
+        c.tipo === want &&
+        (!c.mei || meiOn()) &&
+        (ctx === 'mei' ? !!c.mei && c.id !== 'mei_ret' : ctx === 'pessoal' ? !c.mei || c.id === 'mei_ret' : true)
+    );
     if (want !== 'out')
       return opts(
         l.map(c => [c.id, c.nome]),
@@ -9988,7 +10018,7 @@
       );
     const gs = [];
     l.forEach(c => {
-      const g = c.mei ? 'MEI' : c.g || grupoBase(c.id);
+      const g = c.mei ? (c.g ? 'MEI · ' + c.g : 'MEI') : c.g || grupoBase(c.id);
       let o = gs.find(x => x.g === g);
       if (!o) gs.push((o = { g, l: [] }));
       o.l.push(c);
