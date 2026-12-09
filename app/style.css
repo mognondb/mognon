@@ -4316,3 +4316,9 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .plprox span{min-width:0;flex:1}
 .plprox b{flex:none}
 .plh-s,.plh-b{overflow-wrap:anywhere}
+.pcar .car{align-items:flex-start;overflow-y:hidden;transition:height .2s}
+.pcar .slide{display:block}
+.pcar .slide .card{flex:none}
+.rtag{display:inline;font-weight:600;font-size:.7rem;color:var(--muted)}
+.rtag.p{color:var(--gold)}
+.rtx .mid span b.rtag{display:inline;font-size:.7rem;white-space:normal;overflow:visible}
