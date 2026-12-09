@@ -4227,3 +4227,10 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .acrow .mv button:disabled{opacity:.3}
 .acacts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
 .acacts .btn{white-space:nowrap;padding-left:8px;padding-right:8px}
+
+/* ---- Lançamentos v109: cabeçalho limpo ---- */
+.txhead{position:static;background:none;padding:0;margin:0 0 4px}
+.txhead .seg{margin:0 0 10px}
+.txhead .txcen button,.txhead .txaba button{padding-top:9px;padding-bottom:9px;font-size:.86rem}
+.txhead .txcen svg{width:15px;height:15px}
+.txrow{margin-bottom:10px}
