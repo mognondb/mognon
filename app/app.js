@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 99; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 100; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -450,7 +450,8 @@
       avisos: !!p.avisos,
       orcOff: !!p.orcOff,
       alertIgn: p.alertIgn || {},
-      orcx: p.orcx || {}
+      orcx: p.orcx || {},
+      txCen: p.txCen === 'mei' ? 'mei' : 'pessoal'
     };
   }
   function applyTheme() {
@@ -1208,7 +1209,7 @@
   const txItem = t => {
     const o = origemOf(t),
       org =
-        (o ? `${dotc(o.cor)}${esc(o.nome)}` : '') + (meiOn() && empOf(t) ? ' · <b class="meib">MEI</b>' : ''),
+        (o ? `${dotc(o.cor)}${esc(o.nome)}` : '') + (meiOn() && empOf(t) && tab !== 'tx' ? ' <b class="meib">MEI</b>' : ''),
       sg = t.valor > 0 ? '+' : '−';
     let av,
       sub,
@@ -1843,7 +1844,7 @@
     const ch = (k, v, cur, n) => `<button class="chip ${cur === v ? 'on' : ''}" data-act="tfx" data-k="${k}" data-v="${esc(v)}">${n}</button>`;
     sheet(`<h3>Filtros<button data-act="close">×</button></h3>
     <div class="field"><label>Tipo</label><div class="chips" style="flex-wrap:wrap">${ch('tipo', 'todos', filtro, 'Todos')}${ch('tipo', 'in', filtro, 'Receitas')}${ch('tipo', 'out', filtro, 'Despesas')}</div></div>
-    <div class="field"><label>Conta ou cartão</label><div class="chips" style="flex-wrap:wrap">${ch('acc', 'all', acc, 'Todas')}${db.accounts.map(a => ch('acc', 'a:' + a.id, acc, esc(a.nome))).join('')}${db.cards.map(c => ch('acc', 'c:' + c.id, acc, esc(c.nome))).join('')}</div></div>
+    <div class="field"><label>Conta ou cartão</label><div class="chips" style="flex-wrap:wrap">${ch('acc', 'all', acc, 'Todas')}${db.accounts.filter(a => !meiOn() || !!a.mei === (db.prefs.txCen === 'mei')).map(a => ch('acc', 'a:' + a.id, acc, esc(a.nome))).join('')}${db.cards.filter(c => !meiOn() || !!c.corp === (db.prefs.txCen === 'mei')).map(c => ch('acc', 'c:' + c.id, acc, esc(c.nome))).join('')}</div></div>
     <div class="field"><label>Categoria</label><button class="chip ${fcat ? 'on' : ''}" data-act="fcatsheet">${fcat ? esc(fcatNome()) : 'Todas as categorias'} ▾</button></div>
     <div class="field"><label>Ordenar por</label><div class="chips">${ch('sort', 'data', txSort, 'Data')}${ch('sort', 'valor', txSort, 'Maior valor')}</div></div>
     <div class="actions"><button class="btn ghost" data-act="tfx" data-k="limpar">Limpar tudo</button><button class="btn" data-act="close">Ver lançamentos</button></div>`);
@@ -1863,6 +1864,13 @@
       txSort = 'data';
     }
     filtrosSheet();
+  };
+  ACT.txcen = (b, d) => {
+    db.prefs.txCen = d.v;
+    selMode = false;
+    selIds.clear();
+    save();
+    goTop = true;
   };
   ACT.txaba = (b, d) => {
     txAba = d.v;
@@ -2010,16 +2018,26 @@
   })();
   function vTx() {
     if (tab !== 'tx') selMode = false;
-    const raw = scope().filter(monthOf).filter(catBate),
-      prev = previstosMes().filter(inScope).filter(catBate);
-    const { r: rec, d: des } = rd(raw),
+    const temMei = meiOn() && (meiContas().length > 0 || db.tx.some(empOf));
+    const cen = temMei ? db.prefs.txCen || 'pessoal' : 'pessoal',
+      ehMei = cen === 'mei',
+      cenBate = t => (ehMei ? empOf(t) : !empOf(t)),
+      cenConta = a => (ehMei ? !!a.mei : !a.mei);
+    if (acc.startsWith('a:') && accOf(acc.slice(2)) && !cenConta(accOf(acc.slice(2)))) acc = 'all';
+    if (acc.startsWith('c:') && cardOf(acc.slice(2)) && !!cardOf(acc.slice(2)).corp !== ehMei) acc = 'all';
+    const raw = scope().filter(monthOf).filter(catBate).filter(temMei ? cenBate : () => true),
+      prev = previstosMes().filter(inScope).filter(catBate).filter(temMei ? cenBate : () => true);
+    const { r: rec, d: des } = ehMei
+      ? { r: sum(raw.filter(meiRev)), d: -sum(raw.filter(meiDesp)) }
+      : rd(raw),
       aPagar = -sum(prev.filter(t => t.valor < 0)),
       aReceber = sum(prev.filter(t => t.valor > 0)),
       atrasados = prev.filter(t => t.data < TODAY);
     let l = txAba === 'real' ? raw.slice() : txAba === 'prev' ? prev.slice() : raw.concat(prev);
     if (acc === 'all') l = l.filter(t => !(t.transf && t.valor > 0));
-    if (filtro === 'in') l = l.filter(t => t.valor > 0 && (isFlux(t) || t.previsto));
-    if (filtro === 'out') l = l.filter(t => t.valor < 0 && (isFlux(t) || t.previsto));
+    const fx = t => isFlux(t) || (ehMei && (meiRev(t) || meiDesp(t)));
+    if (filtro === 'in') l = l.filter(t => t.valor > 0 && (fx(t) || t.previsto));
+    if (filtro === 'out') l = l.filter(t => t.valor < 0 && (fx(t) || t.previsto));
     if (busca) l = l.filter(buscaBate);
     const asc = txAba === 'prev';
     l.sort((a, b) => (asc ? a.data.localeCompare(b.data) || a.id.localeCompare(b.id) : b.data.localeCompare(a.data) || b.id.localeCompare(a.id)));
@@ -2033,7 +2051,7 @@
       });
     /* saldo no fim de cada dia (contas do filtro atual): saldo inicial + lançamentos até aquela data */
     const comSaldo = txAba !== 'prev' && !acc.startsWith('c:') && !(db.prefs.familia && pessoa !== 'all'),
-      cont = db.accounts.filter(a => acc === 'all' || acc === 'a:' + a.id),
+      cont = db.accounts.filter(a => (acc === 'all' || acc === 'a:' + a.id) && cenConta(a)),
       cum = [];
     if (comSaldo && cont.length) {
       const ids = new Set(cont.map(a => a.id)),
@@ -2057,13 +2075,13 @@
     const h = dias
       .map(({ d, l: itens }) => {
         if (!d) return `<section class="dia"><div class="day"><span>Do maior para o menor valor</span></div><div class="mlist">${itensDoDia(itens)}</div></section>`;
-        const net = txAba === 'prev' ? sum(itens) : sum(itens.filter(t => !t.previsto && isFlux(t))),
+        const net = txAba === 'prev' ? sum(itens) : sum(itens.filter(t => !t.previsto && fx(t))),
           sd = comSaldo && cont.length && d <= TODAY ? saldoAte(d) : null,
           atras = txAba === 'prev' && d < TODAY;
         return `<section class="dia"><div class="day"><span>${atras ? '<b class="pv late">Atrasado</b> ' : ''}${fmtDay(d)}${sd != null ? ` <small class="sdia">saldo ${brl(sd)}</small>` : ''}</span>${net ? `<em class="${net > 0 ? 'pos' : ''}">${net > 0 ? '+' : '−'}${brl(Math.abs(net))}</em>` : ''}</div><div class="mlist">${itensDoDia(itens)}</div></section>`;
       })
       .join('');
-    const ant = !fcat && !busca ? rd(mesAnt()).d : 0,
+    const ant = !fcat && !busca && !ehMei ? rd(mesAnt()).d : 0,
       vp = ant > 0 ? varPct(des, ant) : null,
       res = rec - des;
     const nf = txNFiltros(),
@@ -2072,10 +2090,13 @@
         .join(' · ');
     const achado = busca ? `<div class="small muted" style="margin:4px 2px 8px">${l.length} resultado${l.length === 1 ? '' : 's'} · soma ${brl(Math.abs(sum(l.filter(t => !t.transf))))}</div>` : '';
     const aba = (k, n) => `<button class="${txAba === k ? 'on' : ''}" data-act="txaba" data-v="${k}">${n}</button>`;
-    return `<div class="txhead"><div class="txrow"><label class="txsearch">${ICON.search}<input id="q" type="search" placeholder="Buscar nome, valor, categoria ou #tag" value="${esc(busca)}"></label><button class="txf ${nf ? 'on' : ''}" data-act="txfiltros">Filtros${nf ? `<b>${nf}</b>` : ''}</button></div>
+    const cenSeg = temMei
+      ? `<div class="seg txcen"><button class="${ehMei ? '' : 'on'}" data-act="txcen" data-v="pessoal">${ICON.home || ''} Pessoal</button><button class="${ehMei ? 'on' : ''}" data-act="txcen" data-v="mei">${ICON.bill || ''} MEI</button></div>`
+      : '';
+    return `<div class="txhead">${cenSeg}<div class="txrow"><label class="txsearch">${ICON.search}<input id="q" type="search" placeholder="Buscar lançamentos" value="${esc(busca)}"></label><button class="txf ${nf ? 'on' : ''}" data-act="txfiltros">Filtros${nf ? `<b>${nf}</b>` : ''}</button></div>
     <div class="seg txaba">${aba('real', 'Realizados')}${aba('prev', `Previstos${prev.length ? ` <small>${prev.length}</small>` : ''}`)}${aba('tudo', 'Tudo')}</div></div>
     ${ativos ? `<div class="txativos">${esc(ativos)}<span data-act="tfx" data-k="limpar" role="button">limpar</span></div>` : ''}
-    <div class="txsum"><div class="txres"><span>Resultado de ${MESES[ym.m]}</span><b class="${res < 0 ? 'neg' : 'pos'}">${res < 0 ? '−' : '+'}${brl(Math.abs(res))}</b>${vp !== null ? `<em>Despesas ${setaVar(vp, false)} vs. mês passado</em>` : ''}</div>
+    <div class="txsum"><div class="txres"><span>${ehMei ? 'Lucro do MEI em ' : 'Resultado de '}${MESES[ym.m]}</span><b class="${res < 0 ? 'neg' : 'pos'}">${res < 0 ? '−' : '+'}${brl(Math.abs(res))}</b>${vp !== null ? `<em>Despesas ${setaVar(vp, false)} vs. mês passado</em>` : ''}</div>
     <div class="txmini"><div><span>Receitas</span><b class="pos">${brl(rec)}</b></div><div><span>Despesas</span><b>${brl(des)}</b></div>${aPagar || aReceber ? `<div data-act="txaba" data-v="prev" role="button"><span>${aReceber && !aPagar ? 'A receber' : 'A pagar'} ›</span><b class="${aReceber && !aPagar ? 'pos' : ''}">${brl(aPagar || aReceber)}</b></div>` : ''}</div></div>
     ${atrasados.length && txAba !== 'prev' ? `<div class="txlate" data-act="txaba" data-v="prev" role="button"><i></i><span><b>${atrasados.length} atrasado${atrasados.length > 1 ? 's' : ''}</b> · ${brl(Math.abs(sum(atrasados)))} para resolver</span><em>Ver ›</em></div>` : ''}
     ${achado}<div class="txlist-h"><span>${l.length} lançamento${l.length === 1 ? '' : 's'}</span><span data-act="txsel" role="button">${selMode ? 'Cancelar seleção' : 'Selecionar'}</span></div>
@@ -2770,6 +2791,10 @@
     let forma;
     if (tab === 'acc' && det) forma = det.tipo === 'card' ? 'c:' + det.id : 'a:' + det.id;
     else if (acc !== 'all' && (tab === 'home' || tab === 'tx')) forma = acc;
+    else if (tab === 'tx' && meiOn() && meiContas().length) {
+      const m = meiContas().find(x => !!x.mei === (db.prefs.txCen === 'mei'));
+      if (m) forma = 'a:' + m.id;
+    }
     txSheet({ forma, quick: true, ...(d && d.tipo ? { tipo: d.tipo } : {}) });
   };
   ACT.eye = () => {
