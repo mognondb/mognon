@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 132; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 134; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -1799,6 +1799,41 @@
     save();
     skipRender = true;
   };
+  /* ---------- Primeiros passos: guia que acompanha o uso e some quando tudo estiver feito ---------- */
+  function guiaPassos() {
+    const logado = !!(SYNC && SYNC.loggedIn && SYNC.loggedIn());
+    return [
+      ['conta', 'Cadastrar sua conta bancária', 'Para o saldo e os lançamentos ficarem certos.', db.accounts.some(a => a.tipo !== 'carteira'), 'newacc', 'Cadastrar'],
+      ['lanc', 'Fazer o primeiro lançamento', 'Leva uns 30 segundos: valor, descrição e categoria.', db.tx.some(t => !t.transf), 'fabmenu', 'Lançar'],
+      ['orc', 'Definir o orçamento do mês', 'Limites por categoria avisam antes de você estourar.', Object.keys(db.budgets).length > 0 || !!db.prefs.orcOff, 'guiaorc', 'Definir'],
+      ['meta', 'Criar uma meta', 'Reserva de emergência, viagem, quitar uma dívida…', db.goals.length > 0, 'newgoal', 'Criar'],
+      ['seg', logado ? 'Seus dados estão protegidos' : 'Proteger seus dados', logado ? 'Conta com cópia na nuvem.' : 'Baixe um backup ou crie uma conta para sincronizar.', logado || !!db.prefs.ultBackup, 'guiaseg', 'Proteger']
+    ];
+  }
+  function guiaCard() {
+    if (db.prefs.guiaOff || boasVindas()) return '';
+    const ps = guiaPassos(),
+      ok = ps.filter(p => p[3]).length;
+    if (ok === ps.length) return '';
+    return `<div class="card welcome guia"><div class="head" style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Primeiros passos <small>${ok} de ${ps.length}</small></h3><a class="small muted" data-act="guiaoff" role="button">Dispensar</a></div><div class="plbar" style="margin:10px 0"><i style="width:${(ok / ps.length) * 100}%"></i></div>${ps
+      .map(p => `<div class="item" ${p[3] ? 'style="cursor:default;opacity:.6"' : `data-act="${p[4]}"`}><div class="dot" style="background:${p[3] ? 'var(--olive-dark)' : 'var(--gold)'}">${p[3] ? '✓' : ''}</div><div class="mid"><b>${p[3] ? '<s>' + esc(p[1]) + '</s>' : esc(p[1])}</b><span>${esc(p[2])}</span></div>${p[3] ? '' : `<span class="btn sm">${p[5]}</span>`}</div>`)
+      .join('')}</div>`;
+  }
+  ACT.guiaoff = () => {
+    db.prefs.guiaOff = true;
+    save();
+    toast('Guia dispensado. Ele não volta a aparecer.');
+  };
+  ACT.guiaorc = () => {
+    tab = 'plan';
+    planSeg = 'orc';
+    goTop = true;
+  };
+  ACT.guiaseg = () => {
+    tab = 'more';
+    sub = 'seg';
+    goTop = true;
+  };
   function vHome() {
     const raw = scope()
         .filter(monthOf)
@@ -1812,7 +1847,7 @@
         .join('') ||
       `<div class="empty">Nenhum card ativo no painel.<br><br><button class="btn" data-act="custom">Personalizar painel</button></div>`;
     return db.accounts.length
-      ? boasVindas() + chipsFiltro() + body + `<button class="btn ghost sm" data-act="custom" style="width:100%;margin:4px 0 12px">${ICON.sliders} Personalizar painel</button>`
+      ? boasVindas() + guiaCard() + chipsFiltro() + body + `<button class="btn ghost sm" data-act="custom" style="width:100%;margin:4px 0 12px">${ICON.sliders} Personalizar painel</button>`
       : boasVindas();
   }
 
@@ -3470,6 +3505,12 @@
         if (r && r.pend)
           push('warn', `A CM deixou uma pendência em ${mesAno(k)}: ${esc(r.pend).slice(0, 80)}`, 'rev');
       });
+    if (orcOn() && (db.pessoas.length > 1 || casaOn())) {
+      const L = orcPes();
+      orcPesLinhas(curKey()).forEach(r => {
+        if (L[r.id] > 0 && r.g > L[r.id]) push('warn', `${esc(r.nome)} passou do limite do mês: ${brl(r.g)} de ${brl(L[r.id])}`, 'orc');
+      });
+    }
     if (saveFail) push('danger', 'Os últimos lançamentos não foram gravados neste aparelho. Baixe um backup agora.', 'bkp');
     else if (!AS && !(SYNC && SYNC.loggedIn()) && db.tx.length >= 10 && (!db.prefs.ultBackup || diffDays(db.prefs.ultBackup, TODAY) > 14))
       push('info', 'Seus dados estão só neste aparelho e o último backup tem mais de 14 dias. Baixe uma cópia ou crie uma conta.', 'bkp');
@@ -12244,9 +12285,69 @@
     ${grupos.length > 1 ? `<div class="orc-exp"><span>${grupos.length} grupos</span><span><a data-act="orcall" data-v="1" role="button">Expandir tudo</a> · <a data-act="orcall" data-v="0" role="button">Recolher tudo</a></span></div>` : ''}
     ${grupos.map(bloco).join('') || '<div class="empty">Nenhuma categoria de despesa ativa.</div>'}
     <div class="actions orc-acts"><button class="btn ghost" data-act="goto" data-to="cats">Escolher categorias</button><button class="btn" data-act="catnew" data-t="out">+ Nova categoria</button></div>
+    ${orcPesCard()}
     ${proBloco}
     <button class="btn ghost sm" data-act="orcoff" style="width:100%;margin-top:10px">Desligar orçamento (não vou usar agora)</button>`;
   }
+  /* ---------- Orçamento por pessoa: um limite mensal para cada pessoa da casa (com ou sem o app) ---------- */
+  const orcPes = () => (db.prefs.orcPes = db.prefs.orcPes || {});
+  function orcPesLinhas(key) {
+    const rows = [],
+      mes = allTx().filter(t => t.data.slice(0, 7) === key && isFlux(t)),
+      tot = o => Object.values(o).reduce((x, v) => x + v, 0),
+      ids = db.pessoas.map(p => p.id);
+    if (mes.some(t => quemOf(t) === 'comum')) ids.push('comum');
+    ids.forEach(id => {
+      const l = mes.filter(t => quemOf(t) === id);
+      rows.push({ id, nome: id === 'comum' ? 'Compartilhado' : pessoaNome(id) || id, g: Math.max(0, tot(gastosPorCat(l))), local: true });
+    });
+    if (casaOn() && casaFeed && casaFeed.members) {
+      const r = casaResumo(key);
+      r.pessoas.forEach(([nome, v]) => rows.push({ id: 'c:' + nome, nome: nome + ' (casa)', g: v, local: false }));
+    }
+    return rows;
+  }
+  function orcPesCard() {
+    if (!(db.pessoas.length > 1 || casaOn())) return '';
+    if (casaOn() && !casaFeed) loadFeed();
+    const key = ymKey(ym.y, ym.m),
+      L = orcPes(),
+      rows = orcPesLinhas(key).filter(r => r.g > 0 || L[r.id] > 0 || r.id !== 'comum');
+    if (!rows.length) return '';
+    const lin = r => {
+      const lim = +L[r.id] || 0,
+        pc = lim ? Math.min(100, (r.g / lim) * 100) : 0,
+        st = !lim ? ['', 'Sem limite'] : r.g > lim ? ['over', 'Estourou'] : pc > 85 ? ['warn', 'Perto do limite'] : ['ok', 'Dentro do limite'];
+      return `<div class="gr" data-act="orcpes" data-id="${esc(r.id)}" data-n="${esc(r.nome)}" style="cursor:pointer"><i class="gdot" style="background:var(--olive-dark)"></i><div class="gr-m"><div class="gr-t"><b>${esc(r.nome)}</b><span>${brl(r.g)}${lim ? ' de ' + brl(lim) : ''}</span></div>${lim ? `<div class="gr-b"><i style="width:${Math.max(3, pc)}%;background:${r.g > lim ? 'var(--bad, #c0433b)' : 'var(--olive-dark)'}"></i></div>` : ''}<div style="margin-top:4px"><span class="orc-pill ${st[0]}">${st[1]}</span></div></div></div>`;
+    };
+    return `<div class="card"><h3>Orçamento por pessoa <small>${MESES[ym.m]}</small></h3><p class="small muted" style="margin:2px 0 8px">Defina quanto cada pessoa pode gastar por mês. Toque em uma pessoa para ajustar o limite ou ver os lançamentos.</p>${rows.map(lin).join('')}</div>`;
+  }
+  ACT.orcpes = (b, d) => {
+    const L = +orcPes()[d.id] || 0;
+    sheet(`<h3>${esc(d.n)}<button data-act="close">×</button></h3><div class="field"><label>Limite de gastos por mês</label><input class="amount" id="op-v" inputmode="decimal" placeholder="0,00" value="${L ? String(L).replace('.', ',') : ''}"></div><div class="actions">${L ? '<button class="btn ghost danger" id="op-del">Sem limite</button>' : ''}<button class="btn" id="op-ok">Salvar</button></div>${d.id.startsWith('c:') ? '' : `<button class="btn ghost" style="width:100%;margin-top:8px" data-act="orcpesver" data-id="${esc(d.id)}" data-n="${esc(d.n)}">Ver os lançamentos do mês</button>`}`);
+    $('#op-ok').onclick = () => {
+      const v = num($('#op-v').value);
+      if (!(v > 0)) return toast('Informe o valor do limite');
+      orcPes()[d.id] = Math.round(v * 100) / 100;
+      save();
+      closeSheet();
+      render();
+    };
+    if (L)
+      $('#op-del').onclick = () => {
+        delete orcPes()[d.id];
+        save();
+        closeSheet();
+        render();
+      };
+    skipRender = true;
+  };
+  ACT.orcpesver = (b, d) => {
+    const key = ymKey(ym.y, ym.m),
+      l = allTx().filter(t => t.data.slice(0, 7) === key && isFlux(t) && t.valor < 0 && quemOf(t) === d.id);
+    listaSheet(`${d.n} em ${MESES[ym.m]}`, `${l.length} lançamento${l.length === 1 ? '' : 's'} · ${brl(l.reduce((x, t) => x + Math.abs(eff(t)), 0))}. Toque em um para editar.`, l);
+    skipRender = true;
+  };
   /* detalhamento de uma categoria no mês: lançamentos e o que está comprometido por parcelas e contas fixas */
   function catDetSheet(id) {
     const c = catOf(id),

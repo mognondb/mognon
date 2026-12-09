@@ -82,3 +82,22 @@ test('busca global encontra lançamentos e telas; excluir pode ser desfeito', as
   assert.equal(await cnt(), n0);
   assert.deepEqual(erros, []);
 });
+
+test('primeiros passos: guia aparece, leva ao destino e pode ser dispensado; orçamento por pessoa aceita limite', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  assert.ok(await p.locator('.guia').count() > 0, 'guia visível');
+  await p.locator('[data-act=guiaseg]').click(); await p.waitForTimeout(300);
+  assert.match(await p.locator('#view').innerText(), /Segurança/);
+  await p.locator('#tabs button').first().click(); await p.waitForTimeout(300);
+  await p.locator('[data-act=guiaoff]').click(); await p.waitForTimeout(300);
+  assert.equal(await p.locator('.guia').count(), 0);
+  await p.locator('#tabs button').nth(3).click(); await p.waitForTimeout(400);
+  await p.locator('[data-act=orcpes]').first().click(); await p.waitForTimeout(250);
+  await p.fill('#op-v', '1500'); await p.click('#op-ok'); await p.waitForTimeout(300);
+  assert.match(await p.locator('#view').innerText(), /de R\$\s*1\.500,00/);
+  assert.deepEqual(erros, []);
+});
