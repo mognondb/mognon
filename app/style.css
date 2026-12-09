@@ -4310,3 +4310,9 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .pcar .car .slide{min-height:0}
 .pcar .slide .card{margin-bottom:0}
 .pcar .slide{display:flex}.pcar .slide .card{flex:1}
+.pcar .car .slide{min-width:0;max-width:100%;overflow:hidden;border-radius:24px}
+.pcar .slide .card{min-width:0;max-width:100%;box-sizing:border-box}
+.plprox{min-width:0}
+.plprox span{min-width:0;flex:1}
+.plprox b{flex:none}
+.plh-s,.plh-b{overflow-wrap:anywhere}
