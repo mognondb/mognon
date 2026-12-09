@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 120; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 121; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -2671,6 +2671,8 @@
         n.focus();
         n.setSelectionRange(p, p);
       };
+    fitCars();
+    setTimeout(fitCars, 350);
     const mq = $('#mq');
     if (mq)
       mq.oninput = e => {
@@ -6080,17 +6082,55 @@
     ym = { y: p.y, m: p.m };
   };
   /* ---------- Gastos diários e projeção pelo ritmo ---------- */
-  const pontSet = () => {
-    const o = new Set();
-    db.tx.forEach(t => t.pontual && o.add(t.id));
-    db.compras.forEach(c => c.pontual && o.add(c.id));
-    return o;
+  /* Pontual × dia a dia: o que você marca à mão vale para aquele lançamento; o app aprende por estabelecimento
+     (mesma descrição, sem números) e aplica aos outros lançamentos parecidos, antigos e futuros. */
+  const chaveDesc = d => {
+    const k = Extrato.norm(String(d || ''))
+      .replace(/\(\s*\d+\s*\/\s*\d+\s*\)/g, ' ')
+      .replace(/[0-9]+/g, ' ')
+      .replace(/[^a-z ]/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(w => w.length > 1)
+      .slice(0, 3)
+      .join(' ');
+    return k.length >= 3 ? k : '';
   };
-  /* despesa do dia a dia: sai do orçamento variável, não é conta fixa, parcela, anuidade nem lançamento marcado como pontual */
+  let _pt = { v: -1 };
+  const pontSet = () => {
+    if (_pt.v === ver) return _pt;
+    const fl = new Map(),
+      ap = {};
+    const add = (id, desc, f) => {
+      if (f === undefined) return;
+      fl.set(id, !!f);
+      const k = chaveDesc(desc);
+      if (!k) return;
+      const o = (ap[k] = ap[k] || { p: 0, d: 0, ids: [] });
+      o[f ? 'p' : 'd']++;
+      o.ids.push(id);
+    };
+    db.tx.forEach(t => add(t.id, t.desc, t.pontual));
+    db.compras.forEach(c => add(c.id, c.desc, c.pontual));
+    return (_pt = { v: ver, fl, ap });
+  };
+  /* 'pont' (marcado), 'pont-ap' (aprendido), 'dia' (entra na média) */
+  const estadoDia = (t, ps) => {
+    const id = t.cid || t.id;
+    if (ps.fl.has(id)) return ps.fl.get(id) ? 'pont' : 'dia';
+    const a = ps.ap[chaveDesc(t.desc)];
+    return a && a.p > a.d ? 'pont-ap' : 'dia';
+  };
+  /* despesa do dia a dia: sai do orçamento variável, não é conta fixa, parcela, anuidade nem lançamento pontual */
   const saiDia = (t, ps) => {
-    if (!isFlux(t) || t.sintetico || ehFixo(t) || ps.has(t.cid || t.id)) return 0;
+    if (!isFlux(t) || t.sintetico || ehFixo(t) || estadoDia(t, ps) !== 'dia') return 0;
     const v = eff(t);
     return t.estorno || v < 0 ? -v : 0;
+  };
+  const canalDe = t => {
+    if (t.cartao) return 'k';
+    const a = accOf(t.conta);
+    return a && a.tipo === 'beneficio' ? 'v' : 'c';
   };
   function ritmoDados() {
     const y = today.getFullYear(),
@@ -6105,7 +6145,7 @@
       lim30 = keyAddDays(TODAY, -29),
       W0 = fd0 && fd0 !== '9999-99-99' && fd0 > lim30 ? fd0 : lim30,
       n30 = diffDays(W0, TODAY) + 1,
-      dias = Array.from({ length: n30 }, (_, i) => ({ c: 0, k: 0, data: keyAddDays(W0, i) }));
+      dias = Array.from({ length: n30 }, (_, i) => ({ c: 0, k: 0, v: 0, data: keyAddDays(W0, i) }));
     let fixos = 0,
       pont = 0;
     const var1 = [];
@@ -6119,16 +6159,16 @@
         const dia = diffDays(W0, t.data),
           x = saiDia(t, ps);
         if (!x) {
-          if (ps.has(t.cid || t.id)) pont += out;
+          if (!t.sintetico && !ehFixo(t) && estadoDia(t, ps) !== 'dia') pont += out;
           else fixos += out;
           return;
         }
-        if (t.cartao) dias[dia].k += x;
-        else dias[dia].c += x;
+        dias[dia][canalDe(t)] += x;
         var1.push({ t, x });
       });
     const somaC = dias.reduce((a, b) => a + b.c, 0),
-      somaK = dias.reduce((a, b) => a + b.k, 0);
+      somaK = dias.reduce((a, b) => a + b.k, 0),
+      somaV = dias.reduce((a, b) => a + b.v, 0);
     /* os 30 dias anteriores, para comparar o ritmo */
     const pIni = keyAddDays(TODAY, -59),
       pFim = keyAddDays(TODAY, -30);
@@ -6138,10 +6178,13 @@
         .filter(t => t.data >= pIni && t.data <= pFim && inScopeRitmo(t))
         .forEach(t => (somaP += saiDia(t, ps)));
     const mediaP = somaP / 30,
-      media = (somaC + somaK) / n30,
-      fCartao = somaC + somaK ? somaK / (somaC + somaK) : 0,
-      mediaConta = media * (1 - fCartao),
+      tot3 = somaC + somaK + somaV,
+      media = tot3 / n30,
+      fCartao = tot3 ? somaK / tot3 : 0,
+      fVale = tot3 ? somaV / tot3 : 0,
+      mediaConta = media * (1 - fCartao - fVale),
       mediaCartao = media * fCartao,
+      mediaVale = media * fVale,
       rest = n - d,
       pj = projecao(0);
     /* volatilidade: total gasto em cada bloco de 7 dias (da semana mais recente para trás) */
@@ -6150,14 +6193,14 @@
       let t = 0;
       for (let i = 0; i < 7; i++) {
         const x = dias[n30 - 1 - b * 7 - i];
-        t += x.c + x.k;
+        t += x.c + x.k + x.v;
       }
       semanas.unshift(t);
     }
     const wm = semanas.length ? semanas.reduce((a, b) => a + b, 0) / semanas.length : 0,
       sd = semanas.length >= 2 ? Math.sqrt(semanas.reduce((a, b) => a + (b - wm) ** 2, 0) / (semanas.length - 1)) : 0,
       cv = wm > 0 ? sd / wm : 0,
-      sdConta = sd * (1 - fCartao),
+      sdConta = sd * (1 - fCartao - fVale),
       sigma = sdConta * Math.sqrt(Math.max(0, rest) / 7);
     /* padrão semanal: gasto médio de cada dia da semana nas últimas 8 semanas (precisa de 3 semanas de histórico) */
     const ini = (() => {
@@ -6196,12 +6239,12 @@
         pp = projecao(h),
         dd = Array.from({ length: h }, (_, j) => dim(keyParts(keyAdd(key, j + 1)).y, keyParts(keyAdd(key, j + 1)).m)).reduce((a, b) => a + b, 0),
         dm = dim(keyParts(k).y, keyParts(k).m),
-        v = mediaConta * somaF + mediaCartao * rest + media * dd - mediaCartao * dm;
+        v = mediaConta * somaF + mediaCartao * rest + (mediaConta + mediaCartao) * dd - mediaCartao * dm;
       const fm = pp.projetado - v,
         sg = sd * Math.sqrt(Math.max(0, rest + dd) / 7);
       return { k, fim: fm, lo: fm - sg, hi: fm + sg, comp: pp.saidas + pp.faturas, ent: pp.entradas };
     });
-    return { padrao, mdow, fator, meses, key, d, n, dias, n30, W0, semanas, wm, sd, cv, sdConta, sigma, fimLo, fimHi, somaC, somaK, media, mediaConta, mediaCartao, mediaP, fixos, pont, rest, pj, varConta, fim, var1 };
+    return { padrao, mdow, fator, meses, key, d, n, dias, n30, W0, semanas, wm, sd, cv, sdConta, sigma, fimLo, fimHi, somaC, somaK, somaV, media, mediaConta, mediaCartao, mediaVale, mediaP, fixos, pont, rest, pj, varConta, fim, var1 };
   }
   const inScopeRitmo = t => !(meiOn() && empOf(t));
   /* saldo dia a dia até o fim do mês: contas a vencer + gasto médio (com o padrão da semana) */
@@ -6256,7 +6299,7 @@
     return plHero(
       'Fim do mês · pelo seu ritmo de gastos',
       brl(R.fim),
-      `Gasto médio de <b>${brl(R.media)}</b> por dia, sem contar contas fixas e parcelas${R.mediaCartao > 0.5 ? ` (${brl(R.mediaConta)} sai da conta, o resto vai para o cartão)` : ''}, mais as contas a vencer.${crit ? ` O saldo fica negativo a partir de <b>${fmtD(crit)}</b>.` : ''}${R.sigma > 1 ? ` Faixa provável: <b>${brl(R.fimLo)}</b> a <b>${brl(R.fimHi)}</b>, porque suas semanas variam.` : ''}${varP !== null && Math.abs(varP) >= 5 ? ` Ritmo ${Math.abs(Math.round(varP))}% ${varP > 0 ? 'acima' : 'abaixo'} dos 30 dias anteriores.` : ''}`,
+      `Gasto médio de <b>${brl(R.media)}</b> por dia, sem contar contas fixas e parcelas${R.mediaCartao > 0.5 || R.mediaVale > 0.5 ? ` (${brl(R.mediaConta)} sai da conta${R.mediaVale > 0.5 ? `, ${brl(R.mediaVale)} do vale` : ''}${R.mediaCartao > 0.5 ? ', o resto vai para o cartão' : ''})` : ''}, mais as contas a vencer.${crit ? ` O saldo fica negativo a partir de <b>${fmtD(crit)}</b>.` : ''}${R.sigma > 1 ? ` Faixa provável: <b>${brl(R.fimLo)}</b> a <b>${brl(R.fimHi)}</b>, porque suas semanas variam.` : ''}${varP !== null && Math.abs(varP) >= 5 ? ` Ritmo ${Math.abs(Math.round(varP))}% ${varP > 0 ? 'acima' : 'abaixo'} dos 30 dias anteriores.` : ''}`,
       neg ? 'over' : R.fim < R.pj.liquido * 0.15 ? 'warn' : 'ok',
       `<div class="plspark">${R.sigma > 1 ? sparkBand(serie, lo, hi) : spark(serie)}</div><div class="plver" data-act="goto" data-to="ritmo" role="button">Gastos diários e como chegamos aqui ›</div>`
     );
@@ -6272,15 +6315,16 @@
       H = 90,
       OFF = 6,
       N = R.n30 + R.rest,
-      mx = Math.max(R.media * 2, ...R.dias.map(x => x.c + x.k), 1),
+      mx = Math.max(R.media * 2, ...R.dias.map(x => x.c + x.k + x.v), 1),
       bw = (W / N) * 0.62,
       hh = v => (v / mx) * H,
       bars = R.dias
         .map((x, i) => {
           const cx = (W / N) * (i + 0.5),
             hc = hh(x.c),
-            hk = hh(x.k);
-          return `<rect x="${cx - bw / 2}" y="${OFF + H - hc - hk}" width="${bw}" height="${hk}" rx="1.5" fill="var(--gold)"/><rect x="${cx - bw / 2}" y="${OFF + H - hc}" width="${bw}" height="${hc}" rx="1.5" fill="var(--olive-dark)"/>`;
+            hk = hh(x.k),
+            hv = hh(x.v);
+          return `<rect x="${cx - bw / 2}" y="${OFF + H - hc - hk - hv}" width="${bw}" height="${hv}" rx="1.5" fill="#6a5bcd"/><rect x="${cx - bw / 2}" y="${OFF + H - hc - hk}" width="${bw}" height="${hk}" rx="1.5" fill="var(--gold)"/><rect x="${cx - bw / 2}" y="${OFF + H - hc}" width="${bw}" height="${hc}" rx="1.5" fill="var(--olive-dark)"/>`;
         })
         .join(''),
       ym0 = OFF + H - hh(R.media),
@@ -6292,7 +6336,7 @@
         : '',
       svg = `<svg viewBox="0 0 ${W} ${OFF + H + 16}" width="100%" style="stroke:none">${fut}${bars}<line x1="0" x2="${W}" y1="${ym0}" y2="${ym0}" stroke="var(--red)" stroke-width="1" stroke-dasharray="4 4" opacity=".7"/><text x="2" y="${ym0 - 3}" style="fill:var(--red);font-size:8.5px">média ${brl(R.media)}/dia</text><text x="0" y="${OFF + H + 12}" style="fill:var(--muted);font-size:9px">${fmtD(R.dias[0].data)}</text><text x="${xF}" y="${OFF + H + 12}" text-anchor="middle" style="fill:var(--muted);font-size:9px">hoje</text><text x="${W}" y="${OFF + H + 12}" text-anchor="end" style="fill:var(--muted);font-size:9px">${fmtD(iso(today.getFullYear(), today.getMonth(), R.n))}</text></svg>`;
     const top = R.dias
-        .map((x, i) => ({ i, v: x.c + x.k, data: x.data }))
+        .map((x, i) => ({ i, v: x.c + x.k + x.v, data: x.data }))
         .sort((a, b) => b.v - a.v)
         .slice(0, 3),
       maiores = R.var1.slice().sort((a, b) => b.x - a.x).slice(0, 5),
@@ -6318,10 +6362,11 @@
       <div class="mcr" style="border-top:2px solid rgba(128,128,128,.3)"><span><b>Saldo no fim do mês</b></span><b class="${neg ? 'neg' : 'pos'}">${brl(R.fim)}</b></div>
       ${R.sigma > 1 ? `<div class="mcr"><span>Faixa provável</span><b style="font-size:.85rem">${brl(R.fimLo)} a ${brl(R.fimHi)}</b></div>` : ''}
       ${R.mediaCartao > 0.5 ? `<div class="small muted" style="margin-top:8px">${brl(R.mediaCartao)} por dia vai para o cartão: não sai da conta agora, entra nas próximas faturas.</div>` : ''}
+      ${R.mediaVale > 0.5 ? `<div class="small muted" style="margin-top:6px">${brl(R.mediaVale)} por dia sai do vale alimentação/refeição. Entra na média de gastos, mas não reduz o saldo da conta: acompanhe o vale no Painel.</div>` : ''}
     </div>
     <div class="card"><h3>Gastos por dia <small>últimos ${R.n30} dias</small></h3>${svg}
-      <div class="small muted" style="display:flex;gap:14px;margin-top:2px"><span><span style="color:var(--olive-dark)">●</span> Conta</span><span><span style="color:var(--gold)">●</span> Cartão</span></div>
-      <div class="tiles" style="margin-top:10px"><div><span>Média por dia</span><b>${brl(R.media)}</b></div><div><span>30 dias antes</span><b>${R.mediaP ? brl(R.mediaP) : '—'}</b></div><div><span>Total em ${R.n30} dias</span><b>${brl(R.somaC + R.somaK)}</b></div></div>
+      <div class="small muted" style="display:flex;gap:14px;margin-top:2px"><span><span style="color:var(--olive-dark)">●</span> Conta</span><span><span style="color:var(--gold)">●</span> Cartão</span>${R.somaV > 0 ? '<span><span style="color:#6a5bcd">●</span> Vale</span>' : ''}</div>
+      <div class="tiles" style="margin-top:10px"><div><span>Média por dia</span><b>${brl(R.media)}</b></div><div><span>30 dias antes</span><b>${R.mediaP ? brl(R.mediaP) : '—'}</b></div><div><span>Total em ${R.n30} dias</span><b>${brl(R.somaC + R.somaK + R.somaV)}</b></div></div>
       ${varP !== null && Math.abs(varP) >= 5 ? `<div class="small" style="margin-top:8px">Seu ritmo está <b class="${varP > 0 ? 'neg' : 'pos'}">${Math.abs(Math.round(varP))}% ${varP > 0 ? 'acima' : 'abaixo'}</b> dos 30 dias anteriores.</div>` : ''}
       ${top.length && top[0].v > 0 ? `<div class="small muted" style="margin-top:6px">Dias mais caros: ${top.filter(x => x.v > 0).map(x => `<b>${fmtD(x.data)}</b> (${brl(x.v)})`).join(' · ')}</div>` : ''}
     </div>
@@ -6347,19 +6392,73 @@
     <div class="card"><h3>E se eu gastar menos?</h3>
       ${[[0, 'Manter o ritmo'], [0.2, 'Gastar 20% menos'], [0.3, 'Gastar 30% menos']].map(([p, n]) => `<div class="mcr"><span>${n}${p ? `<em class="muted">${brl(R.mediaConta * (1 - p))} por dia</em>` : ''}${R.sigma > 1 ? `<em class="muted">faixa: ${brl(cen(p) - R.sigma * (1 - p))} a ${brl(cen(p) + R.sigma * (1 - p))}</em>` : ''}</span><b class="${cen(p) < 0 ? 'neg' : 'pos'}">${brl(cen(p))}</b></div>`).join('')}
     </div>
-    <div class="card"><h3>O que entra na média <small>e o que não entra</small></h3>
-      <p class="small muted" style="margin:0 0 8px">Só entra na média o que é gasto do dia a dia. Contas fixas e parcelas já estão em "contas a vencer", e não repetem aqui. Nos últimos ${R.n30} dias ficaram de fora ${brl(R.fixos)} em contas fixas e parcelas${R.pont ? ` e ${brl(R.pont)} em lançamentos marcados como pontuais` : ''}.</p>
-      ${maiores.length ? `<div class="small muted" style="margin:6px 0 2px">Maiores gastos do dia a dia. Se algum for pontual (ex.: IPVA, mensalidade paga à mão), tire da média:</div>${maiores.map(({ t, x }) => `<div class="rtx"><div class="mid"><b>${esc(t.desc)}</b><span>${fmtD(t.data)} · ${esc(catOf(t.cat).nome)}</span></div><div class="rv">${brl(x)}<button class="btn ghost sm" data-act="pontual" data-id="${esc(t.cid || t.id)}">Não é do dia a dia</button></div></div>`).join('')}` : '<div class="empty">Sem gastos do dia a dia neste mês ainda.</div>'}
-      ${[...pontSet()].length ? `<div class="small muted" style="margin:10px 0 2px">Marcados como pontuais:</div>${[...pontSet()].map(id => { const t = db.tx.find(x => x.id === id) || db.compras.find(x => x.id === id); return t ? `<div class="rtx"><div class="mid"><b>${esc(t.desc)}</b><span>${fmtD(t.data)}</span></div><div class="rv">${brl(Math.abs(t.valor != null ? t.valor : t.total))}<button class="btn ghost sm" data-act="pontual" data-id="${esc(id)}">Voltar para a média</button></div></div>` : ''; }).join('')}` : ''}
-    </div>`;
+    ${ritmoClassifica(R)}`;
+  };
+  let ritmoPer = 0,
+    ritmoMais = false;
+  ACT.ritper = (b, d) => {
+    ritmoPer = +d.v;
+    ritmoMais = false;
+  };
+  ACT.ritmais = () => {
+    ritmoMais = !ritmoMais;
+  };
+  /* lista de gastos para o usuário dizer o que é pontual e o que é do dia a dia (até 90 dias atrás) */
+  function ritmoClassifica(R) {
+    const ps = pontSet(),
+      fim = keyAddDays(TODAY, -30 * ritmoPer),
+      ini = keyAddDays(TODAY, -30 * ritmoPer - 29),
+      cand = allTx()
+        .filter(t => t.data >= ini && t.data <= fim && isFlux(t) && !t.sintetico && !ehFixo(t) && inScopeRitmo(t))
+        .map(t => {
+          const v = eff(t),
+            x = t.estorno || v < 0 ? -v : 0;
+          return { t, x, st: estadoDia(t, ps) };
+        })
+        .filter(o => o.x > 0)
+        .sort((a, b) => b.x - a.x),
+      lim = ritmoMais ? 40 : 6,
+      lista = cand.slice(0, lim);
+    const tag = st =>
+      st === 'pont' ? '<b class="rtag p">Pontual</b>' : st === 'pont-ap' ? '<b class="rtag p">Pontual · aprendido</b>' : '<b class="rtag">Entra na média</b>';
+    const row = ({ t, x, st }) =>
+      `<div class="rtx"><div class="mid"><b>${esc(t.desc)}</b><span>${fmtD(t.data)} · ${esc(catOf(t.cat).nome)} · ${tag(st)}</span></div><div class="rv">${brl(x)}${
+        st === 'dia'
+          ? `<button class="btn ghost sm" data-act="pontual" data-v="p" data-id="${esc(t.cid || t.id)}">Pontual</button>`
+          : `<button class="btn ghost sm" data-act="pontual" data-v="d" data-id="${esc(t.cid || t.id)}">É do dia a dia</button>`
+      }</div></div>`;
+    const ap = Object.entries(ps.ap)
+      .filter(([, o]) => o.p > o.d)
+      .sort((a, b) => b[1].p - a[1].p);
+    const per = ['Últimos 30 dias', '31 a 60 dias', '61 a 90 dias'];
+    return `<div class="card"><h3>O que entra na média <small>você ensina o app</small></h3>
+      <p class="small muted" style="margin:0 0 8px">Só entra na média o gasto do dia a dia. Contas fixas e parcelas já estão em "contas a vencer". Marque o que foi pontual (IPVA, viagem, uma compra grande): o app <b>aprende</b> e passa a tratar da mesma forma os lançamentos parecidos, antigos e futuros. Nos últimos ${R.n30} dias ficaram de fora ${brl(R.fixos)} em contas fixas e parcelas${R.pont ? ` e ${brl(R.pont)} em pontuais` : ''}.</p>
+      <div class="chips" style="margin:6px 0 4px">${per.map((n, i) => `<button class="chip ${ritmoPer === i ? 'on' : ''}" data-act="ritper" data-v="${i}">${n}</button>`).join('')}</div>
+      ${lista.map(row).join('') || '<div class="empty">Nenhum gasto do dia a dia neste período.</div>'}
+      ${cand.length > 6 ? `<button class="btn ghost sm" style="width:100%;margin-top:8px" data-act="ritmais">${ritmoMais ? 'Ver menos' : `Ver todos (${Math.min(cand.length, 40)}${cand.length > 40 ? ' maiores' : ''})`}</button>` : ''}
+    </div>
+    ${ap.length ? `<div class="card"><h3>O que o app aprendeu <small>${ap.length}</small></h3><p class="small muted" style="margin:0 0 6px">Estes estabelecimentos ficam fora da média. Toque em Esquecer para voltar ao normal.</p>${ap.map(([k, o]) => `<div class="rtx"><div class="mid"><b style="text-transform:capitalize">${esc(k)}</b><span>${o.p} lançamento${o.p > 1 ? 's' : ''} marcado${o.p > 1 ? 's' : ''} como pontual</span></div><div class="rv"><button class="btn ghost sm" data-act="pontesq" data-k="${esc(k)}">Esquecer</button></div></div>`).join('')}</div>` : ''}`;
+  }
+  ACT.pontesq = (b, d) => {
+    const k = d.k;
+    [...db.tx, ...db.compras].forEach(t => {
+      if (chaveDesc(t.desc) === k) delete t.pontual;
+    });
+    save();
+    toast('Esquecido: voltou a entrar na média');
   };
   ACT.pontual = (b, d) => {
     const t = db.tx.find(x => x.id === d.id) || db.compras.find(x => x.id === d.id);
     if (!t) return;
-    t.pontual = !t.pontual;
-    if (!t.pontual) delete t.pontual;
+    t.pontual = d.v === 'p';
     save();
-    toast(t.pontual ? 'Fora da média do dia a dia' : 'Voltou para a média');
+    const k = chaveDesc(t.desc),
+      n = k ? [...db.tx, ...db.compras].filter(x => x.id !== t.id && chaveDesc(x.desc) === k).length : 0;
+    toast(
+      d.v === 'p'
+        ? `Pontual. ${k && n ? `Aprendi: "${k}" fica fora da média (${n} outro${n > 1 ? 's' : ''} parecido${n > 1 ? 's' : ''}).` : 'Fora da média do dia a dia.'}`
+        : 'Entra na média do dia a dia.'
+    );
   };
   SUBS.gastos = () => {
     const key = ymKey(ym.y, ym.m),
@@ -8953,6 +9052,13 @@
       `<div class="car">${sl.join('')}</div><div class="cdots">${sl.map((_, i) => `<i class="${i ? '' : 'on'}" data-act="cardot" data-i="${i}"></i>`).join('')}</div>`
     );
   };
+  const fitCar = c => {
+    if (!c || !c.firstChild) return;
+    const i = Math.round(c.scrollLeft / Math.max(1, c.firstChild.offsetWidth + 12)),
+      sl = c.children[i];
+    if (sl && c.parentNode.classList.contains('pcar')) c.style.height = sl.offsetHeight + 'px';
+  };
+  const fitCars = () => document.querySelectorAll('.pcar .car').forEach(fitCar);
   ACT.cardot = (b, d) => {
     const c = b.closest('.card,.pcar').querySelector('.car');
     c.scrollTo({ left: (c.firstChild.offsetWidth + 12) * +d.i, behavior: 'smooth' });
@@ -8965,6 +9071,7 @@
       if (!c || !c.classList || !c.classList.contains('car')) return;
       const i = Math.round(c.scrollLeft / Math.max(1, c.firstChild.offsetWidth + 12));
       [...c.parentNode.querySelectorAll('.cdots i')].forEach((d, k) => d.classList.toggle('on', k === i));
+      fitCar(c);
     },
     true
   );
