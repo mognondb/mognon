@@ -232,3 +232,20 @@ test('previstos mostram o saldo previsto e as contas fixas detectadas, que podem
   assert.deepEqual(erros, []);
   await c.close();
 });
+
+test('a recorrência mostra a situação dos próximos meses (prevista ou já lançada)', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.evaluate(() => document.querySelectorAll('#tabs button')[3].click()); await p.waitForTimeout(400);
+  await p.evaluate(() => { const x = [...document.querySelectorAll('#view button')].find(e => /Agenda/.test(e.innerText)); if (x) x.click(); });
+  await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelector('[data-act=editrec]').click()); await p.waitForTimeout(400);
+  const txt = await p.evaluate(() => document.querySelector('#sheet').innerText);
+  assert.match(txt, /Próximos meses/); assert.match(txt, /previsto para|Lançado em/);
+  assert.deepEqual(erros, []);
+  await c.close();
+});
