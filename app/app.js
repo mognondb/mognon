@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 138; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 139; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -2261,7 +2261,7 @@
 
   /* ---------- Contas e cartões ---------- */
   const segv = (cur, items, act) =>
-    `<div class="seg">${items.map(([k, n]) => `<button class="${cur === k ? 'on' : ''}" data-act="${act}" data-v="${k}">${n}</button>`).join('')}</div>`;
+    `<div class="seg${items.length > 4 ? ' wrap' : ''}">${items.map(([k, n]) => `<button class="${cur === k ? 'on' : ''}" data-act="${act}" data-v="${k}">${n}</button>`).join('')}</div>`;
   const thisMonth = t => t.data.slice(0, 7) === ymKey(today.getFullYear(), today.getMonth());
   function vAcc() {
     if (det) return det.tipo === 'acc' ? vAccDet() : vCardDet();
@@ -6566,7 +6566,7 @@
     const per = ['Últimos 30 dias', '31 a 60 dias', '61 a 90 dias'];
     return `${sugHtml}<div class="card"><h3>O que entra na média <small>você ensina o app</small></h3>
       <p class="small muted" style="margin:0 0 8px">Só entra na média o gasto do dia a dia. Contas fixas e parcelas já estão em "contas a vencer". Marque o que foi pontual (IPVA, viagem, uma compra grande): o app <b>aprende</b> e passa a tratar da mesma forma os lançamentos parecidos, antigos e futuros. Nos últimos ${R.n30} dias ficaram de fora ${brl(R.fixos)} em contas fixas e parcelas${R.pont ? ` e ${brl(R.pont)} em pontuais` : ''}.</p>
-      <div class="chips" style="margin:6px 0 4px">${per.map((n, i) => `<button class="chip ${ritmoPer === i ? 'on' : ''}" data-act="ritper" data-v="${i}">${n}</button>`).join('')}</div>
+      <div class="chips" style="margin:6px 0 4px;flex-wrap:wrap">${per.map((n, i) => `<button class="chip ${ritmoPer === i ? 'on' : ''}" data-act="ritper" data-v="${i}">${n}</button>`).join('')}</div>
       ${lista.map(row).join('') || '<div class="empty">Nenhum gasto do dia a dia neste período.</div>'}
       ${cand.length > 6 ? `<button class="btn ghost sm" style="width:100%;margin-top:8px" data-act="ritmais">${ritmoMais ? 'Ver menos' : `Ver todos (${Math.min(cand.length, 40)}${cand.length > 40 ? ' maiores' : ''})`}</button>` : ''}
     </div>

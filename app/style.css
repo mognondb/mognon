@@ -4331,3 +4331,8 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 
 /* grupo "Meu negócio": destaque em azul-petróleo, como a casa tem o violeta */
 .mrow.neg2 .ic { background: #dff0f3; color: #0e6f7e; }
+
+/* abas com mais de 4 itens quebram em 3 colunas; a tela nunca rola para os lados */
+.seg.wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
+.seg.wrap button{padding:9px 4px}
+#view{overflow-x:hidden;overscroll-behavior-x:none}
