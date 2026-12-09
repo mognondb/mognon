@@ -101,3 +101,38 @@ test('primeiros passos: guia aparece, leva ao destino e pode ser dispensado; or�
   assert.match(await p.locator('#view').innerText(), /de R\$\s*1\.500,00/);
   assert.deepEqual(erros, []);
 });
+
+test('despesa com vencimento e sem pagamento vira conta a pagar e só baixa o saldo ao pagar', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.evaluate(() => { const d = document.querySelector('[data-act=demo]'); if (d) d.click(); });
+  await p.waitForTimeout(800);
+  await p.click('#fab'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[data-act=quick][data-tipo=out]').click());
+  await p.waitForTimeout(400);
+  const rot = await p.evaluate(() => [...document.querySelectorAll('#sheet label')].map(l => l.innerText).join('|'));
+  assert.match(rot, /DATA DO LANÇAMENTO/i); assert.match(rot, /VENCIMENTO/i); assert.match(rot, /PAGAMENTO/i);
+  const prox = await p.evaluate(() => { const d = new Date(); d.setMonth(d.getMonth() + 1, 10); return d.toISOString().slice(0, 10); });
+  await p.fill('#f-val', '350'); await p.fill('#f-desc', 'IPVA do carro');
+  await p.fill('#f-data', ''); await p.fill('#f-venc', prox);
+  await p.click('#sheet .btn:not(.ghost):not(.sm)'); await p.waitForTimeout(500);
+  const t1 = await p.evaluate(() => document.querySelector('#toast').innerText);
+  assert.match(t1, /Conta a pagar salva/);
+  // aparece como previsto no mês do vencimento e não vira lançamento real
+  await p.evaluate(() => document.querySelectorAll('#tabs button')[1].click()); await p.waitForTimeout(400);
+  await p.evaluate(() => { const x = [...document.querySelectorAll('#view button')].find(e => /Previstos/.test(e.innerText)); if (x) x.click(); });
+  await p.waitForTimeout(300);
+  assert.ok(await p.evaluate(() => [...document.querySelectorAll('#view .item')].some(e => /IPVA do carro/.test(e.innerText) && /Previsto/.test(e.innerText))));
+  // ao pagar, grava o pagamento com o vencimento original
+  await p.evaluate(() => { const x = [...document.querySelectorAll('#view .item')].find(e => /IPVA/.test(e.innerText)); x.querySelector('button').click(); });
+  await p.waitForTimeout(300);
+  assert.match(await p.evaluate(() => document.querySelector('#sheet').innerText), /Data do pagamento/i);
+  await p.click('#cf-ok'); await p.waitForTimeout(400);
+  assert.match(await p.evaluate(() => document.querySelector('#toast').innerText), /Pagamento registrado/);
+  assert.deepEqual(erros, []);
+  await c.close();
+});

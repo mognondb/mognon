@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 139; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 140; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -3800,7 +3800,7 @@
         .sort((a, b) => a.dia - b.dia)
         .map(
           r =>
-            `<div class="item" data-act="editrec" data-id="${r.id}"><div class="dot" style="background:${catOf(r.cat).cor}">${pad(r.dia)}</div><div class="mid"><b>${esc(r.nome)}</b><span>Todo dia ${r.dia} · ${esc((accOf(r.conta) || {}).nome || '')}${r.variavel ? ' · valor varia' : ''}</span></div><div class="val ${r.tipo === 'in' ? 'pos' : ''}">${r.tipo === 'in' ? '+' : '−'}${brl(r.valor)}</div></div>`
+            `<div class="item" data-act="editrec" data-id="${r.id}"><div class="dot" style="background:${catOf(r.cat).cor}">${pad(r.dia)}</div><div class="mid"><b>${esc(r.nome)}</b><span>${r.fim && r.fim === r.inicio ? `${r.tipo === 'in' ? 'A receber' : 'A pagar'} · vence ${fmtD(iso(keyParts(r.inicio).y, keyParts(r.inicio).m, Math.min(r.dia, dim(keyParts(r.inicio).y, keyParts(r.inicio).m))))}` : `Todo dia ${r.dia}`} · ${esc((accOf(r.conta) || {}).nome || '')}${r.variavel ? ' · valor varia' : ''}</span></div><div class="val ${r.tipo === 'in' ? 'pos' : ''}">${r.tipo === 'in' ? '+' : '−'}${brl(r.valor)}</div></div>`
         )
         .join('') || '<div class="empty">Cadastre salário, aluguel, assinaturas e outras contas fixas.</div>'
     }
@@ -3873,7 +3873,7 @@
       isIn = t.valor > 0;
     sheet(`<h3>${isIn ? 'Confirmar recebimento' : 'Confirmar pagamento'}<button data-act="close">×</button></h3><p class="muted">${esc(t.desc)} · previsto para ${fmtD(o.data)}</p>
     <div class="field"><label>Valor ${o.r && o.r.variavel ? '(informe o valor real da conta)' : ''}</label><input class="amount" id="cf-val" inputmode="decimal" value="${String(Math.abs(t.valor)).replace('.', ',')}"></div>
-    <div class="field"><label>${isIn ? 'Conta de destino' : 'Pago com a conta'}</label><select id="cf-conta">${accOpts(t.conta)}</select></div><div class="field"><label>Data</label><input type="date" id="cf-data" value="${TODAY}"></div>
+    <div class="field"><label>${isIn ? 'Conta de destino' : 'Pago com a conta'}</label><select id="cf-conta">${accOpts(t.conta)}</select></div><div class="field"><label>${isIn ? 'Data do recebimento' : 'Data do pagamento'}</label><input type="date" id="cf-data" value="${TODAY}"></div>
     <div class="actions"><button class="btn ${isIn ? '' : 'gold'}" id="cf-ok">${isIn ? 'Confirmar recebimento' : 'Confirmar pagamento'}</button></div>${podePular(oid) ? `<button class="btn ghost sm" style="width:100%;margin-top:8px" data-act="pularmes" data-id="${oid}">Pular este mês</button>` : ''}`);
     $('#cf-val').focus();
     $('#cf-ok').onclick = () => {
@@ -3887,6 +3887,9 @@
         cat: t.cat,
         conta: $('#cf-conta').value,
         ...(o.r ? { rec: o.r.id } : { divida: o.d.id }),
+        ...(o.r && o.r.fim && o.r.fim === o.r.inicio
+          ? { venc: o.data, ...(o.r.lanc && o.r.lanc !== ($('#cf-data').value || TODAY) ? { lanc: o.r.lanc } : {}), ...(o.r.tags ? { tags: o.r.tags } : {}), ...(o.r.quem ? { quem: o.r.quem } : {}) }
+          : {}),
         recMes: key
       });
       save();
@@ -4156,6 +4159,8 @@
       forma: cp ? 'c:' + cp.cartao : t ? 'a:' + t.conta : o.forma || 'a:' + a0,
       n: cp ? cp.n : 1,
       data: src ? src.data : TODAY,
+      venc: t && t.venc ? t.venc : '',
+      lanc: t && t.lanc ? t.lanc : src ? src.data : TODAY,
       de: o.de || a0,
       para: o.para || '',
       tags: src && src.tags ? src.tags.join(', ') : '',
@@ -4224,6 +4229,8 @@
         'forma',
         'n',
         'data',
+        'venc',
+        'lanc',
         'de',
         'para',
         'tags',
@@ -4244,6 +4251,12 @@
         if (r.length) S.parts = r;
       }
     };
+    const dicaDatas = () =>
+      S.data
+        ? `${S.tipo === 'in' ? 'Recebido' : 'Pago'} em ${fmtD(S.data)}${S.venc ? ' · vencia em ' + fmtD(S.venc) : ''}. Os saldos já consideram este valor.`
+        : S.venc
+          ? `Ainda não ${S.tipo === 'in' ? 'recebido' : 'pago'}: vira ${S.tipo === 'in' ? 'conta a receber' : 'conta a pagar'} em ${fmtD(S.venc)} e só mexe no saldo quando você confirmar.`
+          : `Deixe o ${S.tipo === 'in' ? 'recebimento' : 'pagamento'} em branco se ainda não aconteceu e informe o vencimento.`;
     const catsOut = CATS.filter(c => c.tipo === 'out' && (!c.mei || meiOn())).map(c => [c.id, c.nome]);
     const draw = () => {
       if ((S.tipo === 'in' || S.tipo === 'ini') && S.forma.startsWith('c:')) S.forma = 'a:' + a0;
@@ -4319,7 +4332,11 @@
             )}</select></div>`
           : ''
       }
-      <div class="field"><label>${isCard ? 'Data da compra' : 'Data'}</label><input type="date" id="f-data" value="${S.data}"></div>${isCard ? '<div class="prevbox" id="prev"></div>' : ''}
+      ${
+        isCard
+          ? `<div class="field"><label>Data da compra</label><input type="date" id="f-data" value="${S.data}"></div><div class="prevbox" id="prev"></div>`
+          : `<div class="field"><label>Data do lançamento</label><input type="date" id="f-lanc" value="${S.lanc || ''}"></div><div class="two"><div class="field"><label>Vencimento <small class="muted">(opcional)</small></label><input type="date" id="f-venc" value="${S.venc || ''}"></div><div class="field"><label>${S.tipo === 'in' ? 'Recebimento' : 'Pagamento'} <small class="muted">(opcional)</small></label><input type="date" id="f-data" value="${S.data || ''}"></div></div><div class="small muted" id="f-dh" style="margin:-4px 0 10px">${dicaDatas()}</div>`
+      }
       ${rcOn ? rcHtml('rc', S.rc, S.tipo === 'out', S.data, num(S.val)) : ''}<div class="field"><label>Tags (separadas por vírgula)</label><input id="f-tags" placeholder="Ex.: trabalho, viagem, família" value="${esc(S.tags)}"></div>${dividir}
       <div class="field"><label>Comprovante</label>${S.anexo ? `<div class="anx"><span>${ICON.clip} ${esc(S.anexo.nome)}</span><button type="button" class="btn sm ghost" id="an-ver">Ver</button><button type="button" class="btn sm danger" id="an-del">Remover</button></div>` : '<input type="file" id="an-file" accept="image/*,application/pdf">'}</div>`;
       }
@@ -4503,6 +4520,15 @@
         const e = $('#' + i);
         if (e) e.oninput = prev;
       });
+      ['f-venc', 'f-data', 'f-lanc'].forEach(i => {
+        const e = $('#' + i),
+          h = $('#f-dh');
+        if (e && h)
+          e.addEventListener('input', () => {
+            capture();
+            h.textContent = dicaDatas();
+          });
+      });
       const nn = $('#f-n');
       if (nn) nn.onchange = prev;
       const pc = $('#f-portador');
@@ -4635,6 +4661,37 @@
         return toast(`Saldo inicial de ${ac.nome} definido`);
       }
       if (!(v > 0)) return toast('Informe um valor');
+      /* sem data de pagamento: vira conta a pagar (ou a receber) no vencimento; só mexe no saldo ao confirmar */
+      if ((S.tipo === 'out' || S.tipo === 'in') && !S.forma.startsWith('c:') && !S.data) {
+        if (editing) return toast('Informe a data de pagamento para salvar as alterações');
+        if (!S.desc.trim()) return toast('Informe a descrição');
+        if (!S.venc) return toast('Informe o vencimento ou a data de pagamento');
+        if ((S.modo && S.modo !== 'nao' && S.tipo === 'out') || S.rc.parc || S.rc.rep)
+          return toast('Para dividir, parcelar ou repetir, informe a data de pagamento');
+        const vk = S.venc.slice(0, 7),
+          tg0 = parseTags(S.tags);
+        db.recorr.push({
+          id: 'r' + Date.now(),
+          nome: S.desc.trim(),
+          tipo: S.tipo,
+          valor: v,
+          dia: +S.venc.slice(8, 10),
+          cat: S.cat,
+          conta: S.forma.slice(2),
+          inicio: vk,
+          fim: vk,
+          variavel: false,
+          ...(S.lanc ? { lanc: S.lanc } : {}),
+          ...(tg0.length ? { tags: tg0 } : {}),
+          ...(S.quem ? { quem: S.quem } : {})
+        });
+        const dv = parseISO(S.venc);
+        ym = { y: dv.y, m: dv.m };
+        save();
+        closeSheet();
+        render();
+        return toast(`${S.tipo === 'in' ? 'Conta a receber' : 'Conta a pagar'} salva para ${fmtD(S.venc)}`);
+      }
       const data = S.data || TODAY;
       if (S.tipo === 'transf') {
         if (!S.de || !S.para || S.de === S.para) return toast('Escolha duas contas diferentes');
@@ -4654,6 +4711,10 @@
         if (tg.length) ex.tags = tg;
         if (S.anexo) ex.anexo = S.anexo;
         if (S.quem) ex.quem = S.quem;
+        if (!S.forma.startsWith('c:')) {
+          if (S.venc) ex.venc = S.venc;
+          if (S.lanc && S.lanc !== data) ex.lanc = S.lanc;
+        }
         if (S.share === '1') ex.share = true;
         else if (S.share === '0') ex.share = false;
         if (src && src.reembolsado) ex.reembolsado = true;
@@ -4737,7 +4798,7 @@
             cat: S.cat,
             conta: S.forma.slice(2),
             ...(t
-              ? ['conc', 'concDesc', 'concCat', 'comp', 'venc', 'parc', 'recq'].reduce(
+              ? ['conc', 'concDesc', 'concCat', 'comp', 'parc', 'recq'].reduce(
                   (m, k) => (t[k] ? { ...m, [k]: t[k] } : m),
                   {}
                 )
