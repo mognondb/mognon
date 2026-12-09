@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 97; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 98; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -103,6 +103,7 @@
     das: null,
     clientes: [],
     cobr: [],
+    contratos: [],
     dasPago: {},
     dasn: {}
   });
@@ -7419,7 +7420,35 @@
     const dd = diffDays(TODAY, dasVenc(key));
     return dd < 0 ? 'vencido' : dd <= 10 ? 'proximo' : 'futuro';
   }
+  /* contratos e serviços recorrentes: gera a cobrança do mês atual e do próximo, uma vez por mês */
+  function meiGerar() {
+    let mud = false;
+    const k0 = curKey(),
+      k1 = keyAdd(k0, 1);
+    (db.mei.contratos || []).forEach(ct => {
+      if (!ct.ativo) return;
+      ct.gerados = ct.gerados || [];
+      [k0, k1].forEach(k => {
+        if (k < ct.inicio.slice(0, 7) || (ct.fim && k > ct.fim.slice(0, 7)) || ct.gerados.includes(k)) return;
+        const p = keyParts(k);
+        db.mei.cobr.push({
+          id: 'cb' + Date.now() + Math.floor(Math.random() * 1e4),
+          status: 'aberta',
+          desc: `${ct.desc} (${mesAno(k)})`,
+          valor: ct.valor,
+          cliente: ct.cliente,
+          venc: iso(p.y, p.m, Math.min(ct.dia, dim(p.y, p.m))),
+          contrato: ct.id,
+          mes: k
+        });
+        ct.gerados.push(k);
+        mud = true;
+      });
+    });
+    if (mud) save();
+  }
   function meiSync() {
+    meiGerar();
     db.mei.cobr.forEach(c => {
       if (c.status === 'recebida' && !db.tx.some(t => t.id === c.txId)) {
         c.status = 'aberta';
@@ -7586,6 +7615,62 @@
   }
   <button class="btn ghost" style="width:100%" data-act="meisetup">Dados do MEI e configurações</button>`;
   }
+  const contratosAtivos = () => (db.mei.contratos || []).filter(c => c.ativo && (!c.fim || c.fim >= TODAY));
+  const mrr = () => contratosAtivos().reduce((s, c) => s + c.valor, 0);
+  function contratosCard() {
+    const l = db.mei.contratos || [];
+    return `<div class="card"><h3>Contratos e serviços recorrentes<small>${brl(mrr())}/mês</small></h3>${
+      l
+        .map(
+          c =>
+            `<div class="item" data-act="cted" data-id="${c.id}"><div class="dot" style="background:var(--olive-dark)">${ini(cliNome(c.cliente) || c.desc)}</div><div class="mid"><b>${esc(c.desc)}</b><span>${esc(cliNome(c.cliente) || 'Sem cliente')} · todo dia ${c.dia}${c.ativo ? '' : ' · pausado'}${c.fim ? ' · até ' + fmtD(c.fim) : ''}</span></div><b>${brl(c.valor)}</b></div>`
+        )
+        .join('') ||
+      '<div class="small muted" style="margin-bottom:8px">Cadastre um contrato ou serviço fixo (manutenção, mensalidade, consultoria) e o app cria a cobrança de cada mês sozinho.</div>'
+    }<button class="btn" style="width:100%;margin-top:8px" data-act="ctnew">+ Novo contrato ou serviço recorrente</button></div>`;
+  }
+  function ctSheet(id) {
+    const c = id ? db.mei.contratos.find(x => x.id === id) : null;
+    sheet(`<h3>${c ? 'Editar contrato' : 'Novo contrato recorrente'}<button data-act="close">×</button></h3><div class="field"><label>Serviço ou contrato</label><input id="k-d" placeholder="Ex.: Manutenção mensal do site" value="${c ? esc(c.desc) : ''}"></div>
+    <div class="field"><label>Cliente</label><select id="k-c"><option value="">Selecione</option>${db.mei.clientes.map(x => `<option value="${x.id}" ${c && c.cliente === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select><input id="k-cn" placeholder="ou digite um novo cliente" style="margin-top:6px"></div>
+    <div class="two"><div class="field"><label>Valor por mês</label><input class="amount" id="k-v" inputmode="decimal" placeholder="0,00" value="${c ? String(c.valor).replace('.', ',') : ''}"></div><div class="field"><label>Dia do vencimento</label><input type="number" id="k-dia" min="1" max="31" value="${c ? c.dia : today.getDate()}"></div></div>
+    <div class="two"><div class="field"><label>Início</label><input type="date" id="k-i" value="${c ? c.inicio : TODAY}"></div><div class="field"><label>Término (opcional)</label><input type="date" id="k-f" value="${c && c.fim ? c.fim : ''}"></div></div>
+    ${c ? `<label class="chk"><input type="checkbox" id="k-a" ${c.ativo ? 'checked' : ''}> Contrato ativo (gera cobrança todo mês)</label>` : ''}
+    <div class="small muted" style="margin:8px 0">A cobrança do mês aparece em Receber; ao confirmar o recebimento ela entra no faturamento.</div>
+    <div class="actions">${c ? '<button class="btn danger" id="k-del">Excluir</button>' : ''}<button class="btn" id="k-ok">Salvar</button></div>`);
+    if (c)
+      $('#k-del').onclick = () => {
+        db.mei.contratos = db.mei.contratos.filter(x => x.id !== c.id);
+        save();
+        closeSheet();
+        render();
+        toast('Contrato excluído. As cobranças já criadas continuam.');
+      };
+    $('#k-ok').onclick = () => {
+      const v = num($('#k-v').value),
+        d = $('#k-d').value.trim(),
+        dia = Math.min(31, Math.max(1, +$('#k-dia').value || 1));
+      if (!(v > 0) || !d) return toast('Informe o serviço e o valor');
+      const cli = $('#k-cn').value.trim() ? clienteId($('#k-cn').value) : $('#k-c').value,
+        o = { desc: d, valor: v, dia, cliente: cli, inicio: $('#k-i').value || TODAY, fim: $('#k-f').value || null };
+      if (c) {
+        Object.assign(c, o, { ativo: $('#k-a').checked });
+        db.mei.cobr
+          .filter(x => x.contrato === c.id && x.status === 'aberta' && x.venc >= TODAY)
+          .forEach(x => {
+            x.valor = v;
+            x.cliente = cli;
+          });
+      } else db.mei.contratos.push({ id: 'ct' + Date.now(), ativo: true, gerados: [], ...o });
+      meiGerar();
+      save();
+      closeSheet();
+      render();
+      toast('Contrato salvo');
+    };
+  }
+  ACT.ctnew = () => ctSheet();
+  ACT.cted = (b, d) => ctSheet(d.id);
   function meiRec() {
     const ab = db.mei.cobr.filter(c => c.status === 'aberta').sort((a, b) => a.venc.localeCompare(b.venc)),
       rc = db.mei.cobr
@@ -7603,7 +7688,7 @@
       ['A receber', brl(tot)],
       ['Em atraso', brl(at), at ? 'neg' : ''],
       ['Cobranças', ab.length]
-    ])}</div><button class="btn" style="width:100%;margin-bottom:10px" data-act="meicobnew">Nova cobrança</button>
+    ])}</div>${contratosCard()}<button class="btn ghost" style="width:100%;margin-bottom:10px" data-act="meicobnew">Nova cobrança avulsa</button>
   <div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Em aberto</h3>${ab.map(row).join('') || '<div class="empty">Nenhuma cobrança em aberto.</div>'}</div>${rc.length ? `<div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Recebidas recentemente</h3>${rc.map(row).join('')}</div>` : ''}`;
   }
   function meiCli() {
@@ -7696,18 +7781,90 @@
   };
   WR.mei = () => {
     if (!meiOn()) return '';
+    meiSync();
     const y = today.getFullYear(),
       lim = meiLimite(y),
       fat = meiFat(y),
       pct = lim ? fat / lim : 0,
       z = meiZona(pct),
-      nx = dasKeys(y).find(k => dasSt(k) !== 'pago');
+      mk = MK(),
+      cs = meiContas(),
+      saldoM = cs.reduce((s, a) => s + saldo(a), 0),
+      dasPend = dasKeys(y).filter(k => k <= mk && dasSt(k) !== 'pago').length * dasVal(),
+      livre = Math.max(0, saldoM - dasPend);
+    const slide = (tit, corpo) => `<div class="slide"><div class="small muted">${tit}</div>${corpo}</div>`;
+    const s1 = slide(
+      'Saldo das contas do MEI',
+      cs.length
+        ? `<div class="proj-big" style="font-size:1.7rem">${brl(saldoM)}</div><div class="small muted" style="margin:6px 0 8px">${cs.slice(0, 3).map(a => `${esc(a.nome)} ${brl(saldo(a))}`).join(' · ')}</div><div class="small">${dasPend ? `Reservando o DAS em aberto (${brl(dasPend)}), você pode retirar até <b>${brl(livre)}</b>.` : `Você pode retirar até <b>${brl(livre)}</b> sem desfalcar o negócio.`}</div>`
+        : '<div class="small" style="margin-top:8px">Nenhuma conta marcada como MEI. Edite uma conta em <b>Contas</b> e marque “conta do MEI” para ver o saldo aqui.</div>'
+    );
+    const s2 = slide(
+      `Faturamento ${y} · limite ${brl(lim)}`,
+      `<div class="proj-big" style="font-size:1.7rem">${brl(fat)}</div><div class="bar" style="margin:8px 0 6px"><i class="${z[0] === 'ok' ? '' : z[0] === 'warn' ? 'warn' : 'over'}" style="width:${Math.min(100, pct * 100)}%"></i></div><div class="small muted">${Math.round(pct * 100)}% usado · ${z[1].toLowerCase()}${lim > fat ? `<br>Ainda pode faturar ${brl(lim - fat)}` : ''}</div>`
+    );
+    const pg = [];
+    dasKeys(y)
+      .filter(k => dasSt(k) !== 'pago')
+      .sort((a, b) => dasVenc(a).localeCompare(dasVenc(b)))
+      .slice(0, 2)
+      .forEach(k => pg.push({ d: dasVenc(k), t: `DAS ${mesAno(k)}`, v: dasVal(), late: dasSt(k) === 'vencido' }));
+    db.cards
+      .filter(c => c.corp)
+      .forEach(c => {
+        const st = cardStats(c),
+          fi = faturaInfo(c, st.atual);
+        if (st.aberta > 0) pg.push({ d: fi.venc, t: `Fatura ${c.nome}`, v: st.aberta });
+      });
+    [mk, keyAdd(mk, 1)].forEach(k =>
+      occsValidas(k)
+        .filter(o => !o.real)
+        .map(occPseudo)
+        .filter(t => empOf(t) && t.valor < 0 && t.data >= TODAY)
+        .forEach(t => pg.push({ d: t.data, t: t.desc, v: -t.valor }))
+    );
+    pg.sort((a, b) => a.d.localeCompare(b.d));
+    const prow = (x, i) =>
+      `<div class="mcr"><span>${esc(x.t)}<em class="${x.late ? 'neg' : 'muted'}">${x.late ? 'venceu ' : ''}${fmtD(x.d)}</em></span><b>${brl(x.v)}</b></div>`;
+    const s3 = slide(
+      'Próximos pagamentos do MEI',
+      pg.slice(0, 3).map(prow).join('') || '<div class="small" style="margin-top:8px">Nada a pagar por enquanto.</div>'
+    );
+    const ar = db.mei.cobr.filter(c => c.status === 'aberta').sort((a, b) => a.venc.localeCompare(b.venc)),
+      totAr = ar.reduce((s, c) => s + c.valor, 0);
+    const s4 = slide(
+      `A receber · ${brl(totAr)}`,
+      ar
+        .slice(0, 3)
+        .map(
+          c =>
+            `<div class="mcr"><span>${esc(cliNome(c.cliente) || c.desc)}<em class="${c.venc < TODAY ? 'neg' : 'muted'}">${c.venc < TODAY ? 'atrasada · ' : ''}${fmtD(c.venc)}</em></span><b>${brl(c.valor)}</b></div>`
+        )
+        .join('') ||
+        '<div class="small" style="margin-top:8px">Nenhuma cobrança em aberto. Cadastre um contrato recorrente em <b>Meu MEI → Receber</b>.</div>'
+    );
+    const sl = [s1, s2, s3, s4];
     return card(
       'Meu MEI',
       link('goto', 'data-to="mei"', 'abrir'),
-      `<div class="small muted">Faturamento ${y} · limite ${brl(lim)}</div><div class="proj-big" style="font-size:1.5rem">${brl(fat)}</div><div class="bar" style="margin:8px 0 6px"><i class="${z[0] === 'ok' ? '' : z[0] === 'warn' ? 'warn' : 'over'}" style="width:${Math.min(100, pct * 100)}%"></i></div><div class="small muted">${Math.round(pct * 100)}% usado · ${z[1].toLowerCase()}${nx ? `<br>Próximo DAS: ${mesAno(nx)}, vence ${fmtD(dasVenc(nx))} (${dasSt(nx) === 'vencido' ? 'vencido' : brl(dasVal())})` : ''}</div>`
+      `<div class="car">${sl.join('')}</div><div class="cdots">${sl.map((_, i) => `<i class="${i ? '' : 'on'}" data-act="cardot" data-i="${i}"></i>`).join('')}</div>`
     );
   };
+  ACT.cardot = (b, d) => {
+    const c = b.closest('.card').querySelector('.car');
+    c.scrollTo({ left: (c.firstChild.offsetWidth + 12) * +d.i, behavior: 'smooth' });
+    skipRender = true;
+  };
+  document.addEventListener(
+    'scroll',
+    e => {
+      const c = e.target;
+      if (!c || !c.classList || !c.classList.contains('car')) return;
+      const i = Math.round(c.scrollLeft / Math.max(1, c.firstChild.offsetWidth + 12));
+      [...c.parentNode.querySelectorAll('.cdots i')].forEach((d, k) => d.classList.toggle('on', k === i));
+    },
+    true
+  );
   MORE.push([
     15,
     'goto',
