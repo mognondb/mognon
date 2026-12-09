@@ -14,13 +14,14 @@
   <form id="f-login" autocomplete="on">
     <label>E-mail<input type="email" id="l-email" autocomplete="username" required></label>
     <label>Senha<input type="password" id="l-senha" autocomplete="current-password" required></label>
+    <label id="l-totp-w" hidden>Código do app autenticador<input id="l-totp" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="6 dígitos ou código de recuperação"></label>
     <p class="erro" id="l-erro" role="alert" hidden></p>
     <button class="btn" type="submit">Entrar</button>
   </form>
 </section>
 
 <main id="painel" hidden>
-  <header><h1>Contas do app Juno</h1><span id="quem" class="sub"></span><span class="sp"></span><a href="index.html">Painel CM</a><button class="btn ghost" id="sair">Sair</button></header>
+  <header><h1>Contas do app Juno</h1><span id="quem" class="sub"></span><span class="sp"></span><a href="index.html">Painel CM</a><button class="btn ghost" id="seg2fa">Segurança (2 etapas)</button><button class="btn ghost" id="sair">Sair</button></header>
   <p class="aviso">Você vê só dados da conta (e-mail, plano, situação e sessões). Lançamentos, saldos e contas bancárias não aparecem aqui. Toda ação fica registrada em seu nome.</p>
   <div class="tools">
     <input type="search" id="busca" placeholder="Buscar por e-mail ou nome">

@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 134; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 136; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -2433,7 +2433,7 @@
       fi = faturaInfo(c, st.atual),
       pct = Math.round((st.usado / c.limite) * 100);
     return `<div class="ccard" style="--c:${c.cor}" ${click ? `data-act="opencard" data-id="${c.id}"` : ''}>
-    <div class="cc-top"><b>${esc(c.nome)}</b><span>${c.corp ? 'Corporativo · ' : ''}${esc(c.bandeira)}</span></div><div class="cc-num">•••• •••• •••• ${esc(c.final)}<em>${esc(c.banco)}</em></div>
+    <div class="cc-top"><b style="display:flex;align-items:center;gap:8px">${bankOf(c.banco) ? bankLogo(c.banco, 24) : ''}${esc(c.nome)}</b><span>${c.corp ? 'Corporativo · ' : ''}${esc(c.bandeira)}</span></div><div class="cc-num">•••• •••• •••• ${esc(c.final)}<em>${esc(c.banco)}</em></div>
     <div class="cc-bar"><i style="width:${Math.min(100, pct)}%"></i></div>
     <div class="cc-row"><div><span>Usado (${pct}%)</span><b>${brl(st.usado)}</b></div><div><span>Disponível</span><b>${brl(st.disp)}</b></div><div><span>Fatura atual</span><b>${brl(st.aberta)}</b></div></div>
     <div class="cc-foot">Fecha ${fmtD(fi.fecha)} · Vence ${fmtD(fi.venc)}</div></div>`;
@@ -3704,7 +3704,7 @@
     return ev.sort((a, b) => a.data.localeCompare(b.data)).slice(0, n);
   }
   const faturaRow = (c, fi) =>
-    `<div class="item" data-act="opencard" data-id="${c.id}"><div class="dot" style="background:${c.cor}">${ICON.card}</div><div class="mid"><b>Fatura ${esc(c.nome)}</b><span><b class="pv ${fi.status === 'vencida' ? 'late' : ''}">${STATUS[fi.status]}</b> · vence ${fmtD(fi.venc)} · ${mesAno(fi.key)}</span></div><div class="val">${brl(fi.total)}</div></div>`;
+    `<div class="item" data-act="opencard" data-id="${c.id}">${cardMark(c)}<div class="mid"><b>Fatura ${esc(c.nome)}</b><span><b class="pv ${fi.status === 'vencida' ? 'late' : ''}">${STATUS[fi.status]}</b> · vence ${fmtD(fi.venc)} · ${mesAno(fi.key)}</span></div><div class="val">${brl(fi.total)}</div></div>`;
 
   let calDay = null;
   function eventosDia(key) {
@@ -8879,7 +8879,7 @@
           .map(c => {
             const st = cardStats(c),
               fi = faturaInfo(c, st.atual);
-            return `<div class="item" data-act="opencard" data-id="${c.id}"><div class="dot" style="background:${c.cor}">${ICON.card}</div><div class="mid"><b>${esc(c.nome)}</b><span>Fatura atual ${brl(st.aberta)} · vence ${fmtD(fi.venc)} · limite livre ${brl(st.disp)}</span></div></div>`;
+            return `<div class="item" data-act="opencard" data-id="${c.id}">${cardMark(c)}<div class="mid"><b>${esc(c.nome)}</b><span>Fatura atual ${brl(st.aberta)} · vence ${fmtD(fi.venc)} · limite livre ${brl(st.disp)}</span></div></div>`;
           })
           .join('')}</div>`
       : ''
@@ -10938,7 +10938,22 @@
       t: 'MP',
       fs: 15,
       alias: ['mercado pago', 'mercadopago']
-    }
+    },
+    { id: 'picpay', nome: 'PicPay', bg: '#11C76F', fg: '#fff', t: 'pp', fs: 16, alias: ['picpay'] },
+    { id: 'pagbank', nome: 'PagBank', bg: '#41B53C', fg: '#fff', t: 'PB', fs: 15, alias: ['pagbank', 'pagseguro'] },
+    { id: 'xp', nome: 'XP Investimentos', bg: '#111111', fg: '#FFD400', t: 'XP', fs: 16, alias: ['xp', 'xp inc', 'banco xp'] },
+    { id: 'sicredi', nome: 'Sicredi', bg: '#3FA110', fg: '#fff', t: 'Sc', fs: 16, alias: ['sicredi'] },
+    { id: 'sicoob', nome: 'Sicoob', bg: '#003641', fg: '#7DB61C', t: 'Sb', fs: 16, alias: ['sicoob'] },
+    { id: 'banrisul', nome: 'Banrisul', bg: '#0A4DA2', fg: '#fff', t: 'Br', fs: 16, alias: ['banrisul'] },
+    { id: 'neon', nome: 'Neon', bg: '#00E1FF', fg: '#0B2A3A', t: 'Ne', fs: 16, alias: ['neon'] },
+    { id: 'original', nome: 'Banco Original', bg: '#1FB155', fg: '#fff', t: 'Or', fs: 16, alias: ['original', 'banco original'] },
+    { id: 'next', nome: 'Next', bg: '#00FF5F', fg: '#111', t: 'nx', fs: 16, alias: ['next'] },
+    { id: 'will', nome: 'Will Bank', bg: '#FFD60A', fg: '#111', t: 'Wi', fs: 16, alias: ['will', 'will bank', 'willbank'] },
+    { id: 'pan', nome: 'Banco Pan', bg: '#0D6EFD', fg: '#fff', t: 'Pn', fs: 16, alias: ['pan', 'banco pan'] },
+    { id: 'safra', nome: 'Safra', bg: '#0B2B5B', fg: '#C9A227', t: 'Sf', fs: 16, alias: ['safra', 'banco safra'] },
+    { id: 'brb', nome: 'BRB', bg: '#1B4F9C', fg: '#fff', t: 'BR', fs: 15, alias: ['brb'] },
+    { id: 'stone', nome: 'Stone', bg: '#00A868', fg: '#fff', t: 'St', fs: 16, alias: ['stone'] },
+    { id: 'agibank', nome: 'Agibank', bg: '#0050C8', fg: '#fff', t: 'Ag', fs: 16, alias: ['agibank', 'agi'] }
   ];
   const BANK_IMG = {}; // ex.: { itau: 'banks/itau.svg' } para usar a logo oficial no lugar da marca simplificada
   const bankNorm = s =>
@@ -10961,6 +10976,10 @@
     if (String(nome).trim() === 'Carteira')
       return `<svg class="bklogo" style="${px}" viewBox="0 0 40 40" role="img" aria-label="Carteira"><rect width="40" height="40" rx="11" fill="${cor || '#7d5a3c'}"/><path d="M10 14h18a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H12a2 2 0 0 1-2-2zM10 14l16-4v4M24 21h4" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
     return `<div class="dot" style="background:${cor || '#7d8a76'};${px}">${ini(nome || '?')}</div>`;
+  }
+  /* marca do cartão: a do banco quando conhecida, senão o ícone de cartão na cor do cartão */
+  function cardMark(c, size = 38) {
+    return bankOf(c.banco) ? bankLogo(c.banco, size, c.cor) : `<div class="dot" style="background:${c.cor}">${ICON.card}</div>`;
   }
   function bankPicker(prefix, atual) {
     const b = bankOf(atual),
@@ -12608,6 +12627,8 @@
   }
   const AUTH_ERR = {
     invalid_credentials: 'E-mail ou senha incorretos.',
+    totp_required: 'Digite o código do app autenticador.',
+    invalid_totp: 'Código incorreto ou já usado. Espere o próximo código.',
     signup_closed: 'Este e-mail não está autorizado a criar conta.',
     weak_password:
       'Senha fraca: use 8 ou mais caracteres com letras e números, sem ser uma senha comum nem conter seu e-mail.',
@@ -12885,9 +12906,13 @@
       try {
         const u = await (reg
           ? SYNC.register(em, pw, authTipo, ($('#au-u') || {}).value)
-          : SYNC.login(em, pw));
+          : SYNC.login(em, pw, ($('#au-t') || {}).value));
         await depoisDoLogin(u);
       } catch (x) {
+        if (!reg && (x.code === 'totp_required' || x.code === 'invalid_totp') && !$('#au-t')) {
+          $('#au-p').closest('.field').insertAdjacentHTML('afterend', '<div class="field"><label>Código do app autenticador</label><input id="au-t" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="6 dígitos ou código de recuperação"></div>');
+          $('#au-t').focus();
+        }
         err(AUTH_ERR[x.code] || 'Não foi possível entrar (' + (x.code || 'erro') + ').');
         b.disabled = false;
         b.textContent = reg ? 'Criar conta e entrar' : 'Entrar';

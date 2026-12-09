@@ -3,13 +3,14 @@
   const API = String((window.CM_CONFIG && window.CM_CONFIG.api) || '').replace(/\/+$/, ''),
     $ = s => document.querySelector(s),
     LIM = 25;
-  let tok = sessionStorage.getItem('cm-admin-tok'),
+  let tem2fa = false,
+    tok = sessionStorage.getItem('cm-admin-tok'),
     off = 0,
     total = 0,
     atual = null;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const dt = ms => (ms ? new Date(ms).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
-  const ERR = { not_cm: 'Este usuário não faz parte da equipe da CM.', invalid_credentials: 'E-mail ou senha incorretos.', reason_required: 'Informe o motivo (mínimo de 3 letras).', invalid_until: 'A data de validade precisa ser futura.', cannot_block_staff: 'Não é possível bloquear a equipe da CM.', cannot_delete_staff: 'Não é possível excluir a equipe da CM.', confirmation_required: 'O e-mail digitado não confere.', plan_by_env: 'Este e-mail tem Pro fixo na configuração do servidor.', too_many_attempts: 'Muitas tentativas. Aguarde alguns minutos.' };
+  const ERR = { totp_required: 'Digite o código do app autenticador.', invalid_totp: 'Código incorreto ou já usado. Espere o próximo código e tente de novo.', too_many_attempts: 'Muitas tentativas. Aguarde 15 minutos.', totp_setup_required: 'Ative a verificação em duas etapas em "Segurança (2 etapas)" para usar a administração.', not_cm: 'Este usuário não faz parte da equipe da CM.', invalid_credentials: 'E-mail ou senha incorretos.', reason_required: 'Informe o motivo (mínimo de 3 letras).', invalid_until: 'A data de validade precisa ser futura.', cannot_block_staff: 'Não é possível bloquear a equipe da CM.', cannot_delete_staff: 'Não é possível excluir a equipe da CM.', confirmation_required: 'O e-mail digitado não confere.', plan_by_env: 'Este e-mail tem Pro fixo na configuração do servidor.', too_many_attempts: 'Muitas tentativas. Aguarde alguns minutos.' };
   function toast(t) {
     const e = $('#toast');
     e.textContent = t;
@@ -39,17 +40,24 @@
     const er = $('#l-erro');
     er.hidden = true;
     try {
-      const r = await api('POST', '/v1/auth/login', { email: $('#l-email').value.trim(), password: $('#l-senha').value, device: 'admin-cm' }, false);
+      const r = await api('POST', '/v1/auth/login', { email: $('#l-email').value.trim(), password: $('#l-senha').value, device: 'admin-cm', totp: $('#l-totp').value.trim() || undefined }, false);
       if (!r.user.cm) {
         await fetch(API + '/v1/auth/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + r.token } }).catch(() => {});
         throw Object.assign(new Error(ERR.not_cm), { code: 'not_cm' });
       }
       tok = r.token;
       sessionStorage.setItem('cm-admin-tok', tok);
+      tem2fa = !!r.user.totp;
+      $('#l-totp').value = '';
+      $('#l-totp-w').hidden = true;
       $('#quem').textContent = r.user.email;
       $('#l-senha').value = '';
       abrir();
     } catch (x) {
+      if (x.code === 'totp_required' || x.code === 'invalid_totp') {
+        $('#l-totp-w').hidden = false;
+        $('#l-totp').focus();
+      }
       er.textContent = x.message;
       er.hidden = false;
     }
@@ -155,5 +163,50 @@
     lista();
   };
   $('#ver-log').onclick = log;
-  if (tok) api('GET', '/v1/me').then(m => (m.cm ? ($('#quem').textContent = m.email, abrir()) : sair())).catch(sair);
+  /* Segurança: verificação em duas etapas (app autenticador) */
+  function seg() {
+    const d = $('#det');
+    d.hidden = false;
+    const fechar = '<button class="btn ghost sm" id="d-x" style="float:right">Fechar</button>';
+    if (tem2fa) {
+      d.innerHTML = `${fechar}<h2>Verificação em duas etapas</h2><p><span class="tag pro">Ativa</span> O login nesta administração pede a senha e o código do app autenticador.</p><h3>Desativar</h3><label>Senha<input type="password" id="s-senha" autocomplete="current-password"></label><label>Código do app (ou de recuperação)<input id="s-cod" inputmode="numeric" maxlength="12"></label><p class="erro" id="s-erro" hidden></p><button class="btn danger" id="s-off">Desativar 2 etapas</button>`;
+      $('#s-off').onclick = async () => {
+        try {
+          await api('POST', '/v1/auth/2fa/disable', { password: $('#s-senha').value, code: $('#s-cod').value.trim() });
+          tem2fa = false;
+          toast('Verificação em duas etapas desativada');
+          seg();
+        } catch (x) {
+          $('#s-erro').textContent = x.message;
+          $('#s-erro').hidden = false;
+        }
+      };
+    } else {
+      d.innerHTML = `${fechar}<h2>Verificação em duas etapas</h2><p class="sub">Protege o acesso da equipe mesmo que a senha vaze. Você vai precisar de um app autenticador (Google Authenticator, Microsoft Authenticator, 1Password, Authy…).</p><button class="btn" id="s-on">Começar</button>`;
+      $('#s-on').onclick = async () => {
+        try {
+          const r = await api('POST', '/v1/auth/2fa/setup');
+          d.innerHTML = `${fechar}<h2>Ativar 2 etapas</h2><ol><li>No app autenticador, adicione uma conta por <b>chave</b> e digite esta chave:<p><code style="font-size:1.05rem;word-break:break-all">${esc(r.secret.replace(/(.{4})/g, '$1 ').trim())}</code></p><p class="sub">No celular, <a href="${esc(r.uri)}">toque aqui para abrir direto no app</a>.</p></li><li>Digite o código de 6 dígitos que o app mostrar:<input id="s-cod" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></li></ol><p class="erro" id="s-erro" hidden></p><button class="btn" id="s-ok">Confirmar e ativar</button>`;
+          $('#d-x').onclick = () => ($('#det').hidden = true);
+          $('#s-ok').onclick = async () => {
+            try {
+              const e = await api('POST', '/v1/auth/2fa/enable', { code: $('#s-cod').value.trim() });
+              tem2fa = true;
+              d.innerHTML = `${fechar}<h2>2 etapas ativadas</h2><p><b>Guarde estes códigos de recuperação.</b> Cada um vale uma vez e é a única saída se você perder o celular. Eles não aparecem de novo.</p><pre style="font-size:1.05rem;line-height:1.7">${e.recovery.map(esc).join('\n')}</pre><button class="btn ghost" id="s-cp">Copiar</button>`;
+              $('#d-x').onclick = () => ($('#det').hidden = true);
+              $('#s-cp').onclick = () => navigator.clipboard.writeText(e.recovery.join('\n')).then(() => toast('Códigos copiados'));
+            } catch (x) {
+              $('#s-erro').textContent = x.message;
+              $('#s-erro').hidden = false;
+            }
+          };
+        } catch (x) {
+          toast(x.message);
+        }
+      };
+    }
+    $('#d-x').onclick = () => ($('#det').hidden = true);
+  }
+  $('#seg2fa').onclick = seg;
+  if (tok) api('GET', '/v1/me').then(m => (m.cm ? (tem2fa = !!m.totp, $('#quem').textContent = m.email, abrir()) : sair())).catch(sair);
 })();

@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import worker from '../src/index.js';
+import worker, { totpGera } from '../src/index.js';
 import { createD1 } from '../src/d1shim.js';
 import { toRows, fromRows } from '../src/model.js';
 
-const sql = ['0001_init', '0002_account_kind', '0003_household', '0004_household_lists', '0005_admin', '0006_biz'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
+const sql = ['0001_init', '0002_account_kind', '0003_household', '0004_household_lists', '0005_admin', '0006_biz', '0007_totp'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
 const app = JSON.parse(readFileSync(new URL('../fixtures/app-db.json', import.meta.url), 'utf8'));
 const mk = () => ({ DB: createD1([sql]), DEV: '1', AUTH_PEPPER: 'p', ALLOWED_ORIGIN: 'https://app.exemplo.com', BILLING_WEBHOOK_SECRET: 'segredo' });
 const call = async (env, method, path, { token, body, headers } = {}) => {
@@ -424,4 +424,51 @@ test('negócio: dois sócios com CNPJs diferentes veem receitas e despesas do ME
   assert.equal((await call(env, 'GET', '/v1/household', { token: ana.token })).body.household, null);
   assert.equal((await call(env, 'POST', '/v1/biz/leave', { token: bia.token })).status, 200);
   assert.equal((await call(env, 'GET', '/v1/biz/feed', { token: bia.token })).status, 404);
+});
+
+// ---------------------------------------------------------------- verificação em duas etapas (TOTP)
+test('2FA: só a equipe ativa; login exige o código, recusa reuso, aceita recuperação uma vez e trava após 5 erros', async () => {
+  const env = mkp({ SIGNUP_EMAILS: 'cm@x.com,cli@x.com', CM_EMAILS: 'cm@x.com' });
+  const reg = email => call(env, 'POST', '/v1/auth/register', { body: { email, password: 'senhaforte1' } });
+  const cm = (await reg('cm@x.com')).body, cli = (await reg('cli@x.com')).body;
+  assert.equal(cm.user.totp, false);
+  assert.equal((await call(env, 'POST', '/v1/auth/2fa/setup', { token: cli.token })).status, 403);          // cliente comum não ativa
+  const st = await call(env, 'POST', '/v1/auth/2fa/setup', { token: cm.token }); assert.equal(st.status, 200); assert.match(st.body.uri, /^otpauth:\/\/totp\//);
+  assert.equal((await call(env, 'POST', '/v1/auth/2fa/enable', { token: cm.token, body: { code: '000000' } })).status, 401);
+  const en = await call(env, 'POST', '/v1/auth/2fa/enable', { token: cm.token, body: { code: await totpGera(st.body.secret) } });
+  assert.equal(en.status, 200); assert.equal(en.body.recovery.length, 8);
+  const login = (body) => call(env, 'POST', '/v1/auth/login', { body: { email: 'cm@x.com', password: 'senhaforte1', ...body } });
+  assert.equal((await login({})).body.error, 'totp_required');                                              // senha certa, falta o código
+  assert.equal((await login({ totp: '123456' })).status, 401);
+  // o código de agora já foi usado no ativar: precisa esperar o próximo período (simulado atrasando o último aceito)
+  env.DB.raw.prepare('UPDATE users SET totp_last = 0 WHERE email = ?').run('cm@x.com');
+  const ok = await login({ totp: await totpGera(st.body.secret) }); assert.equal(ok.status, 200); assert.equal(ok.body.user.totp, true);
+  assert.equal((await login({ totp: await totpGera(st.body.secret) })).status, 401);                         // reuso do mesmo código
+  const rec = en.body.recovery[0];
+  assert.equal((await login({ totp: rec })).status, 200);                                                    // código de recuperação funciona
+  assert.equal((await login({ totp: rec })).status, 401);                                                    // ...mas só uma vez
+  // trava: 5 erros e nem o código certo entra
+  for (let i = 0; i < 5; i++) await login({ totp: '999999' });
+  env.DB.raw.prepare('UPDATE users SET totp_last = 0 WHERE email = ?').run('cm@x.com');
+  assert.equal((await login({ totp: await totpGera(st.body.secret) })).status, 429);
+});
+
+test('2FA: REQUIRE_CM_2FA bloqueia a administração da equipe sem 2FA, e libera depois de ativar', async () => {
+  const env = mkp({ SIGNUP_EMAILS: 'cm@x.com', CM_EMAILS: 'cm@x.com', REQUIRE_CM_2FA: '1' });
+  const cm = (await call(env, 'POST', '/v1/auth/register', { body: { email: 'cm@x.com', password: 'senhaforte1' } })).body;
+  const r = await call(env, 'GET', '/v1/admin/users', { token: cm.token }); assert.equal(r.status, 403); assert.equal(r.body.error, 'totp_setup_required');
+  const st = await call(env, 'POST', '/v1/auth/2fa/setup', { token: cm.token }); assert.equal(st.status, 200);      // o setup continua acessível
+  await call(env, 'POST', '/v1/auth/2fa/enable', { token: cm.token, body: { code: await totpGera(st.body.secret) } });
+  const tk = (await (async () => { env.DB.raw.prepare('UPDATE users SET totp_last = 0 WHERE email = ?').run('cm@x.com'); return call(env, 'POST', '/v1/auth/login', { body: { email: 'cm@x.com', password: 'senhaforte1', totp: await totpGera(st.body.secret) } }); })()).body.token;
+  assert.equal((await call(env, 'GET', '/v1/admin/users', { token: tk })).status, 200);
+  // desativar exige senha e código
+  env.DB.raw.prepare('UPDATE users SET totp_last = 0 WHERE email = ?').run('cm@x.com');
+  assert.equal((await call(env, 'POST', '/v1/auth/2fa/disable', { token: tk, body: { password: 'errada123', code: await totpGera(st.body.secret) } })).status, 401);
+});
+
+test('2FA: o TOTP bate com os vetores do RFC 6238', async () => {
+  const seg = 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ';              // "12345678901234567890" em base32
+  assert.equal(await totpGera(seg, 59e3), '287082');
+  assert.equal(await totpGera(seg, 1111111109e3), '081804');
+  assert.equal(await totpGera(seg, 1234567890e3), '005924');
 });
