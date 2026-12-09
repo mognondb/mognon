@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 128; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 130; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -2552,6 +2552,17 @@
       sobra = Math.max(0, mm.r - mm.d),
       aperta = mens > 0 && sobra > 0 && mens > sobra,
       venc = L.filter(o => o.mi.venc).length;
+    /* ligação com a projeção: sobra prevista no fim do mês e reserva de emergência de 6 meses de gastos */
+    let proj = null;
+    try {
+      if (db.accounts.length) proj = ritmoDados();
+    } catch (e) {}
+    const guardaRes = db.accounts.filter(a => a.tipo === 'poupanca').reduce((x, a) => x + saldo(a), 0) + db.invest.filter(i => i.tipo === 'Renda fixa' || i.tipo === 'Fundos').reduce((x, i) => x + i.atual, 0),
+      temRes = db.goals.some(g => /reserva|emerg/i.test(g.nome)),
+      alvoRes = mm.d * 6,
+      mesesRes = mm.d > 0 ? guardaRes / mm.d : 0;
+    const resCard = mm.d > 0 ? `<div class="card goal"><div class="head"><div><b>Reserva de emergência ideal</b><div class="small muted">6 meses das suas despesas médias (${brl(mm.d)}/mês)</div></div><div class="pct">${Math.round(Math.min(100, (guardaRes / alvoRes) * 100))}%</div></div><div class="bar"><i style="width:${Math.min(100, (guardaRes / alvoRes) * 100)}%"></i></div><div class="foot"><div class="small"><b>${brl(guardaRes)}</b> <span class="muted">em poupança, renda fixa e fundos · cobre ${mesesRes.toFixed(1).replace('.', ',')} ${mesesRes >= 1.05 || mesesRes < 0.95 ? 'meses' : 'mês'}</span></div>${temRes ? '' : `<button class="btn sm" data-act="resmeta" data-alvo="${Math.round(alvoRes)}">Criar meta</button>`}</div>${guardaRes >= alvoRes ? '<div class="gl"><span class="orc-pill ok">Reserva completa</span></div>' : `<div class="gl"><span class="small muted">Faltam ${brl(alvoRes - guardaRes)} para os 6 meses</span></div>`}</div>` : '';
+    const projTxt = proj && mens > 0 ? `<div class="plh-f" style="margin-top:10px"><span>${proj.fim > 0 ? `Pela projeção, o mês fecha com <b>${brl(proj.fim)}</b> de sobra${proj.fim >= mens ? ': dá para aportar as metas deste mês.' : `: cobre ${Math.round((proj.fim / mens) * 100)}% do aporte do mês.`}` : 'Pela projeção, o mês fecha sem sobra: ajuste os gastos antes de aportar.'}</span></div>` : '';
     const hero = db.goals.length
       ? plHero(
           'Guardado nas metas',
@@ -2560,11 +2571,12 @@
             ? `Para cumprir os prazos, guarde cerca de <b>${brl(mens)}</b> por mês${aperta ? `. Isso passa da sua sobra média (${brl(sobra)}): revise algum prazo.` : sobra > 0 ? `, o que cabe na sua sobra média de ${brl(sobra)}.` : '.'}${venc ? ` ${venc} meta${venc > 1 ? 's' : ''} com prazo vencido.` : ''}`
             : 'Todas as metas concluídas. Que tal criar a próxima?',
           aperta || venc ? 'warn' : '',
-          `<div class="plbar"><i style="width:${alvo ? Math.min(100, (guard / alvo) * 100) : 0}%"></i></div><div class="plh-f"><span>${Math.round(alvo ? (guard / alvo) * 100 : 0)}% de ${brl(alvo)}</span></div>`
+          `<div class="plbar"><i style="width:${alvo ? Math.min(100, (guard / alvo) * 100) : 0}%"></i></div><div class="plh-f"><span>${Math.round(alvo ? (guard / alvo) * 100 : 0)}% de ${brl(alvo)}</span></div>${projTxt}`
         )
       : '';
     return (
       hero +
+      resCard +
       L.map(({ g, mi }) => {
         const p = Math.min(100, (g.atual / g.alvo) * 100),
           st = mi.ok
@@ -3062,9 +3074,13 @@
     };
   }
 
-  function newGoal() {
+  function newGoal(pre) {
     sheet(`<h3>Nova meta<button data-act="close">×</button></h3><div class="field"><label>Nome</label><input id="g-nome" placeholder="Ex.: Troca de notebook"></div>
     <div class="field"><label>Valor alvo</label><input class="amount" id="g-alvo" inputmode="decimal" placeholder="0,00"></div><div class="field"><label>Prazo</label><input id="g-prazo" placeholder="Ex.: jun/2027"></div><div class="actions"><button class="btn" id="g-ok">Criar meta</button></div>`);
+    if (pre) {
+      $('#g-nome').value = pre.nome;
+      $('#g-alvo').value = String(Math.round(pre.alvo)).replace('.', ',');
+    }
     $('#g-ok').onclick = () => {
       const alvo = num($('#g-alvo').value),
         nome = $('#g-nome').value.trim();
@@ -7516,6 +7532,34 @@
     const k = relMeses();
     return `${mesAno(k[0])} a ${mesAno(k[k.length - 1])}`;
   };
+  /* O que mudou: categorias que mais subiram e caíram frente ao mês anterior (até o mesmo dia) */
+  function mudouDados() {
+    const lim = mesCur() ? pad(today.getDate()) : '99',
+      k = ymKey(ym.y, ym.m),
+      soma = l => {
+        const o = {};
+        l.filter(t => t.valor < 0 && !t.previsto).forEach(t => (o[t.cat] = (o[t.cat] || 0) + Math.abs(eff(t))));
+        return o;
+      },
+      a = soma(scope().filter(t => t.data.slice(0, 7) === k && t.data.slice(8, 10) <= lim && isFlux(t))),
+      b = soma(mesAnt());
+    const l = [...new Set([...Object.keys(a), ...Object.keys(b)])].map(id => ({ id, a: a[id] || 0, b: b[id] || 0, dif: (a[id] || 0) - (b[id] || 0) })).filter(x => Math.abs(x.dif) >= 20);
+    return { k, subiu: l.filter(x => x.dif > 0).sort((x, y) => y.dif - x.dif).slice(0, 3), caiu: l.filter(x => x.dif < 0).sort((x, y) => x.dif - y.dif).slice(0, 3) };
+  }
+  ACT.mudcat = (b, d) => {
+    const lim = mesCur() ? pad(today.getDate()) : '99',
+      k = ymKey(ym.y, ym.m),
+      l = scope().filter(t => isFlux(t) && t.cat === d.id && t.valor < 0 && ((t.data.slice(0, 7) === k && t.data.slice(8, 10) <= lim) || (d.ant && mesAnt().includes(t))));
+    const cur = l.filter(t => t.data.slice(0, 7) === k);
+    listaSheet(`${catOf(d.id).nome} em ${MESES[ym.m]}`, `${cur.length} lançamento${cur.length === 1 ? '' : 's'} · ${brl(cur.reduce((x, t) => x + Math.abs(eff(t)), 0))}. Toque em um para editar.`, cur);
+    skipRender = true;
+  };
+  function mudouCard() {
+    const m = mudouDados();
+    if (!m.subiu.length && !m.caiu.length) return '';
+    const lin = (x, up) => `<div class="item" data-act="mudcat" data-id="${x.id}"><div class="dot" style="background:${catOf(x.id).cor || 'var(--olive-dark)'}"></div><div class="mid"><b>${esc(catOf(x.id).nome)}</b><span>${brl(x.b)} → ${brl(x.a)}${x.b > 0 ? ` (${x.dif > 0 ? '+' : ''}${Math.round((x.dif / x.b) * 100)}%)` : ' (novo)'}</span></div><div class="val ${up ? 'neg' : 'pos'}">${x.dif > 0 ? '+' : '−'}${brl(Math.abs(x.dif))}</div></div>`;
+    return `<div class="card"><h3>O que mudou <small>vs. mês anterior${mesCur() ? ' até o mesmo dia' : ''}</small></h3>${m.subiu.length ? `<div class="small muted" style="margin:4px 0">Gastaram mais</div>${m.subiu.map(x => lin(x, true)).join('')}` : ''}${m.caiu.length ? `<div class="small muted" style="margin:8px 0 4px">Gastaram menos</div>${m.caiu.map(x => lin(x, false)).join('')}` : ''}</div>`;
+  }
   SUBS.rel = () => {
     const d = relDados();
     return `<h3 style="margin-bottom:10px">Relatórios</h3>${segv(
@@ -7530,6 +7574,7 @@
     )}
     <div class="chips">${[3, 6, 12].map(n => `<button class="chip ${relN === n ? 'on' : ''}" data-act="reln" data-n="${n}">${n} meses</button>`).join('')}</div>
     <div class="card" style="padding:12px 8px;margin-top:6px"><h3 style="padding:0 8px">${d.titulo} <small>${periodoTxt()}</small></h3><div class="rtw">${tabelaH(d)}</div></div>
+    ${mudouCard()}
     <div class="actions" style="margin-bottom:10px"><button class="btn" data-act="relcsv">Exportar para Excel (CSV)</button><button class="btn ghost" data-act="relpdf">Gerar PDF</button></div>
     <div class="actions"><button class="btn ghost" data-act="lancsv">Exportar todos os lançamentos</button><button class="btn gold" data-act="diag">Enviar à CM</button></div>
     <p class="small muted" style="margin-top:10px">Os valores seguem a mesma regra do painel: transferências e pagamentos de fatura não entram como despesa, e compras parceladas pesam pela parcela de cada mês.</p>`;
@@ -10602,6 +10647,7 @@
       skipRender = true;
       return;
     } else if (a === 'newgoal') return newGoal();
+    else if (a === 'resmeta') return newGoal({ nome: 'Reserva de emergência', alvo: +d.alvo });
     else if (a === 'custom') return customSheet();
     else if (a === 'ctab') return customSheet(d.t);
     else if (a === 'wtoggle' || a === 'wup' || a === 'wdown' || a === 'wreset') {
