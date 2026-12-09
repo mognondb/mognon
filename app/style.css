@@ -4291,3 +4291,11 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .plprox:first-of-type{margin-top:12px}
 .plprox span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .plver{margin-top:8px;font-size:.8rem;font-weight:700;cursor:pointer;text-align:right}
+
+/* ---- Gastos diários v114 ---- */
+.rtx{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid rgba(128,128,128,.14)}
+.rtx .mid{min-width:0;flex:1}
+.rtx .mid b{display:block;font-size:.88rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtx .mid span{font-size:.74rem;color:var(--muted)}
+.rtx .rv{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-weight:700;font-size:.88rem}
+.rtx .rv .btn{padding:4px 10px;font-size:.7rem;font-weight:600;white-space:nowrap}
