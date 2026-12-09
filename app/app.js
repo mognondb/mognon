@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 146; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 147; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -4292,15 +4292,22 @@
       contrato: src && src.contrato ? src.contrato : ''
     };
     /* vínculo com uma conta recorrente/parcelada que ainda existe (se ela foi apagada, o lançamento fica livre) */
-    const vinculoVivo = !!(
-      t &&
-      ((t.rec && !t.recq && db.recorr.some(r => r.id === t.rec)) ||
-        (t.divida && !t.parc && db.dividas.some(d => d.id === t.divida)))
-    );
-    const rcAtivo = () => !S.forma.startsWith('c:') && S.tipo !== 'transf' && S.tipo !== 'ini' && !vinculoVivo;
+    const ligadoA = () => {
+      if (!t || S.desvinc) return null;
+      if (t.rec && !t.recq) {
+        const r = db.recorr.find(x => x.id === t.rec);
+        if (r) return { nome: r.nome, tipo: 'recorrência' };
+      }
+      if (t.divida && !t.parc) {
+        const d = db.dividas.find(x => x.id === t.divida);
+        if (d) return { nome: d.nome, tipo: 'parcelamento' };
+      }
+      return null;
+    };
+    const rcAtivo = () => !S.forma.startsWith('c:') && S.tipo !== 'transf' && S.tipo !== 'ini' && !ligadoA();
     let rcFut = 0;
     const pushTx = obj => {
-      if (t && !vinculoVivo && ((t.rec && !t.recq) || (t.divida && !t.parc))) {
+      if (t && !ligadoA() && ((t.rec && !t.recq) || (t.divida && !t.parc))) {
         delete obj.rec;
         delete obj.divida;
         delete obj.recMes;
@@ -4461,7 +4468,7 @@
           ? `<div class="field"><label>Data da compra</label><input type="date" id="f-data" value="${S.data}"></div><div class="prevbox" id="prev"></div>`
           : `<div class="two"><div class="field"><label>Data do lançamento</label><input type="date" id="f-lanc" value="${S.lanc || ''}"></div><div class="field"><label>Vencimento <small class="muted">(opcional)</small></label><input type="date" id="f-venc" value="${S.venc || ''}"></div></div><label class="chk" style="margin:0 0 10px"><input type="checkbox" id="f-pago" ${S.pago ? 'checked' : ''}> ${S.tipo === 'in' ? 'Já recebi este valor' : 'Já paguei esta despesa'}</label>${S.pago ? `<div class="field"><label>${S.tipo === 'in' ? 'Data do recebimento' : 'Data do pagamento'}</label><input type="date" id="f-data" value="${S.data || S.lanc || ''}"></div>` : ''}<div class="small muted" id="f-dh" style="margin:-4px 0 10px">${dicaDatas()}</div>`
       }
-      ${rcOn ? rcHtml('rc', S.rc, S.tipo === 'out', S.data, num(S.val)) : ''}<div class="field"><label>Tags (separadas por vírgula)</label><input id="f-tags" placeholder="Ex.: trabalho, viagem, família" value="${esc(S.tags)}"></div>${dividir}
+      ${rcOn ? rcHtml('rc', S.rc, S.tipo === 'out', S.data, num(S.val)) : ligadoA() && S.tipo !== 'transf' && S.tipo !== 'ini' && !S.forma.startsWith('c:') ? `<div class="rcbox"><div class="small muted">Este lançamento é a baixa de ${ligadoA().tipo === 'parcelamento' ? 'um' : 'uma'} ${ligadoA().tipo} (<b>${esc(ligadoA().nome)}</b>), por isso não dá para repeti-lo ou parcelá-lo aqui.</div><button type="button" class="btn ghost sm" id="f-desv" style="margin-top:8px">Desvincular para repetir todo mês</button><div class="small muted" style="margin-top:4px">Ao desvincular, esse mês de ${esc(ligadoA().nome)} volta a aparecer como previsto.</div></div>` : ''}<div class="field"><label>Tags (separadas por vírgula)</label><input id="f-tags" placeholder="Ex.: trabalho, viagem, família" value="${esc(S.tags)}"></div>${dividir}
       <div class="field"><label>Comprovante</label>${S.anexo ? `<div class="anx"><span>${ICON.clip} ${esc(S.anexo.nome)}</span><button type="button" class="btn sm ghost" id="an-ver">Ver</button><button type="button" class="btn sm danger" id="an-del">Remover</button></div>` : '<input type="file" id="an-file" accept="image/*,application/pdf">'}</div>`;
       }
       const extras = !editing
@@ -4622,6 +4629,13 @@
             draw();
           };
       });
+      const fdesv = $('#f-desv');
+      if (fdesv)
+        fdesv.onclick = () => {
+          capture();
+          S.desvinc = true;
+          draw();
+        };
       const fpad = $('#f-pad');
       if (fpad)
         fpad.onclick = () => {
