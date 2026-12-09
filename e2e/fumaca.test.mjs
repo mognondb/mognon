@@ -142,3 +142,27 @@ test('despesa com vencimento e sem pagamento vira conta a pagar e só baixa o sa
   assert.deepEqual(erros, []);
   await c.close();
 });
+
+test('lançamento ligado a uma recorrência apagada volta a poder repetir todo mês', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.click('#fab'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[data-act=quick][data-tipo=out]').click()); await p.waitForTimeout(400);
+  await p.fill('#f-val', '90'); await p.fill('#f-desc', 'Seguro do carro');
+  await p.click('#sheet .btn:not(.ghost):not(.sm)'); await p.waitForTimeout(500);
+  const id = await p.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('cm-financas-proto-v4')), t = db.tx.find(x => x.desc === 'Seguro do carro');
+    t.rec = 'r-apagada'; t.recMes = t.data.slice(0, 7); localStorage.setItem('cm-financas-proto-v4', JSON.stringify(db)); return t.id;
+  });
+  await p.reload(); await p.waitForTimeout(900);
+  await p.evaluate(() => document.querySelectorAll('#tabs button')[1].click()); await p.waitForTimeout(300);
+  await p.evaluate(i => { const x = document.querySelector(`[data-act=edit][data-id="${i}"]`); if (x) x.click(); }, id);
+  await p.waitForTimeout(400);
+  assert.ok(await p.locator('#rc-rep').count(), 'a opção Repete todo mês deve aparecer');
+  assert.deepEqual(erros, []);
+  await c.close();
+});

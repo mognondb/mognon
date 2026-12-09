@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 141; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 142; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -4177,13 +4177,20 @@
       parts: src && src.parts ? src.parts.map(p => ({ cat: p.cat, valor: br(p.valor) })) : [],
       contrato: src && src.contrato ? src.contrato : ''
     };
-    const rcAtivo = () =>
-      !S.forma.startsWith('c:') &&
-      S.tipo !== 'transf' &&
-      S.tipo !== 'ini' &&
-      !(t && ((t.rec && !t.recq) || (t.divida && !t.parc)));
+    /* vínculo com uma conta recorrente/parcelada que ainda existe (se ela foi apagada, o lançamento fica livre) */
+    const vinculoVivo = !!(
+      t &&
+      ((t.rec && !t.recq && db.recorr.some(r => r.id === t.rec)) ||
+        (t.divida && !t.parc && db.dividas.some(d => d.id === t.divida)))
+    );
+    const rcAtivo = () => !S.forma.startsWith('c:') && S.tipo !== 'transf' && S.tipo !== 'ini' && !vinculoVivo;
     let rcFut = 0;
     const pushTx = obj => {
+      if (t && !vinculoVivo && ((t.rec && !t.recq) || (t.divida && !t.parc))) {
+        delete obj.rec;
+        delete obj.divida;
+        delete obj.recMes;
+      }
       if (rcAtivo()) {
         if (t) {
           quebraLimpaDiv([t]);
