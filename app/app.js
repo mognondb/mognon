@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 116; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 117; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -2008,12 +2008,35 @@
     skipRender = true;
   };
   /* gesto: arrastar a linha para a esquerda abre as ações rápidas do lançamento */
+  /* pular só esta ocorrência de uma conta recorrente (dívidas parceladas não podem ser puladas) */
+  const podePular = oid => {
+    const [, rid] = String(oid).split('|');
+    return String(oid).startsWith('rec|') && db.recorr.some(r => r.id === rid);
+  };
+  ACT.pularmes = (b, d) => {
+    const [, rid, key] = String(d.id).split('|'),
+      r = db.recorr.find(x => x.id === rid);
+    if (!r) return;
+    r.pulos = [...new Set([...(r.pulos || []), key])];
+    save();
+    closeSheet();
+    toast(`${r.nome} pulada em ${mesAno(key)}. Restaure em Planejar → Agenda → recorrências.`);
+  };
+  ACT.restaurames = (b, d) => {
+    const r = db.recorr.find(x => x.id === d.id);
+    if (!r) return;
+    r.pulos = (r.pulos || []).filter(k => k !== d.k);
+    if (!r.pulos.length) delete r.pulos;
+    save();
+    closeSheet();
+    toast('Mês restaurado');
+  };
   function acoesRapidas(id) {
     const t = db.tx.find(x => x.id === id),
       prev = !t && /\|/.test(id);
     if (!t && !prev) return;
     sheet(`<h3>${esc(t ? t.desc : 'Lançamento previsto')}<button data-act="close">×</button></h3><div class="mlist">
-      ${prev ? `<button class="mrow" data-act="confirmrec" data-id="${id}"><span class="tx"><b>Pagar ou receber agora</b></span></button>` : ''}
+      ${prev ? `<button class="mrow" data-act="confirmrec" data-id="${id}"><span class="tx"><b>Pagar ou receber agora</b></span></button>${podePular(id) ? `<button class="mrow" data-act="pularmes" data-id="${id}"><span class="tx"><b>Pular este mês</b><small>Tira só esta ocorrência, a recorrência continua</small></span></button>` : ''}` : ''}
       ${t ? `<button class="mrow" data-act="edit" data-id="${id}"><span class="tx"><b>Editar</b></span></button>
       <button class="mrow" data-act="txqcat" data-id="${id}"><span class="tx"><b>Mudar categoria</b></span></button>
       ${!t.transf && !t.parc && !t.conc && !t.fatura ? `<button class="mrow" data-act="txdup" data-id="${id}"><span class="tx"><b>Duplicar para hoje</b></span></button>` : ''}
@@ -3158,6 +3181,7 @@
     db.recorr.forEach(r => {
       if (r.inicio && key < r.inicio.slice(0, 7)) return;
       if (r.fim && key > r.fim.slice(0, 7)) return;
+      if ((r.pulos || []).includes(key) && !db.tx.some(t => t.rec === r.id && t.recMes === key)) return;
       out.push({
         id: `rec|${r.id}|${key}`,
         r,
@@ -3696,6 +3720,7 @@
       <div class="field"><label>Conta</label><select id="r-conta">${accOpts(r ? r.conta : db.accounts[0].id)}</select></div>
       <div class="two"><div class="field"><label>Começa em</label><input type="month" id="r-ini" value="${r ? r.inicio.slice(0, 7) : curKey()}"></div><div class="field"><label>Termina em (opcional)</label><input type="month" id="r-fim" value="${r && r.fim ? r.fim.slice(0, 7) : ''}"></div></div>
       <label class="chk"><input type="checkbox" id="r-var" ${r && r.variavel ? 'checked' : ''}> O valor varia todo mês (energia, água...)</label>
+      ${r && (r.pulos || []).length ? `<div class="small muted" style="margin:10px 0 4px">Meses pulados</div>${r.pulos.map(k => `<div class="mcr"><span>${mesAno(k)}</span><button class="btn ghost sm" data-act="restaurames" data-id="${r.id}" data-k="${k}">Restaurar</button></div>`).join('')}` : ''}
       <div class="actions">${r ? '<button class="btn danger" id="r-del">Excluir</button>' : ''}<button class="btn" id="r-ok">Salvar</button></div>`);
       $('#seg').onclick = e => {
         const b = e.target.closest('button');
@@ -3746,7 +3771,7 @@
     sheet(`<h3>${isIn ? 'Confirmar recebimento' : 'Confirmar pagamento'}<button data-act="close">×</button></h3><p class="muted">${esc(t.desc)} · previsto para ${fmtD(o.data)}</p>
     <div class="field"><label>Valor ${o.r && o.r.variavel ? '(informe o valor real da conta)' : ''}</label><input class="amount" id="cf-val" inputmode="decimal" value="${String(Math.abs(t.valor)).replace('.', ',')}"></div>
     <div class="field"><label>${isIn ? 'Conta de destino' : 'Pago com a conta'}</label><select id="cf-conta">${accOpts(t.conta)}</select></div><div class="field"><label>Data</label><input type="date" id="cf-data" value="${TODAY}"></div>
-    <div class="actions"><button class="btn ${isIn ? '' : 'gold'}" id="cf-ok">${isIn ? 'Confirmar recebimento' : 'Confirmar pagamento'}</button></div>`);
+    <div class="actions"><button class="btn ${isIn ? '' : 'gold'}" id="cf-ok">${isIn ? 'Confirmar recebimento' : 'Confirmar pagamento'}</button></div>${podePular(oid) ? `<button class="btn ghost sm" style="width:100%;margin-top:8px" data-act="pularmes" data-id="${oid}">Pular este mês</button>` : ''}`);
     $('#cf-val').focus();
     $('#cf-ok').onclick = () => {
       const v = num($('#cf-val').value);
