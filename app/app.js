@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 104; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 105; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -148,6 +148,7 @@
     { id: 'mei_venda', nome: 'MEI · Venda de produtos', cor: '#3f8a9a', tipo: 'in', mei: true },
     { id: 'mei_outrar', nome: 'MEI · Outras receitas do negócio', cor: '#6aa3b0', tipo: 'in', mei: true },
     { id: 'mei_ret', nome: 'MEI · Retirada de lucro', cor: '#5b8a9a', tipo: 'in', mei: true },
+    { id: 'mei_retsai', nome: 'MEI · Retirada de lucro (para a conta pessoal)', cor: '#5b8a9a', tipo: 'out', mei: true, g: 'Retirada de lucro' },
     { id: 'mei_insumos', nome: 'MEI · Materiais e insumos', cor: '#8a7a5b', tipo: 'out', mei: true, g: 'Operação' },
     { id: 'mei_merc', nome: 'MEI · Mercadorias para revenda', cor: '#a08a5b', tipo: 'out', mei: true, g: 'Operação' },
     { id: 'mei_terc', nome: 'MEI · Terceiros e freelancers', cor: '#7a6b8a', tipo: 'out', mei: true, g: 'Operação' },
@@ -7605,7 +7606,7 @@
     MEI_SM = 1621,
     MK = () => curKey();
   const meiRev = t => empOf(t) && t.valor > 0 && !t.ret && !t.transf && !t.invest && !t.reemb && !t.fatura;
-  const meiDesp = t => empOf(t) && t.valor < 0 && !t.ret && !t.transf && !t.invest && !t.fatura;
+  const meiDesp = t => empOf(t) && t.valor < 0 && !t.ret && t.cat !== 'mei_retsai' && !t.transf && !t.invest && !t.fatura;
   const meiTx = () => allTx().filter(t => empOf(t));
   const meiContas = () => db.accounts.filter(a => a.mei);
   const cliNome = id => {
@@ -7818,7 +7819,7 @@
       tm = meiTx().filter(t => t.data.slice(0, 7) === mk);
     const rec = tm.filter(meiRev).reduce((s, t) => s + t.valor, 0),
       des = -tm.filter(meiDesp).reduce((s, t) => s + t.valor, 0),
-      ret = -tm.filter(t => t.ret).reduce((s, t) => s + t.valor, 0);
+      ret = -tm.filter(t => t.ret || (t.cat === 'mei_retsai' && t.valor < 0)).reduce((s, t) => s + t.valor, 0);
     const saldoM = meiContas().reduce((s, a) => s + saldo(a), 0),
       dasPend = dasKeys(y).filter(k => k <= mk && dasSt(k) !== 'pago').length * dasVal(),
       livre = Math.max(0, saldoM - dasPend);
