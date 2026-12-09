@@ -54,3 +54,31 @@ test('linhas clicáveis são acessíveis por teclado', async () => {
   const sem = await p.evaluate(() => [...document.querySelectorAll('[data-act]')].filter(e => !['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'LABEL'].includes(e.tagName) && e.getAttribute('role') !== 'button').length);
   assert.equal(sem, 0);
 });
+
+test('busca global encontra lançamentos e telas; excluir pode ser desfeito', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.click('[data-act=gsearch]');
+  await p.fill('#gs-q', 'mercado'); await p.waitForTimeout(200);
+  assert.ok(await p.locator('#gs-r .item').count() > 0, 'deve listar lançamentos');
+  await p.fill('#gs-q', 'imposto'); await p.waitForTimeout(200);
+  assert.ok(await p.locator('#gs-r [data-act=gsgo]').count() > 0, 'deve listar telas');
+  await p.evaluate(() => document.querySelector('#sheet [data-act=close]').click());
+  await p.locator('#tabs button').nth(1).click(); await p.waitForTimeout(300);
+  const cnt = () => p.locator('#view .item[data-act=edit]').count();
+  const n0 = await cnt(); let ok = false;
+  for (let i = 0; i < n0 && !ok; i++) {
+    await p.locator('#view .item[data-act=edit]').nth(i).click(); await p.waitForTimeout(200);
+    const del = p.locator('#f-del, #i-del');
+    if (await del.count()) { await del.first().click(); await p.waitForTimeout(250); ok = await p.locator('[data-act=undo]').count() > 0; }
+    if (!ok) await p.evaluate(() => { const x = document.querySelector('#sheet [data-act=close]'); if (x) x.click(); });
+  }
+  assert.ok(ok, 'excluir deve oferecer Desfazer');
+  assert.equal(await cnt(), n0 - 1);
+  await p.locator('[data-act=undo]').click(); await p.waitForTimeout(250);
+  assert.equal(await cnt(), n0);
+  assert.deepEqual(erros, []);
+});

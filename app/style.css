@@ -4326,3 +4326,5 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 
 /* foco visível para navegação por teclado */
 [role="button"]:focus-visible, .item:focus-visible, .mrow:focus-visible { outline: 2px solid var(--teal, #0f7c86); outline-offset: 2px; border-radius: 12px; }
+
+.toast .tundo { background: transparent; border: 0; color: var(--gold, #f4c46a); font: inherit; font-weight: 700; margin-left: 10px; padding: 2px 4px; cursor: pointer; text-decoration: underline; }
