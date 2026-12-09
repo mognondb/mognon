@@ -11226,7 +11226,38 @@
     if (!l) return;
     sheet(`<h3>Opções da lista<button data-act="close">×</button></h3>
     <div class="field"><label>Nome</label><input id="lo-n" value="${esc(l.nome)}"></div>
-    <div class="actions" style="flex-wrap:wrap"><button class="btn" id="lo-ok">Salvar nome</button>${l.itens.some(i => i.f) ? '<button class="btn ghost" id="lo-clr">Limpar marcados</button>' : ''}<button class="btn danger" id="lo-del">Excluir lista</button></div>`);
+    <div class="actions" style="flex-wrap:wrap"><button class="btn" id="lo-ok">Salvar nome</button>${l.itens.some(i => i.f) ? '<button class="btn ghost" id="lo-clr">Limpar marcados</button>' : ''}<button class="btn danger" id="lo-del">Excluir lista</button></div>
+    ${l.casa ? '' : casaOn() ? '<div class="bloco-casa" style="margin-top:14px"><p class="small muted" style="margin:0 0 8px">Esta lista é só sua. Compartilhe para quem divide a casa com você ver e marcar o que falta.</p><button class="btn ghost" id="lo-sh" style="width:100%">Compartilhar com a casa</button></div>' : '<div class="bloco-casa" style="margin-top:14px"><p class="small muted" style="margin:0 0 8px">Esta lista é só sua e fica neste aparelho. Para dividi-la com quem mora com você, crie ou entre em uma casa.</p><button class="btn ghost" id="lo-casa" style="width:100%">Ir para Casa</button></div>'}`);
+    if ($('#lo-casa'))
+      $('#lo-casa').onclick = () => {
+        closeSheet();
+        tab = 'more';
+        sub = 'casa';
+        goTop = true;
+        render();
+      };
+    if ($('#lo-sh'))
+      $('#lo-sh').onclick = async () => {
+        const agora = Date.now(),
+          mine = db.listas.find(x => x.id === l.id);
+        if (!mine) return;
+        try {
+          const r = await SYNC.req('PUT', '/v1/household/lists/' + encodeURIComponent(l.id), {
+            name: mine.nome,
+            items: (mine.itens || []).map(i => ({ ...i, u: agora }))
+          });
+          listaCasa = [...(listaCasa || []).filter(x => x.id !== r.id), r];
+          listaCasaAt = Date.now();
+          db.listas = db.listas.filter(x => x.id !== l.id);
+          save();
+          listaSel = r.id;
+          closeSheet();
+          render();
+          toast('Lista compartilhada com a casa');
+        } catch (e) {
+          toast('Não foi possível compartilhar agora');
+        }
+      };
     $('#lo-ok').onclick = async () => {
       const nome = $('#lo-n').value.trim();
       if (!nome) return toast('Informe o nome');
