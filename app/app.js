@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 100; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 101; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -1730,7 +1730,9 @@
     skipRender = true;
   };
   function vHome() {
-    const raw = scope().filter(monthOf),
+    const raw = scope()
+        .filter(monthOf)
+        .filter(t => !(meiOn() && empOf(t))),
       l = raw.filter(isFlux),
       P = db.prefs;
     const body =
