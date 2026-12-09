@@ -3995,3 +3995,88 @@ button:focus-visible,
 .cart-alerta .warn {
   color: var(--gold);
 }
+
+#upd {
+  position: fixed;
+  z-index: 99999;
+  left: 0;
+  right: 0;
+  top: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + 14px) 16px 14px;
+  background: linear-gradient(135deg, #c97a1e, #e0952f);
+  color: #fff;
+  box-shadow: 0 10px 34px rgba(201, 122, 30, 0.55);
+  animation:
+    upd-in 0.4s ease-out,
+    upd-pulse 2.2s ease-in-out 0.5s infinite;
+}
+#upd .upd-in {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+#upd .upd-ic {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.22);
+  display: grid;
+  place-items: center;
+}
+#upd .upd-ic svg {
+  width: 24px;
+  height: 24px;
+  stroke: #fff;
+}
+#upd .upd-tx b {
+  display: block;
+  font-size: 1.05rem;
+}
+#upd .upd-tx span {
+  display: block;
+  font-size: 0.85rem;
+  opacity: 0.95;
+}
+#upd .upd-btns {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+#upd .btn {
+  flex: 1;
+  margin: 0;
+  background: #fff;
+  color: #a85f0f;
+  border: 0;
+  font-weight: 700;
+}
+#upd .btn.ghost {
+  flex: 0 0 auto;
+  background: transparent;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+}
+@keyframes upd-in {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes upd-pulse {
+  50% {
+    box-shadow: 0 10px 44px rgba(255, 190, 90, 0.95);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #upd {
+    animation: none;
+  }
+}
+.mrow .tx b small.pro,
+.sugbar b small.pro {
+  display: inline-block !important;
+  width: auto;
+}
