@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 130; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 132; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -3429,6 +3429,8 @@
       if (pj.projetado < 0)
         push('danger', `Saldo projetado negativo no fim do mês: ${brl(pj.projetado)}`, 'agenda');
     }
+    if (!AS && BIZ && BIZ.invites && BIZ.invites.length)
+      push('info', `${esc(BIZ.invites[0].from.handle ? '@' + BIZ.invites[0].from.handle : BIZ.invites[0].from.email)} convidou você para dividir a gestão de um MEI`, 'biz');
     if (!AS && CASA && CASA.invites && CASA.invites.length)
       push(
         'info',
@@ -3946,6 +3948,9 @@
     } else if (g === 'notif') {
       tab = 'more';
       sub = 'notif';
+    } else if (g === 'biz') {
+      tab = 'more';
+      sub = 'biz';
     } else if (g === 'casa') {
       tab = 'more';
       sub = 'pessoas';
@@ -3987,14 +3992,14 @@
     ['Meu dinheiro', ['rel', 'pat', 'saude', 'ir']],
     ['Dia a dia', ['ritmo', 'assin', 'saldia', 'acerto', 'lista']],
     ['Organizar', ['cats', 'regras', 'notif', 'import']],
-    ['Casa e empresa', ['pessoas', 'casa', 'mei']],
+    ['Casa e empresa', ['pessoas', 'casa', 'mei', 'biz']],
     ['Com a CM', ['cm', 'plano', 'clientes']],
     ['Aplicativo', ['conta', 'updcheck', 'seg', 'install']]
   ];
   const MORE_DEMO = ['histsim', 'reset'];
   const MORE_IC = {
     ritmo: 'cal', rel: 'chart', pat: 'wallet', saude: 'heart', ir: 'ir', assin: 'repeat', saldia: 'cal', acerto: 'swap', lista: 'cart',
-    cats: 'tag', regras: 'sliders', notif: 'bell', import: 'upload', pessoas: 'people', casa: 'home', mei: 'brief',
+    cats: 'tag', regras: 'sliders', notif: 'bell', import: 'upload', pessoas: 'people', casa: 'home', mei: 'brief', biz: 'people',
     cm: 'chat', plano: 'star', clientes: 'people', conta: 'user', updcheck: 'refresh', seg: 'lock', install: 'phone'
   };
   const MORE_SUB = {
@@ -9079,6 +9084,103 @@
     () => `<div class="month" style="margin:0 auto 10px;width:max-content"><button data-act="meiano" data-v="-1" aria-label="Ano anterior">${ICON.left}</button><span>${meiAno}</span><button data-act="meiano" data-v="1" aria-label="Próximo ano">${ICON.right}</button></div>
   <div class="card" style="padding:12px 8px"><div class="rtw">${tabelaH(relMei(meiAno))}</div></div><div class="actions"><button class="btn" data-act="meicsv">Exportar receitas (CSV)</button><button class="btn ghost" data-act="meipdf">Gerar PDF</button></div>
   <p class="small muted" style="margin-top:10px">O relatório de receita bruta mensal lista cada recebimento com data, cliente e nota fiscal, e serve de apoio à declaração anual. Guarde também as notas fiscais emitidas.</p>`;
+  /* ---------- Orçamento específico do MEI: limites por categoria de despesa do negócio e meta de lucro ---------- */
+  let meiOrcKey = null;
+  const meiOrcCats = () => ALL_CATS.filter(c => c.mei && c.tipo === 'out' && c.id !== 'mei_retsai');
+  function meiOrcDados(k) {
+    const orc = db.mei.orc || {},
+      tm = meiTx().filter(t => t.data.slice(0, 7) === k),
+      gasto = {};
+    tm.filter(meiDesp).forEach(t => (gasto[t.cat] = (gasto[t.cat] || 0) + Math.abs(eff(t))));
+    const rec = tm.filter(meiRev).reduce((s, t) => s + t.valor, 0),
+      rows = meiOrcCats()
+        .map(c => ({ c, L: +orc[c.id] || 0, g: gasto[c.id] || 0 }))
+        .filter(r => r.L > 0 || r.g > 0)
+        .sort((a, b) => (b.L > 0) - (a.L > 0) || b.g - a.g);
+    const lim = rows.reduce((s, r) => s + r.L, 0),
+      gl = rows.filter(r => r.L > 0).reduce((s, r) => s + r.g, 0),
+      gas = rows.reduce((s, r) => s + r.g, 0);
+    return { k, rows, lim, gl, gas, rec, lucro: rec - gas, meta: +db.mei.metaLucro || 0 };
+  }
+  function meiOrc() {
+    const k = meiOrcKey || curKey(),
+      D = meiOrcDados(k),
+      cur = k === curKey(),
+      resta = D.lim - D.gl,
+      p = D.lim ? Math.min(100, (D.gl / D.lim) * 100) : 0;
+    const nav = `<div class="month" style="margin:0 auto 10px;width:max-content"><button data-act="meiorcm" data-v="-1" aria-label="Mês anterior">${ICON.left}</button><span>${mesAno(k)}</span><button data-act="meiorcm" data-v="1" aria-label="Próximo mês" ${k >= curKey() ? 'disabled' : ''}>${ICON.right}</button></div>`;
+    const topo = D.lim
+      ? plHero(resta < 0 ? 'Passou do orçamento do MEI' : 'Restam no orçamento do MEI', brl(Math.abs(resta)), `Despesas de ${brl(D.gl)} em ${brl(D.lim)} de limite${D.gas > D.gl ? `, mais ${brl(D.gas - D.gl)} em categorias sem limite` : ''}.`, resta < 0 ? 'over' : p > 85 ? 'warn' : 'ok', `<div class="plbar"><i style="width:${p}%"></i></div>`)
+      : `<div class="card"><h3>Orçamento do MEI</h3><p class="small muted" style="margin:4px 0 10px">Defina quanto o negócio pode gastar por mês em cada categoria. Ele é separado do seu orçamento pessoal e só considera as despesas do MEI.</p><button class="btn" data-act="meiorcsug">Sugerir limites pela média dos últimos 3 meses</button></div>`;
+    const metaPct = D.meta ? Math.max(0, Math.min(100, (D.lucro / D.meta) * 100)) : 0;
+    const lucroCard = `<div class="card goal"><div class="head"><div><b>Meta de lucro do mês</b><div class="small muted">Receitas ${brl(D.rec)} − despesas ${brl(D.gas)}</div></div>${D.meta ? `<div class="pct">${Math.round(metaPct)}%</div>` : ''}</div>${D.meta ? `<div class="bar"><i style="width:${metaPct}%"></i></div>` : ''}<div class="foot"><div class="small"><b class="${D.lucro < 0 ? 'neg' : ''}">${brl(D.lucro)}</b> <span class="muted">${D.meta ? 'de ' + brl(D.meta) : 'de lucro até agora'}</span></div><button class="btn sm ghost" data-act="meimeta">${D.meta ? 'Editar meta' : 'Definir meta'}</button></div></div>`;
+    const linhas = D.rows
+      .map(r => {
+        const pc = r.L ? Math.min(100, (r.g / r.L) * 100) : 0,
+          st = !r.L ? ['', 'Sem limite'] : r.g > r.L ? ['over', 'Estourou'] : pc > 85 ? ['warn', 'Perto do limite'] : ['ok', 'No limite'];
+        return `<div class="card goal" data-act="meiorclim" data-id="${r.c.id}" style="cursor:pointer"><div class="head"><div><b>${esc(r.c.nome.replace('MEI · ', ''))}</b><div class="small muted">${r.L ? `limite ${brl(r.L)}` : 'toque para definir um limite'}</div></div><div class="pct">${brl(r.g)}</div></div>${r.L ? `<div class="bar"><i style="width:${pc}%"></i></div>` : ''}<div class="gl"><span class="orc-pill ${st[0]}">${st[1]}</span>${r.L ? `<span class="small">${r.g > r.L ? 'Acima em ' + brl(r.g - r.L) : 'Restam ' + brl(r.L - r.g)}</span>` : ''}</div></div>`;
+      })
+      .join('');
+    return `${nav}${topo}${lucroCard}${linhas}${D.lim ? `<div class="actions" style="margin-top:6px"><button class="btn ghost" data-act="meiorcsug">Sugerir limites pela média</button><button class="btn ghost" data-act="meiorcnovo">Limite em outra categoria</button></div>` : `<button class="btn ghost" style="width:100%" data-act="meiorcnovo">Definir limite por categoria</button>`}`;
+  }
+  ACT.meiorcm = (b, d) => {
+    const k = keyAdd(meiOrcKey || curKey(), +d.v);
+    if (k <= curKey()) meiOrcKey = k;
+  };
+  ACT.meiorclim = (b, d) => {
+    const c = ALL_CATS.find(x => x.id === d.id);
+    if (!c) return;
+    const L = +(db.mei.orc || {})[c.id] || 0;
+    sheet(`<h3>Limite mensal<button data-act="close">×</button></h3><p><b>${esc(c.nome.replace('MEI · ', ''))}</b></p><div class="field"><label>Limite por mês</label><input class="amount" id="mo-v" inputmode="decimal" placeholder="0,00" value="${L ? String(L).replace('.', ',') : ''}"></div><div class="actions">${L ? '<button class="btn ghost danger" id="mo-del">Remover limite</button>' : ''}<button class="btn" id="mo-ok">Salvar</button></div>`);
+    $('#mo-ok').onclick = () => {
+      const v = num($('#mo-v').value);
+      if (!(v > 0)) return toast('Informe o valor do limite');
+      (db.mei.orc = db.mei.orc || {})[c.id] = Math.round(v * 100) / 100;
+      save();
+      closeSheet();
+      render();
+    };
+    if (L)
+      $('#mo-del').onclick = () => {
+        delete db.mei.orc[c.id];
+        save();
+        closeSheet();
+        render();
+      };
+    skipRender = true;
+  };
+  ACT.meiorcnovo = () => {
+    const l = meiOrcCats().filter(c => !((db.mei.orc || {})[c.id] > 0));
+    sheet(`<h3>Em qual categoria?<button data-act="close">×</button></h3><div class="mlist">${l.map(c => `<div class="item" data-act="meiorclim" data-id="${c.id}"><div class="dot" style="background:${c.cor}"></div><div class="mid"><b>${esc(c.nome.replace('MEI · ', ''))}</b></div></div>`).join('') || '<div class="empty">Todas as categorias já têm limite.</div>'}</div>`);
+    skipRender = true;
+  };
+  ACT.meiorcsug = () => {
+    const ks = [1, 2, 3].map(i => keyAdd(curKey(), -i)),
+      tot = {};
+    meiTx().filter(meiDesp).forEach(t => {
+      if (ks.includes(t.data.slice(0, 7))) tot[t.cat] = (tot[t.cat] || 0) + Math.abs(eff(t));
+    });
+    const orc = (db.mei.orc = db.mei.orc || {});
+    let n = 0;
+    Object.keys(tot).forEach(id => {
+      if (tot[id] / 3 < 20 || orc[id] > 0) return;
+      orc[id] = Math.ceil((tot[id] / 3) * 1.1 / 10) * 10;
+      n++;
+    });
+    save();
+    toast(n ? `${n} limite${n > 1 ? 's' : ''} sugerido${n > 1 ? 's' : ''} (média dos últimos 3 meses + 10%)` : 'Sem histórico suficiente para sugerir limites');
+  };
+  ACT.meimeta = () => {
+    sheet(`<h3>Meta de lucro<button data-act="close">×</button></h3><p class="small muted">Quanto o negócio precisa deixar de lucro por mês (receitas menos despesas).</p><div class="field"><label>Lucro mensal desejado</label><input class="amount" id="mm-v" inputmode="decimal" placeholder="0,00" value="${db.mei.metaLucro ? String(db.mei.metaLucro).replace('.', ',') : ''}"></div><div class="actions"><button class="btn" id="mm-ok">Salvar</button></div>`);
+    $('#mm-ok').onclick = () => {
+      const v = num($('#mm-v').value);
+      db.mei.metaLucro = v > 0 ? Math.round(v * 100) / 100 : 0;
+      save();
+      closeSheet();
+      render();
+    };
+    skipRender = true;
+  };
   SUBS.mei = () => {
     if (!isPro()) return meiPaywall();
     if (!meiOn()) return meiIntro();
@@ -9089,11 +9191,12 @@
         ['res', 'Resumo'],
         ['rec', 'Receber'],
         ['cli', 'Clientes'],
+        ['orc', 'Orçamento'],
         ['das', 'DAS'],
         ['rel', 'Relatório']
       ],
       'meiseg'
-    )}${{ res: meiRes, rec: meiRec, cli: meiCli, das: meiDas, rel: meiRel }[meiSeg]()}`;
+    )}${{ res: meiRes, rec: meiRec, cli: meiCli, orc: meiOrc, das: meiDas, rel: meiRel }[meiSeg]()}`;
   };
   WR.mei = () => {
     if (!meiOn()) return '';
@@ -14140,10 +14243,206 @@
       }
     };
   };
+  /* ---------- Negócio compartilhado: MEI em sociedade, cada sócio com o seu CNPJ ---------- */
+  let BIZ = null,
+    bizFeed = null,
+    bizKey = null,
+    bizCarregando = false,
+    bizFeedAt = 0;
+  let bizSup = false; // o servidor já tem o recurso (senão o item nem aparece em Mais)
+  const bizOn = () => REMOTE && !AS && !!(BIZ && BIZ.biz && BIZ.members.some(m => m.me && m.status === 'active'));
+  async function loadBiz() {
+    if (!REMOTE || AS || !SYNC.loggedIn()) return;
+    try {
+      BIZ = await SYNC.req('GET', '/v1/biz');
+      bizSup = true;
+      bizFeed = null;
+      if (!$('#auth')) render();
+    } catch (e) {
+      BIZ = BIZ || null; // servidor ainda sem o recurso: a tela explica
+    }
+  }
+  async function loadBizFeed() {
+    if (bizCarregando || !bizOn()) return;
+    bizCarregando = true;
+    try {
+      bizFeed = await SYNC.req('GET', '/v1/biz/feed');
+    } catch (e) {
+      bizFeed = { members: [], erro: true };
+    }
+    bizFeedAt = Date.now();
+    bizCarregando = false;
+    render();
+  }
+  const bizNome = m => m.nickname || (m.handle ? '@' + m.handle : (m.email || '').split('@')[0]);
+  /* lançamentos dos sócios como linhas planas: receita (valor > 0) e despesa (valor < 0), sem retirada de lucro */
+  function bizItens() {
+    const out = [];
+    if (!bizFeed) return out;
+    bizFeed.members.forEach(m => {
+      const add = t => {
+        if (t.ret || t.cat === 'mei_retsai' || t.cat === 'mei_ret') return;
+        out.push({ ...t, por: m.nome, mid: m.id, meu: m.me, cnpj: m.cnpj, empresa: m.empresa });
+      };
+      m.tx.forEach(add);
+      m.cards.forEach(c =>
+        cardParcelas(
+          c,
+          m.compras.filter(p => p.cartao === c.id)
+        ).forEach(p => {
+          if (!p.sintetico) add(p);
+        })
+      );
+    });
+    return out;
+  }
+  const bizCat = id => {
+    for (const m of bizFeed ? bizFeed.members : []) {
+      const c = (m.cats || []).find(x => x.id === id);
+      if (c) return c;
+    }
+    return ALL_CATS.find(c => c.id === id) || catOf(id) || { nome: id, cor: '#999' };
+  };
+  function bizResumo(key) {
+    const it = bizItens().filter(t => compKey(t) === key),
+      soc = {};
+    (bizFeed ? bizFeed.members : []).forEach(m => (soc[m.id] = { m, rec: 0, des: 0 }));
+    const cats = {};
+    it.forEach(t => {
+      const s = soc[t.mid];
+      if (!s) return;
+      if (t.valor > 0) s.rec += t.valor;
+      else {
+        s.des -= t.valor;
+        cats[t.cat] = (cats[t.cat] || 0) - t.valor;
+      }
+    });
+    const lista = Object.values(soc),
+      rec = lista.reduce((x, s) => x + s.rec, 0),
+      des = lista.reduce((x, s) => x + s.des, 0),
+      orc = {};
+    lista.forEach(s => Object.entries(s.m.orc || {}).forEach(([id, v]) => (orc[id] = (orc[id] || 0) + (+v || 0))));
+    return { it, soc: lista, rec, des, lucro: rec - des, cats, orc, meta: lista.reduce((x, s) => x + (+s.m.metaLucro || 0), 0) };
+  }
+  MORE.push([
+    53,
+    'goto',
+    'data-to="biz"',
+    'brief',
+    'Sócios do MEI',
+    'Receitas e despesas do negócio com mais de um CNPJ',
+    () => REMOTE && !AS && meiOn() && bizSup
+  ]);
+  SUBS.biz = () => {
+    if (!REMOTE || AS)
+      return '<h3>Sócios do MEI</h3><div class="card"><div class="small muted">Para dividir a gestão do negócio com outra pessoa, entre com e-mail e senha. Cada sócio continua com o seu app, o seu CNPJ e as suas contas.</div></div>';
+    const inv = ((BIZ && BIZ.invites) || [])
+      .map(
+        i =>
+          `<div class="item" style="cursor:default"><div class="mid"><b>${esc(i.from.handle ? '@' + i.from.handle : i.from.email)} convidou você</b><span>Para ver juntos as receitas e despesas do negócio</span></div><button class="btn sm" data-act="bizok" data-id="${esc(i.biz_id)}">Aceitar</button><button class="btn sm ghost" data-act="bizno" data-id="${esc(i.biz_id)}">Recusar</button></div>`
+      )
+      .join('');
+    if (!bizOn())
+      return `<h3 style="margin-bottom:6px">Sócios do MEI</h3><p class="small muted" style="margin:0 0 12px">Para dois ou mais MEIs que tocam serviços juntos. Cada sócio tem o seu CNPJ e o seu app. O quadro soma as receitas e despesas do negócio de todos, e ninguém vê as contas pessoais do outro.</p>${inv ? `<div class="card"><h3>Convites</h3>${inv}</div>` : ''}<div class="card"><h3>Convidar um sócio</h3><div class="field"><label>E-mail ou usuário do sócio</label><input id="bz-to" autocapitalize="none" placeholder="ex.: maria@email.com ou @maria"></div><div class="actions"><button class="btn" data-act="bizinvite">Enviar convite</button></div></div>`;
+    if (!bizFeed) {
+      loadBizFeed();
+      return '<h3>Sócios do MEI</h3><div class="small muted">Carregando…</div>';
+    }
+    if (Date.now() - bizFeedAt > 15000) loadBizFeed();
+    const key = bizKey || curKey(),
+      R = bizResumo(key),
+      eu = BIZ.members.find(m => m.me),
+      sh = Object.assign({ detail: true }, eu.share || {}),
+      mx = Math.max(1, ...R.soc.map(s => Math.max(s.rec, s.des)));
+    const nav = `<div class="pjchips" style="margin-bottom:10px"><button class="chip" data-act="bizmes" data-id="${keyAdd(key, -1)}">‹ ${mesAno(keyAdd(key, -1))}</button><button class="chip on">${mesAno(key)}</button>${key < curKey() ? `<button class="chip" data-act="bizmes" data-id="${keyAdd(key, 1)}">${mesAno(keyAdd(key, 1))} ›</button>` : ''}</div>`;
+    const hero = plHero(`Resultado do negócio em ${mesAno(key)}`, brl(R.lucro), `Receitas de <b>${brl(R.rec)}</b> menos despesas de <b>${brl(R.des)}</b>, somando ${R.soc.length} sócio${R.soc.length > 1 ? 's' : ''}${R.meta ? `. Meta de lucro conjunta: ${brl(R.meta)} (${Math.round(Math.max(0, R.lucro / R.meta) * 100)}%).` : '.'}`, R.lucro < 0 ? 'over' : '', '');
+    const socios = R.soc
+      .map(s => {
+        const pr = R.rec ? Math.round((s.rec / R.rec) * 100) : 0;
+        return `<div class="card goal" data-act="bizsoc" data-id="${esc(s.m.id)}" data-k="${key}" style="cursor:pointer"><div class="head"><div><b>${esc(s.m.empresa || s.m.nome)}${s.m.me ? ' (você)' : ''}</b><div class="small muted">${esc(s.m.nome)}${s.m.cnpj ? ' · CNPJ ' + esc(s.m.cnpj) : ''}</div></div><div class="pct ${s.rec - s.des < 0 ? 'neg' : ''}">${brl(s.rec - s.des)}</div></div><div class="bar"><i style="width:${(s.rec / mx) * 100}%"></i></div><div class="gl"><span class="small"><b class="pos">+${brl(s.rec)}</b> receitas${R.rec ? ` · ${pr}% do total` : ''}</span><span class="small"><b class="neg">−${brl(s.des)}</b> despesas</span></div></div>`;
+      })
+      .join('');
+    const ids = [...new Set([...Object.keys(R.cats), ...Object.keys(R.orc).filter(id => R.orc[id] > 0)])].sort((a, b) => (R.cats[b] || 0) - (R.cats[a] || 0)),
+      limTot = ids.reduce((x, id) => x + (R.orc[id] || 0), 0);
+    const orc = ids.length
+      ? `<div class="card"><h3>Despesas e orçamento do negócio${limTot ? ` <small>limite ${brl(limTot)}</small>` : ''}</h3>${ids
+          .map(id => {
+            const c = bizCat(id),
+              g = R.cats[id] || 0,
+              L = R.orc[id] || 0,
+              pc = L ? Math.min(100, (g / L) * 100) : Math.min(100, (g / Math.max(1, R.des)) * 100);
+            return `<div class="gr" data-act="bizcat" data-id="${esc(id)}" data-k="${key}" style="cursor:pointer"><i class="gdot" style="background:${c.cor}"></i><div class="gr-m"><div class="gr-t"><b>${esc(String(c.nome).replace('MEI · ', ''))}</b><span class="${L && g > L ? 'neg' : ''}">${brl(g)}${L ? ' de ' + brl(L) : ''}</span></div><div class="gr-b"><i style="width:${Math.max(3, pc)}%;background:${L && g > L ? 'var(--bad, #c0433b)' : c.cor}"></i></div></div></div>`;
+          })
+          .join('')}</div>`
+      : '';
+    const lanc = `<div class="card"><h3>Lançamentos do negócio</h3>${
+      R.it
+        .slice()
+        .sort((a, b) => b.data.localeCompare(a.data))
+        .slice(0, 60)
+        .map((t, i) => `<div class="item" data-act="bizdet" data-i="${i}" data-m="${key}"><div class="mid"><b>${esc(t.desc || String(bizCat(t.cat).nome).replace('MEI · ', ''))}</b><span>${fmtD(t.data)} · ${esc(t.empresa || t.por)}${t.meu ? ' (você)' : ''}</span></div><div class="val ${t.valor > 0 ? 'pos' : ''}">${t.valor > 0 ? '+' : '−'}${brl(Math.abs(t.valor))}</div></div>`)
+        .join('') || '<div class="empty">Nenhum lançamento do MEI neste mês.</div>'
+    }</div>`;
+    const membros = `<div class="card"><h3>Sócios</h3>${inv}${BIZ.members.map(m => `<div class="item" style="cursor:default"><div class="dot" style="background:var(--olive-dark)">${ini(bizNome(m))}</div><div class="mid"><b>${esc(bizNome(m))}${m.me ? ' (você)' : ''}</b><span>${m.status === 'invited' ? 'Convite pendente' : esc(m.email || 'Sócio ativo')}</span></div></div>`).join('')}<div class="field" style="margin-top:8px"><label>Convidar mais um sócio</label><input id="bz-to" autocapitalize="none" placeholder="e-mail ou @usuário"></div><div class="actions"><button class="btn ghost" data-act="bizinvite">Convidar</button><button class="btn ghost danger" data-act="bizleave">Sair do negócio</button></div></div>
+  <div class="card"><h3>O que eu compartilho</h3><p class="small muted" style="margin:4px 0 8px">Os sócios veem as receitas e despesas do seu MEI (contas e cartões do MEI), com os limites do seu orçamento. Contas pessoais e retiradas de lucro nunca aparecem.</p><div class="field"><label>Como você aparece</label><input id="bz-nick" maxlength="30" placeholder="Seu nome no negócio" value="${esc(eu.nickname || '')}"></div><label class="chk"><input type="checkbox" id="bz-det" ${sh.detail ? 'checked' : ''}> Mostrar a descrição dos lançamentos (senão aparece só a categoria)</label><div class="actions" style="margin-top:10px"><button class="btn" data-act="bizsave">Salvar compartilhamento</button></div></div>`;
+    return `<h3 style="margin-bottom:6px">Sócios do MEI</h3><p class="small muted" style="margin:0 0 10px">Receitas e despesas de todos os CNPJs do negócio, lado a lado.</p>${nav}${hero}${socios}${orc}${lanc}${membros}`;
+  };
+  const bizReq = async (path, body, okMsg, errMsg) => {
+    try {
+      await SYNC.req('POST', path, body);
+      if (okMsg) toast(okMsg);
+    } catch (x) {
+      toast(x.code === 'biz_full' ? 'O negócio já está com o máximo de sócios' : x.code === 'already_in_biz' ? 'Saia do seu negócio atual antes de aceitar' : x.code === 'too_many_invites' ? 'Muitos convites hoje. Tente amanhã.' : errMsg);
+    }
+    loadBiz();
+  };
+  ACT.bizinvite = () => {
+    const to = ($('#bz-to') || {}).value;
+    if (!to || !to.trim()) return toast('Informe o e-mail ou usuário');
+    bizReq('/v1/biz/invite', { to: to.trim() }, 'Convite enviado, se existir uma conta com esse e-mail ou usuário', 'Não foi possível convidar agora');
+  };
+  ACT.bizok = (b, d) => bizReq('/v1/biz/respond', { biz_id: d.id, accept: true }, 'Você entrou no negócio', 'Não foi possível aceitar');
+  ACT.bizno = (b, d) => bizReq('/v1/biz/respond', { biz_id: d.id, accept: false }, 'Convite recusado', 'Não foi possível recusar');
+  ACT.bizleave = () => {
+    if (!confirm('Sair do negócio? Vocês deixam de ver as receitas e despesas um do outro. Os seus dados continuam com você.')) return;
+    bizReq('/v1/biz/leave', {}, 'Você saiu do negócio', 'Não foi possível sair agora');
+  };
+  ACT.bizsave = () =>
+    bizReq('/v1/biz/share', { detail: $('#bz-det').checked, nickname: ($('#bz-nick').value || '').trim() }, 'Compartilhamento salvo', 'Não foi possível salvar agora');
+  ACT.bizmes = (b, d) => {
+    bizKey = d.id;
+  };
+  const bizLinha = t => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(t.desc || String(bizCat(t.cat).nome).replace('MEI · ', ''))}</b><span>${fmtD(t.data)} · ${esc(t.empresa || t.por)}</span></div><div class="val ${t.valor > 0 ? 'pos' : ''}">${t.valor > 0 ? '+' : '−'}${brl(Math.abs(t.valor))}</div></div>`;
+  ACT.bizsoc = (b, d) => {
+    const R = bizResumo(d.k),
+      s = R.soc.find(x => x.m.id === d.id);
+    if (!s) return;
+    const l = R.it.filter(t => t.mid === d.id).sort((a, c) => c.data.localeCompare(a.data));
+    sheet(`<h3>${esc(s.m.empresa || s.m.nome)}<button data-act="close">×</button></h3><p class="small muted" style="margin:0 0 8px">${esc(s.m.nome)}${s.m.cnpj ? ' · CNPJ ' + esc(s.m.cnpj) : ''} · ${mesAno(d.k)}<br>Receitas ${brl(s.rec)} · despesas ${brl(s.des)} · resultado ${brl(s.rec - s.des)}</p><div class="mlist" style="max-height:52vh;overflow:auto">${l.map(bizLinha).join('') || '<div class="empty">Nenhum lançamento neste mês.</div>'}</div>`);
+    skipRender = true;
+  };
+  ACT.bizcat = (b, d) => {
+    const R = bizResumo(d.k),
+      l = R.it.filter(t => t.cat === d.id && t.valor < 0).sort((a, c) => c.data.localeCompare(a.data)),
+      L = R.orc[d.id] || 0,
+      g = R.cats[d.id] || 0;
+    sheet(`<h3>${esc(String(bizCat(d.id).nome).replace('MEI · ', ''))}<button data-act="close">×</button></h3><p class="small muted" style="margin:0 0 8px">${mesAno(d.k)} · gasto ${brl(g)}${L ? ` de ${brl(L)} (soma dos limites dos sócios)` : ''}</p><div class="mlist" style="max-height:52vh;overflow:auto">${l.map(bizLinha).join('') || '<div class="empty">Nenhuma despesa nesta categoria.</div>'}</div>`);
+    skipRender = true;
+  };
+  ACT.bizdet = (b, d) => {
+    const t = bizResumo(d.m).it.sort((a, c) => c.data.localeCompare(a.data)).slice(0, 60)[+d.i];
+    if (!t) return;
+    detSheet(t.desc || String(bizCat(t.cat).nome).replace('MEI · ', ''), [['Valor', (t.valor > 0 ? '+' : '−') + brl(Math.abs(t.valor))], ['Data', fmtD(t.data)], ['Categoria', String(bizCat(t.cat).nome).replace('MEI · ', '')], ['Sócio', t.por], ['Empresa', t.empresa], ['CNPJ', t.cnpj]],
+      t.meu && t.id && db.tx.some(x => x.id === t.id) ? `<button class="btn" style="width:100%;margin-top:10px" data-act="edit" data-id="${t.id}">Abrir no meu extrato</button>` : '');
+  };
   if (REMOTE && !AS) {
     setTimeout(loadCasa, 1500);
+    setTimeout(loadBiz, 1800);
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) loadCasa();
+      if (!document.hidden) {
+        loadCasa();
+        loadBiz();
+      }
     });
   }
   /* ---- Revisão mensal da CM (checklist por competência; a CM edita, o cliente acompanha) ---- */

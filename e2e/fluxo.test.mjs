@@ -96,3 +96,37 @@ test('app nativo: grava o resumo dos widgets e trata o link juno://acao', async 
   await p.evaluate(() => window.__l({ url: 'juno://acao/despesa' })); await p.waitForTimeout(900);
   assert.equal(await p.evaluate(() => !document.querySelector('#sheet').hidden), true);
 });
+
+test('sócios do MEI: dois CNPJs convidam, aceitam e veem receitas e despesas somadas', async () => {
+  const handle = n => `${n}${uniq().replace(/[^a-z0-9]/g, '')}`.slice(0, 20);
+  const cria = async (nome) => {
+    const email = `${nome}@local.com`;
+    const x = await nova({ init: () => localStorage.setItem('cm-financas-plano', 'pro') });
+    await x.p.waitForSelector('#auth'); await x.p.click('#au-sw');
+    await x.p.fill('#au-e', email); await x.p.fill('#au-p', 'Senhaboa123'); await x.p.fill('#au-p2', 'Senhaboa123'); await x.p.click('#au-ok');
+    await x.p.waitForSelector('#auth', { state: 'detached' });
+    await x.p.waitForTimeout(600);
+    if (await x.p.locator('#ob-demo').count()) { await x.p.locator('#ob-demo').click(); await x.p.waitForTimeout(600); }
+    await x.p.reload(); await x.p.waitForTimeout(1500);
+    return { ...x, email };
+  };
+  const A = await cria('socio1'), B = await cria('socio2');
+  // cada sócio liga o MEI de exemplo (receitas e despesas próprias) e espera o envio ao servidor
+  for (const { p } of [A, B]) {
+    await mais(p, 'mei'); await p.locator('[data-act=meiexemplo]').click(); await p.waitForTimeout(1500);
+  }
+  await mais(A.p, 'biz'); await A.p.fill('#bz-to', B.email); await A.p.locator('[data-act=bizinvite]').click(); await A.p.waitForTimeout(800);
+  // a Bia recebe o convite ao recarregar a tela
+  await B.p.reload(); await B.p.waitForTimeout(2500);
+  await mais(B.p, 'biz');
+  await B.p.locator('[data-act=bizok]').click(); await B.p.waitForTimeout(2500);
+  const t = await texto(B.p);
+  assert.match(t, /Resultado do negócio/);
+  assert.match(t, /Lançamentos do negócio/);
+  assert.match(t, /2 sócios/);
+  // os dois CNPJs aparecem (o do exemplo é o mesmo nos dois, mas há 2 cartões de sócio)
+  assert.equal(await B.p.locator('[data-act=bizsoc]').count(), 2);
+  await B.p.locator('[data-act=bizsoc]').first().click(); await B.p.waitForTimeout(300);
+  assert.match(await B.p.locator('#sheet').innerText(), /Receitas .* despesas/);
+  assert.deepEqual([...A.erros, ...B.erros], []);
+});

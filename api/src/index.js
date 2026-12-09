@@ -381,6 +381,77 @@ async function casaFeed(env, user, url) {
   return json({ from: de, to: ate, members: membros });
 }
 
+// ------------------------------------------------------------------ negócio compartilhado (MEI em sociedade)
+const MAX_BIZ = 5;
+const bizAtivo = (env, uid) => env.DB.prepare("SELECT biz_id FROM biz_members WHERE user_id = ? AND status = 'active'").bind(uid).first('biz_id');
+async function bizGet(env, user) {
+  const bid = await bizAtivo(env, user.id), out = { biz: bid || null, members: [], invites: [], me: user.id };
+  if (bid) {
+    const r = await env.DB.prepare('SELECT m.user_id id, m.status, m.nickname, m.share, u.email, u.handle FROM biz_members m JOIN users u ON u.id = m.user_id WHERE m.biz_id = ?').bind(bid).all();
+    out.members = r.results.map(m => ({ id: m.id, me: m.id === user.id, status: m.status, nickname: m.nickname, email: m.id === user.id ? m.email : null, handle: m.handle, share: m.id === user.id ? shareOf(m.share) : undefined }));
+  }
+  const inv = await env.DB.prepare("SELECT m.biz_id, u.email, u.handle FROM biz_members m JOIN users u ON u.id = m.invited_by WHERE m.user_id = ? AND m.status = 'invited'").bind(user.id).all();
+  out.invites = inv.results.map(i => ({ biz_id: i.biz_id, from: { email: i.email, handle: i.handle } }));
+  return json(out);
+}
+async function bizInvite(env, user, b) {
+  const to = String(b.to || '').trim().toLowerCase().replace(/^@/, ''); if (!to || to.length > 254) throw bad('invalid_target');
+  const n = await env.DB.prepare('SELECT COUNT(*) n FROM biz_members WHERE invited_by = ? AND created_at > ?').bind(user.id, Date.now() - DAY).first('n');
+  if (n >= 10) throw new HttpError(429, 'too_many_invites');
+  let bid = await bizAtivo(env, user.id);
+  const total = bid ? await env.DB.prepare('SELECT COUNT(*) n FROM biz_members WHERE biz_id = ?').bind(bid).first('n') : 0; if (total >= MAX_BIZ) throw bad('biz_full');
+  const target = await env.DB.prepare('SELECT id FROM users WHERE deleted_at IS NULL AND (email = ? OR handle = ? COLLATE NOCASE)').bind(to, to).first();
+  if (!target || target.id === user.id) return json({ ok: true });
+  const now = Date.now(), stmts = [];
+  if (!bid) { bid = uuid(); stmts.push(env.DB.prepare('INSERT INTO biz_groups (id, created_by, created_at) VALUES (?,?,?)').bind(bid, user.id, now), env.DB.prepare("INSERT INTO biz_members (biz_id, user_id, status, created_at) VALUES (?,?,'active',?)").bind(bid, user.id, now)); }
+  stmts.push(env.DB.prepare("INSERT OR IGNORE INTO biz_members (biz_id, user_id, status, invited_by, created_at) VALUES (?,?,'invited',?,?)").bind(bid, target.id, user.id, now));
+  await env.DB.batch(stmts); await audit(env, user.id, 'biz_invite'); return json({ ok: true });
+}
+async function bizResponder(env, user, b) {
+  const row = await env.DB.prepare("SELECT biz_id FROM biz_members WHERE biz_id = ? AND user_id = ? AND status = 'invited'").bind(String(b.biz_id || ''), user.id).first();
+  if (!row) throw new HttpError(404, 'not_found');
+  if (!b.accept) { await env.DB.prepare('DELETE FROM biz_members WHERE biz_id = ? AND user_id = ?').bind(row.biz_id, user.id).run(); return json({ ok: true }); }
+  if (await bizAtivo(env, user.id)) throw new HttpError(409, 'already_in_biz');
+  const ativos = await env.DB.prepare("SELECT COUNT(*) n FROM biz_members WHERE biz_id = ? AND status = 'active'").bind(row.biz_id).first('n'); if (ativos >= MAX_BIZ) throw bad('biz_full');
+  await env.DB.batch([env.DB.prepare("UPDATE biz_members SET status = 'active' WHERE biz_id = ? AND user_id = ?").bind(row.biz_id, user.id), env.DB.prepare("DELETE FROM biz_members WHERE user_id = ? AND status = 'invited'").bind(user.id)]);
+  await audit(env, user.id, 'biz_join'); return json({ ok: true });
+}
+async function bizSair(env, user) {
+  const bid = await bizAtivo(env, user.id); if (!bid) throw new HttpError(404, 'not_found');
+  await env.DB.prepare('DELETE FROM biz_members WHERE biz_id = ? AND user_id = ?').bind(bid, user.id).run();
+  const resta = await env.DB.prepare("SELECT COUNT(*) n FROM biz_members WHERE biz_id = ? AND status = 'active'").bind(bid).first('n');
+  if (!resta) await env.DB.batch([env.DB.prepare('DELETE FROM biz_members WHERE biz_id = ?').bind(bid), env.DB.prepare('DELETE FROM biz_groups WHERE id = ?').bind(bid)]);
+  await audit(env, user.id, 'biz_leave'); return json({ ok: true });
+}
+async function bizShare(env, user, b) {
+  const bid = await bizAtivo(env, user.id); if (!bid) throw new HttpError(404, 'not_found');
+  const share = { detail: b.detail !== false }, nick = b.nickname == null ? null : String(b.nickname).trim().slice(0, 30) || null;
+  await env.DB.prepare('UPDATE biz_members SET share = ?, nickname = ? WHERE biz_id = ? AND user_id = ?').bind(JSON.stringify(share), nick, bid, user.id).run();
+  await audit(env, user.id, 'biz_share'); return json({ ok: true, share });
+}
+/** O que o negócio enxerga de cada sócio: só o que é do MEI dele (contas MEI, cartões corporativos ou lançamentos marcados como empresa). */
+export function visivelBiz(db, share) {
+  const s = share || { detail: true }, contasMei = new Set((db.accounts || []).filter(a => a.mei).map(a => a.id)), cartoesMei = new Set((db.cards || []).filter(c => c.corp).map(c => c.id));
+  const emp = t => t.emp !== undefined ? !!t.emp : t.cartao ? cartoesMei.has(t.cartao) : contasMei.has(t.conta);
+  const strip = o => { const { anexo, tags, ...r } = o; if (s.detail === false) r.desc = ''; return r; };
+  const tx = db.tx.filter(t => emp(t) && !t.transf && !t.fatura && !t.invest && !t.reemb && !t.previsto && t.share !== false).map(strip);
+  const compras = db.compras.filter(p => emp({ cartao: p.cartao, emp: p.emp }) && p.share !== false).map(strip), cardIds = new Set(compras.map(p => p.cartao));
+  return { tx, compras, cards: db.cards.filter(c => cardIds.has(c.id)).map(({ final, ...c }) => c) };
+}
+async function bizFeed(env, user, url) {
+  const bid = await bizAtivo(env, user.id); if (!bid) throw new HttpError(404, 'not_found');
+  const hoje = new Date(), de = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('from') || '') ? url.searchParams.get('from') : new Date(hoje.getFullYear(), hoje.getMonth() - 12, 1).toISOString().slice(0, 10);
+  const ate = /^\d{4}-\d{2}-\d{2}$/.test(url.searchParams.get('to') || '') ? url.searchParams.get('to') : new Date(hoje.getFullYear() + 1, hoje.getMonth(), 28).toISOString().slice(0, 10);
+  const ms = (await env.DB.prepare("SELECT m.user_id id, m.nickname, m.share, u.email, u.handle FROM biz_members m JOIN users u ON u.id = m.user_id WHERE m.biz_id = ? AND m.status = 'active'").bind(bid).all()).results, membros = [];
+  for (const m of ms) {
+    const q = (t, extra = '', ...p) => env.DB.prepare(`SELECT * FROM ${t} WHERE user_id = ? AND deleted_at IS NULL ${extra}`).bind(m.id, ...p).all().then(r => r.results);
+    const rows = { accounts: await q('accounts'), transactions: await q('transactions', 'AND date >= ? AND date <= ? LIMIT 6000', de, ate), purchases: await q('purchases', 'AND date <= ? LIMIT 6000', ate), cards: await q('cards'), settings: await q('settings', "AND id IN ('app','mei')") };
+    const db = fromRows(rows), v = visivelBiz(db, shareOf(m.share)), mei = db.mei || {};
+    membros.push({ id: m.id, me: m.id === user.id, nome: m.nickname || m.handle || String(m.email).split('@')[0], empresa: mei.nome || null, cnpj: mei.cnpj || null, orc: mei.orc || {}, metaLucro: +mei.metaLucro || 0, ...v, cats: (db.cats || []).map(c => ({ id: c.id, nome: c.nome, cor: c.cor, tipo: c.tipo })) });
+  }
+  return json({ from: de, to: ate, members: membros });
+}
+
 /** Aparelhos conectados: o dono vê as sessões abertas e pode encerrar qualquer uma. */
 async function listSessions(env, user) {
   const r = await env.DB.prepare('SELECT id, device, created_at, last_seen FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen DESC').bind(user.id, Date.now()).all();
@@ -566,6 +637,12 @@ export default {
         else if (path === '/v1/household/leave' && m === 'POST') res = await casaSair(env, user);
         else if (path === '/v1/household/share' && m === 'POST') res = await casaShare(env, user, await body(req));
         else if (path === '/v1/household/feed' && m === 'GET') res = await casaFeed(env, user, url);
+        else if (path === '/v1/biz' && m === 'GET') res = await bizGet(env, user);
+        else if (path === '/v1/biz/invite' && m === 'POST') res = await bizInvite(env, user, await body(req));
+        else if (path === '/v1/biz/respond' && m === 'POST') res = await bizResponder(env, user, await body(req));
+        else if (path === '/v1/biz/leave' && m === 'POST') res = await bizSair(env, user);
+        else if (path === '/v1/biz/share' && m === 'POST') res = await bizShare(env, user, await body(req));
+        else if (path === '/v1/biz/feed' && m === 'GET') res = await bizFeed(env, user, url);
         else if (path === '/v1/household/lists' && m === 'GET') res = await listasGet(env, user);
         else if (/^\/v1\/household\/lists\/[\w-]{1,40}$/.test(path) && m === 'PUT') res = await listaPut(env, user, path.slice(20), await body(req));
         else if (/^\/v1\/household\/lists\/[\w-]{1,40}$/.test(path) && m === 'DELETE') res = await listaDel(env, user, path.slice(20));
