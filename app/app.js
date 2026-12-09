@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 145; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 146; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -3292,6 +3292,12 @@
     if (k <= 0) return 0;
     return r ? (d.valorParcela * (1 - Math.pow(1 + r, -k))) / r : d.valorParcela * k;
   };
+  /** Lançamento que pagou a recorrência naquele mês. Ignora vínculos incoerentes (um lançamento de parcela ou de
+   *  muitos meses antes marcado por engano como o pagamento do mês), que fariam a conta sumir dos previstos. */
+  const recReal = (r, key) =>
+    db.tx.find(
+      t => t.rec === r.id && t.recMes === key && !t.divida && !t.parc && t.data.slice(0, 7) >= keyAdd(key, -2)
+    ) || null;
   function ocorrencias(key) {
     const out = [],
       p = keyParts(key),
@@ -3299,13 +3305,13 @@
     db.recorr.forEach(r => {
       if (r.inicio && key < r.inicio.slice(0, 7)) return;
       if (r.fim && key > r.fim.slice(0, 7)) return;
-      if ((r.pulos || []).includes(key) && !db.tx.some(t => t.rec === r.id && t.recMes === key)) return;
+      if ((r.pulos || []).includes(key) && !recReal(r, key)) return;
       out.push({
         id: `rec|${r.id}|${key}`,
         r,
         key,
         data: dt(r.dia),
-        real: db.tx.find(t => t.rec === r.id && t.recMes === key) || null
+        real: recReal(r, key)
       });
     });
     db.dividas.forEach(d => {
@@ -3839,7 +3845,7 @@
         .map(k => {
           const p = keyParts(k),
             dd = iso(p.y, p.m, Math.min(r.dia, dim(p.y, p.m))),
-            t = db.tx.find(x => x.rec === r.id && x.recMes === k);
+            t = recReal(r, k);
           const st = (r.pulos || []).includes(k) && !t
             ? 'pulado'
             : t
@@ -5943,7 +5949,7 @@
       if (r.fim && r.fim.slice(0, 7) < mk) return;
       const id = `rec|${r.id}|${mk}`;
       if (jaTem.has(id)) return;
-      if (db.tx.some(x => x.rec === r.id && x.recMes === mk)) return;
+      if (recReal(r, mk)) return;
       const antes = r.inicio && mk < r.inicio.slice(0, 7);
       if (
         db.tx.some(
