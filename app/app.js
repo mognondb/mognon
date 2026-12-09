@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 125; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 127; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -1098,15 +1098,29 @@
   HIDE = !!db.prefs.oculto;
   let SYNC = null,
     ver = 0;
+  let saveFail = 0;
   const save = () => {
     try {
       LS.setItem(KEY, JSON.stringify(db));
-    } catch (e) {}
+      saveFail = 0;
+    } catch (e) {
+      // armazenamento cheio, bloqueado ou modo privado: avisa em vez de perder dados em silêncio
+      if (!saveFail || Date.now() - saveFail > 45000) {
+        saveFail = Date.now();
+        try {
+          toast('Não foi possível salvar neste aparelho. Baixe um backup agora (Mais › Segurança).');
+        } catch (e2) {}
+      }
+    }
     ver++;
     if (SYNC && SYNC.loggedIn()) SYNC.schedule();
     widgetSoon();
   };
   applyTheme();
+  // pede ao navegador para não apagar os dados do app por falta de uso (iOS/Safari limpam o que não é persistente)
+  try {
+    if (!AS && navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  } catch (e) {}
 
   /* ---------- Derivados ---------- */
   let pessoa = 'all',
@@ -3412,8 +3426,9 @@
         if (r && r.pend)
           push('warn', `A CM deixou uma pendência em ${mesAno(k)}: ${esc(r.pend).slice(0, 80)}`, 'rev');
       });
-    if (!AS && db.tx.length >= 30 && (!db.prefs.ultBackup || diffDays(db.prefs.ultBackup, TODAY) > 30))
-      push('info', 'Faz mais de 30 dias do seu último backup. Baixe uma cópia dos seus dados.', 'bkp');
+    if (saveFail) push('danger', 'Os últimos lançamentos não foram gravados neste aparelho. Baixe um backup agora.', 'bkp');
+    else if (!AS && !(SYNC && SYNC.loggedIn()) && db.tx.length >= 10 && (!db.prefs.ultBackup || diffDays(db.prefs.ultBackup, TODAY) > 14))
+      push('info', 'Seus dados estão só neste aparelho e o último backup tem mais de 14 dias. Baixe uma cópia ou crie uma conta.', 'bkp');
     const o = { danger: 0, warn: 1, info: 2 };
     return out.sort((a, b) => o[a.sev] - o[b.sev]);
   }
@@ -3964,7 +3979,9 @@
   function vMore() {
     if (sub && SUBS[sub])
       return `<button class="back" data-act="back">${ICON.left} Voltar</button>${PRO_SUBS[sub] && !isPro() ? proGate(PRO_SUBS[sub]) : SUBS[sub]()}`;
-    const itens = MORE.filter(m => !m[6] || m[6]()).sort((x, y) => x[0] - y[0]),
+    const instalado = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone || JunoNative.is,
+      OCULTOS = ['saldia'].concat(instalado ? ['updcheck', 'install'] : [], db.pessoas.length < 2 ? ['acerto'] : []);
+    const itens = MORE.filter(m => (!m[6] || m[6]()) && !OCULTOS.includes(moreKey(m))).sort((x, y) => x[0] - y[0]),
       usados = new Set();
     const grupos = MORE_GRUPOS.map(([nome, chaves]) => {
       const l = itens.filter(m => chaves.includes(moreKey(m)) && !usados.has(m));
@@ -6352,6 +6369,8 @@
       neg ? 'over' : R.fim < pj.liquido * 0.15 ? 'warn' : 'ok',
       R.sigma > 1 ? `<div class="plh-f" style="margin-top:12px"><span>Faixa provável</span><span><b>${brl(R.fimLo)}</b> a <b>${brl(R.fimHi)}</b></span></div>` : ''
     )}
+    ${R.n30 < 21 ? `<div class="card alerts"><div class="alert warn" style="cursor:default"><i></i><span><b>Estimativa com pouco histórico:</b> o cálculo usa só ${R.n30} dia${R.n30 === 1 ? '' : 's'} de lançamentos. Ele fica mais confiável com 3 a 4 semanas de uso.</span></div></div>` : ''}
+    <button class="btn ghost" style="width:100%;margin-bottom:10px" data-act="goto" data-to="saldia">Ver o saldo dia a dia</button>
     <div class="card"><h3>Como chegamos nesse número</h3>
       ${lin('Saldo hoje (dia a dia)', brl(pj.liquido))}
       ${lin('+ Entradas previstas', brl(pj.entradas), 'pos')}
@@ -7923,7 +7942,7 @@
       if (await JunoNative.biometria()) el.remove();
     };
     const draw = (msg = '') => {
-      el.innerHTML = `<img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><div class="wordmark brand">juno</div><p class="muted small">${msg || 'Digite seu PIN para entrar'}</p><div class="pdots">${[0, 1, 2, 3].map(i => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>
+      el.innerHTML = `<img src="icons/juno.svg" alt="" class="lock-logo"><div class="wordmark brand">juno</div><p class="muted small">${msg || 'Digite seu PIN para entrar'}</p><div class="pdots">${[0, 1, 2, 3].map(i => `<i class="${i < pin.length ? 'on' : ''}"></i>`).join('')}</div>
     <div class="kp">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].map(k => (k ? `<button data-k="${k}">${k}</button>` : '<span></span>')).join('')}</div>${JunoNative.is && db.prefs.bio ? '<button class="btn ghost" id="lk-bio" style="margin-top:14px">Usar digital ou rosto</button>' : ''}`;
       if ($('#lk-bio')) $('#lk-bio').onclick = tentaBio;
       el.querySelectorAll('[data-k]').forEach(
@@ -8168,7 +8187,7 @@
       `<div class="actions" style="margin-top:14px">${st > 1 ? '<button class="btn ghost" id="ob-b">Voltar</button>' : ''}${skip ? '<button class="btn ghost" id="ob-s">Pular</button>' : ''}<button class="btn" id="ob-n">${next || 'Continuar'}</button></div>`;
     let h;
     if (st === 0)
-      h = `<img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><div class="wordmark brand">juno</div><h2>Bem-vindo</h2><p class="muted">Controle suas contas, cartões, parcelas, dívidas e metas em um só lugar. Em 2 minutos deixamos tudo pronto.</p><div class="actions" style="flex-direction:column"><button class="btn" id="ob-zero">Começar do zero</button><button class="btn ghost" id="ob-demo">Explorar com dados de exemplo</button></div><p class="small muted" style="margin-top:12px">Seus dados ficam neste aparelho. Nada é enviado à CM sem a sua autorização.</p>`;
+      h = `<img src="icons/juno.svg" alt="" class="lock-logo"><div class="wordmark brand">juno</div><h2>Bem-vindo</h2><p class="muted">Controle suas contas, cartões, parcelas, dívidas e metas em um só lugar. Em 2 minutos deixamos tudo pronto.</p><div class="actions" style="flex-direction:column"><button class="btn" id="ob-zero">Começar do zero</button><button class="btn ghost" id="ob-demo">Explorar com dados de exemplo</button></div><p class="small muted" style="margin-top:12px">Seus dados ficam neste aparelho. Nada é enviado à CM sem a sua autorização.</p>`;
     else if (st === 1)
       h = `<h2>Sua primeira conta</h2><p class="muted small">Cadastre a conta que você mais usa. Depois você pode adicionar outras.</p><div class="field"><label>Nome da conta</label><input id="o-n" placeholder="Ex.: Conta Corrente"></div><div class="field"><label>Banco</label><input id="o-b" placeholder="Ex.: Banco Verde"></div><div class="field"><label>Saldo atual</label><input class="amount" id="o-s" inputmode="decimal" placeholder="0,00"></div>${nav()}`;
     else if (st === 2)
@@ -12432,7 +12451,7 @@
   /** Esqueci minha senha: 1) e-mail, 2) código recebido + senha nova. */
   function authReset(ov, email, passo) {
     passo = passo || 1;
-    ov.innerHTML = `<div class="obi au-card"><img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><div class="wordmark brand">juno</div><h2>Redefinir senha</h2>
+    ov.innerHTML = `<div class="obi au-card"><img src="icons/juno.svg" alt="" class="lock-logo"><div class="wordmark brand">juno</div><h2>Redefinir senha</h2>
     ${
       passo === 1
         ? `<p class="muted small" style="text-align:center">Informe o e-mail da sua conta. Vamos enviar um código de 6 dígitos para criar uma senha nova.</p>
@@ -12487,7 +12506,7 @@
       document.querySelector('.phone').appendChild(ov);
     }
     const reg = modo === 'register';
-    ov.innerHTML = `<div class="obi au-card"><img src="icons/juno.svg" alt="" class="lock-logo" onerror="this.style.display='none'"><div class="wordmark brand">juno</div><p class="au-tag">Suas finanças, em ordem.</p>
+    ov.innerHTML = `<div class="obi au-card"><img src="icons/juno.svg" alt="" class="lock-logo"><div class="wordmark brand">juno</div><p class="au-tag">Suas finanças, em ordem.</p>
     <div class="au-tabs" role="tablist"><button type="button" role="tab" aria-selected="${!reg}" class="${reg ? '' : 'on'}" ${reg ? 'id="au-sw"' : ''}>Entrar</button><button type="button" role="tab" aria-selected="${reg}" class="${reg ? 'on' : ''}" ${reg ? '' : 'id="au-sw"'}>Criar conta</button></div>
     <p class="muted small au-sub">${reg ? 'Leva menos de um minuto.' : 'Seus dados ficam guardados com segurança e aparecem em qualquer aparelho.'}</p>
     ${reg ? `<label class="au-cm"><input type="checkbox" id="au-cm" ${authTipo === 'acompanhada' ? 'checked' : ''}><span><b>Conta assessorada</b><small>Para clientes da CM</small></span></label>` : ''}
@@ -14123,6 +14142,34 @@
       }
     };
   };
+
+  /* ---------- Acessibilidade: linhas clicáveis viram botões navegáveis por teclado e leitor de tela ---------- */
+  const A11Y_ROT = { close: 'Fechar', fab: 'Adicionar', eye: 'Mostrar ou ocultar valores', notif: 'Notificações', bell: 'Notificações', prev: 'Anterior', next: 'Próximo', mprev: 'Mês anterior', mnext: 'Próximo mês' };
+  let a11yT = 0;
+  const a11yPass = () => {
+    a11yT = 0;
+    document.querySelectorAll('[data-act]:not([data-a11y])').forEach(el => {
+      el.setAttribute('data-a11y', '1');
+      const tag = el.tagName;
+      if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'LABEL') {
+        if (tag === 'BUTTON' && !el.getAttribute('aria-label') && !el.textContent.trim())
+          el.setAttribute('aria-label', el.getAttribute('title') || A11Y_ROT[el.dataset.act] || 'Ação');
+        return;
+      }
+      if (!el.getAttribute('role')) el.setAttribute('role', 'button');
+      if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+    });
+  };
+  new MutationObserver(() => {
+    if (!a11yT) a11yT = requestAnimationFrame(a11yPass);
+  }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('keydown', e => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.getAttribute && e.target.getAttribute('role') === 'button' && e.target.tagName !== 'BUTTON') {
+      e.preventDefault();
+      e.target.click();
+    }
+  });
+  a11yPass();
 
   if (AS && REMOTE && SYNC.loggedIn()) {
     document

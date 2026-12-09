@@ -4323,3 +4323,6 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .rtag.p{color:var(--gold)}
 .rtx .mid span b.rtag{display:inline;font-size:.7rem;white-space:normal;overflow:visible}
 .rbt{display:flex;gap:6px}.sugp{border:1px solid rgba(201,122,30,.35);background:linear-gradient(180deg,rgba(201,122,30,.07),transparent 70%),var(--card)}
+
+/* foco visível para navegação por teclado */
+[role="button"]:focus-visible, .item:focus-visible, .mrow:focus-visible { outline: 2px solid var(--teal, #0f7c86); outline-offset: 2px; border-radius: 12px; }

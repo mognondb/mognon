@@ -1,0 +1,56 @@
+// Teste de fumaça: abre cada aba, cada item de "Mais" e os detalhes (drill-down) e falha se houver erro de JavaScript
+// ou violação da política de segurança de conteúdo (CSP). Usa dados de exemplo, sem API.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const { chromium, devices } = require('playwright');
+
+const URL = 'http://localhost:8080/app/index.html';
+let b;
+test.before(async () => { b = await chromium.launch(); });
+test.after(async () => { await b.close(); });
+
+test('todas as telas e detalhes abrem sem erro', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push('js: ' + e.message));
+  p.on('console', m => { if (/Content Security Policy|Refused to/i.test(m.text())) erros.push('csp: ' + m.text().slice(0, 160)); });
+  await p.goto(URL);
+  await p.waitForTimeout(1200);
+  const tabs = await p.locator('#tabs button').count();
+  assert.ok(tabs >= 5);
+  // cada aba principal
+  for (let i = 0; i < tabs; i++) { await p.locator('#tabs button').nth(i).click(); await p.waitForTimeout(250); }
+  // exemplo do MEI para exercitar as telas da empresa
+  await p.locator('#tabs button').last().click();
+  const destinos = await p.locator('[data-to]').evaluateAll(l => [...new Set(l.map(x => x.dataset.to))]);
+  assert.ok(destinos.length >= 15, 'Mais deve listar os itens: ' + destinos.length);
+  const fechar = async () => { await p.evaluate(() => { const x = document.querySelector('#sheet [data-act=close]'); if (x) x.click(); }); await p.waitForTimeout(120); };
+  let detalhes = 0;
+  for (const to of destinos) {
+    await p.locator('#tabs button').last().click(); await p.waitForTimeout(150);
+    await p.evaluate(t => document.querySelector(`[data-to=${t}]`) && document.querySelector(`[data-to=${t}]`).click(), to);
+    await p.waitForTimeout(350);
+    if (to === 'mei') { await p.evaluate(() => { const x = document.querySelector('[data-act=meiexemplo]'); if (x) x.click(); }); await p.waitForTimeout(400); }
+    // abre o primeiro detalhe de cada tipo de linha clicável que não altera dados
+    const acts = await p.evaluate(() => [...new Set([...document.querySelectorAll('#view [data-act]')].map(x => x.dataset.act))].filter(a => /det$|^sddia$|^irc$|^meiclitx$|^casacat$/.test(a)));
+    for (const a of acts) {
+      const ok = await p.evaluate(a => { const e = document.querySelector(`#view [data-act=${a}]`); if (!e) return false; e.click(); return true; }, a);
+      if (ok) { detalhes++; await p.waitForTimeout(250); await fechar(); }
+    }
+  }
+  assert.ok(detalhes >= 2, 'deveria abrir ao menos 2 detalhes: ' + detalhes);
+  assert.deepEqual(erros, []);
+});
+
+test('linhas clicáveis são acessíveis por teclado', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  const p = await c.newPage();
+  await p.goto(URL); await p.waitForTimeout(1000);
+  const sem = await p.evaluate(() => [...document.querySelectorAll('[data-act]')].filter(e => !['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA', 'LABEL'].includes(e.tagName) && e.getAttribute('role') !== 'button').length);
+  assert.equal(sem, 0);
+});
