@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 111; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 112; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -91,6 +91,21 @@
       18
     )
   };
+  Object.assign(ICON, {
+    chart: ic('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', 22),
+    ir: ic('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>', 22),
+    heart: ic('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>', 22),
+    repeat: ic('<path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/>', 22),
+    cal: ic('<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>', 22),
+    tag: ic('<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><path d="M8 8h.01"/>', 22),
+    brief: ic('<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/>', 22),
+    star: ic('<path d="M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8z"/>', 22),
+    refresh: ic('<path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>', 22),
+    phone: ic('<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18h2"/>', 22),
+    lock: ic('<rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>', 22),
+    cart: ic('<path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19" r="1.3"/><circle cx="17" cy="19" r="1.3"/>', 22),
+    hist: ic('<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 8v4l3 2"/>', 22)
+  });
 
   /* ---------- Categorias ---------- */
   const MEI0 = () => ({
@@ -2629,6 +2644,19 @@
         n.focus();
         n.setSelectionRange(p, p);
       };
+    const mq = $('#mq');
+    if (mq)
+      mq.oninput = e => {
+        const t = e.target.value.trim().toLowerCase();
+        let n = 0;
+        document.querySelectorAll('#mlistas .mrow').forEach(r => {
+          const ok = !t || r.dataset.q.includes(t);
+          r.hidden = !ok;
+          if (ok) n++;
+        });
+        document.querySelectorAll('#mlistas .mgrp').forEach(g => (g.hidden = !g.querySelector('.mrow:not([hidden])')));
+        $('#mvazio').hidden = n > 0;
+      };
     impBind();
     if (sub === 'conta' && $('#aparelhos') && REMOTE) loadAparelhos();
   }
@@ -3855,15 +3883,41 @@
     MORE = [];
   /** Grupos do menu "Mais": cada entrada cai no primeiro grupo que a reconhece (por destino ou ação). */
   const MORE_GRUPOS = [
-    ['Minha vida financeira', ['pat', 'rel', 'saldia', 'ir', 'saude', 'acerto', 'assin']],
-    ['Organizar', ['lista', 'cats', 'regras', 'notif', 'import']],
-    ['Casa e empresa', ['pessoas', 'mei']],
-    ['Com a CM', ['cm', 'plano']],
-    ['Aplicativo', ['updcheck', 'seg', 'install', 'histsim', 'reset']]
+    ['Meu dinheiro', ['rel', 'pat', 'saude', 'ir']],
+    ['Dia a dia', ['assin', 'saldia', 'acerto', 'lista']],
+    ['Organizar', ['cats', 'regras', 'notif', 'import']],
+    ['Casa e empresa', ['pessoas', 'casa', 'mei']],
+    ['Com a CM', ['cm', 'plano', 'clientes']],
+    ['Aplicativo', ['conta', 'updcheck', 'seg', 'install']]
   ];
+  const MORE_DEMO = ['histsim', 'reset'];
+  const MORE_IC = {
+    rel: 'chart', pat: 'wallet', saude: 'heart', ir: 'ir', assin: 'repeat', saldia: 'cal', acerto: 'swap', lista: 'cart',
+    cats: 'tag', regras: 'sliders', notif: 'bell', import: 'upload', pessoas: 'people', casa: 'home', mei: 'brief',
+    cm: 'chat', plano: 'star', clientes: 'people', conta: 'user', updcheck: 'refresh', seg: 'lock', install: 'phone'
+  };
+  const MORE_SUB = {
+    rel: 'Por mês, categoria, conta e tag',
+    ir: 'Rendimentos, saúde, educação e bens',
+    assin: 'Cobranças mensais nos seus gastos',
+    lista: 'Marque o que acabou e reponha',
+    pessoas: 'Vincule outra pessoa e compartilhe'
+  };
   const moreKey = m => (/data-to="(\w+)"/.exec(m[2]) || [])[1] || m[1];
-  const moreRow = ([, act, extra, icon, t, s]) =>
-    `<button class="mrow${/data-to="(pessoas|casa)"/.test(extra) ? ' iris' : ''}" data-act="${act}" ${extra}><span class="ic">${ICON[icon] || ICON.more}</span><span class="tx"><b>${t}${PRO_SUBS[moreKey([0, act, extra])] && !isPro() ? ' <small class="pro">PRO</small>' : ''}</b><small>${typeof s === 'function' ? s() : s}</small></span><span class="go">${ICON.right}</span></button>`;
+  const moreBadge = k => {
+    if (k === 'notif') return nPend().length || 0;
+    if (k === 'updcheck') return UPD.novo ? 1 : 0;
+    if (k === 'seg') return db.tx.length >= 30 && (!db.prefs.ultBackup || diffDays(db.prefs.ultBackup, TODAY) > 30) ? 1 : 0;
+    if (k === 'acerto') return 0;
+    return 0;
+  };
+  const moreRow = m => {
+    const [, act, extra, icon, t, s] = m,
+      k = moreKey(m),
+      sub = MORE_SUB[k] || (typeof s === 'function' ? s() : s),
+      b = moreBadge(k);
+    return `<button class="mrow${/data-to="(pessoas|casa)"/.test(extra) ? ' iris' : ''}" data-act="${act}" ${extra} data-q="${esc((t + ' ' + String(sub).replace(/<[^>]+>/g, '')).toLowerCase())}"><span class="ic">${ICON[MORE_IC[k]] || ICON[icon] || ICON.more}</span><span class="tx"><b>${t}${PRO_SUBS[k] && !isPro() ? ' <small class="pro">PRO</small>' : ''}</b><small>${sub}</small></span>${b ? `<span class="mbd">${b > 1 ? b : ''}</span>` : ''}<span class="go">${ICON.right}</span></button>`;
+  };
   function vMore() {
     if (sub && SUBS[sub])
       return `<button class="back" data-act="back">${ICON.left} Voltar</button>${PRO_SUBS[sub] && !isPro() ? proGate(PRO_SUBS[sub]) : SUBS[sub]()}`;
@@ -3874,15 +3928,22 @@
       l.forEach(m => usados.add(m));
       return [nome, l];
     });
+    const demo = itens.filter(m => MORE_DEMO.includes(moreKey(m)));
+    demo.forEach(m => usados.add(m));
     const resto = itens.filter(m => !usados.has(m));
     if (resto.length) grupos.push(['Outros', resto]);
-    return grupos
+    const u = SYNC && SYNC.user ? SYNC.user() : null,
+      nome = u && u.email ? u.email : 'Visitante',
+      pro = isPro(),
+      atalho = (to, ic, t) => `<button class="mtile" data-act="goto" data-to="${to}"><span>${ICON[ic]}</span>${t}</button>`;
+    const perfil = `<div class="card mperfil"><div class="mav">${esc(nome.charAt(0).toUpperCase())}</div><div class="mid"><b>${esc(nome)}</b><span>${pro ? 'Plano Pro' : 'Plano gratuito'}</span></div>${pro ? '<span class="orc-pill ok">Pro</span>' : '<button class="btn sm gold" data-act="goto" data-to="plano">Conhecer o Pro</button>'}</div>`;
+    const tiles = `<div class="mtiles">${atalho('import', 'upload', 'Importar extrato')}${atalho('rel', 'chart', 'Relatórios')}${meiOn() ? atalho('mei', 'brief', 'Meu MEI') : atalho('saude', 'heart', 'Saúde financeira')}</div>`;
+    const busca = `<label class="txsearch mq">${ICON.search}<input id="mq" type="search" placeholder="Buscar no menu" autocomplete="off"></label>`;
+    return `${perfil}${tiles}${busca}<div id="mlistas">${grupos
       .filter(([, l]) => l.length)
-      .map(
-        ([nome, l]) =>
-          `<section class="mgrp"><h4>${nome}</h4><div class="mlist">${l.map(moreRow).join('')}</div></section>`
-      )
-      .join('');
+      .map(([nome, l]) => `<section class="mgrp"><h4>${nome}</h4><div class="mlist">${l.map(moreRow).join('')}</div></section>`)
+      .join('')}</div><div class="empty" id="mvazio" hidden>Nada encontrado no menu.</div>
+    <div class="mfoot"><div>Juno · versão ${APP_V}</div>${demo.length ? `<div class="mdemo">Opções de demonstração: ${demo.map(m => `<a data-act="${m[1]}" ${m[2]} role="button">${m[4]}</a>`).join(' · ')}</div>` : ''}</div>`;
   }
   MORE.push(
     [60, 'goto', 'data-to="import"', 'upload', 'Importar extrato', 'OFX, CSV ou PDF, por conta'],

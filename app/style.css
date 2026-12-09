@@ -4261,3 +4261,21 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .orc-ferr .chipb{display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 8px;border-radius:14px;white-space:nowrap}
 .orc-exp{display:flex;justify-content:space-between;align-items:center;font-size:.78rem;color:var(--muted);margin:0 4px 8px}
 .orc-exp a{color:var(--olive-dark);font-weight:600;cursor:pointer}
+
+/* ---- Mais v112 ---- */
+#mlistas [hidden],#mvazio[hidden]{display:none!important}
+.mperfil{display:flex;align-items:center;gap:12px;padding:14px 16px}
+.mperfil .mid{flex:1;min-width:0}
+.mperfil .mid b{display:block;font-size:.95rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mperfil .mid span{font-size:.78rem;color:var(--muted)}
+.mav{width:44px;height:44px;border-radius:50%;background:linear-gradient(135deg,#123247,#0e7c86);color:#fff;display:grid;place-items:center;font-weight:800;font-size:1.1rem;flex:none}
+.mtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 0 12px}
+.mtile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px;border-radius:16px;background:var(--card);border:1px solid rgba(23,32,43,.06);font-size:.78rem;font-weight:600;text-align:center;color:var(--text)}
+.mtile span{width:38px;height:38px;border-radius:12px;background:var(--bg-alt);color:var(--olive-dark);display:grid;place-items:center}
+.txsearch.mq{margin:0 0 14px;padding:0 12px}
+.mrow small{white-space:normal;overflow:visible;text-overflow:clip}
+.mbd{min-width:18px;height:18px;border-radius:99px;background:var(--red);color:#fff;font-size:.68rem;font-weight:700;display:grid;place-items:center;padding:0 5px;flex:none}
+.mbd:empty{width:9px;min-width:9px;height:9px;padding:0}
+.mfoot{text-align:center;font-size:.76rem;color:var(--muted);margin:18px 0 8px}
+.mdemo{margin-top:6px;font-size:.72rem;opacity:.8}
+.mdemo a{color:var(--muted);text-decoration:underline;cursor:pointer}
