@@ -11,7 +11,7 @@ const addM = (y, m, k) => {
 const ym = (y, m) => `${y}-${pad(m + 1)}`;
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
-export const PERSONA = { nome: 'Marina Souza', email: 'marina@local.com', senha: 'Juno@dev2026', renda: 3000 };
+export const PERSONA = { nome: 'Marina Souza', email: 'desenvedor@local.com', senha: 'Juno@dev2026', renda: 3000 };
 
 export function build(hoje = new Date(), meses = 6) {
   let s = 11;
