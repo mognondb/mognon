@@ -3972,3 +3972,15 @@ button:focus-visible,
   font-style: normal;
   white-space: nowrap;
 }
+
+.orc-badge {
+  margin-left: 0;
+  margin-right: 4px;
+}
+.orc-t .orc-n {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sugbar b small.pro {
+  display: inline-block;
+}
