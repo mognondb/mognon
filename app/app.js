@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 137; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 138; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -13879,8 +13879,8 @@
     'goto',
     'data-to="notif"',
     'bell',
-    'Notificações do banco',
-    () => (nPend().length ? nPend().length + ' para confirmar' : 'Compras e Pix automáticos')
+    'Avisos do banco',
+    () => (nPend().length ? nPend().length + ' para confirmar' : 'Cole a mensagem do banco e lance')
   ]);
   const notifLink = () => location.origin + location.pathname + '?notif=';
   SUBS.notif = () => {
@@ -13897,8 +13897,10 @@
       <div class="small muted" style="margin-bottom:8px">“${esc(n.texto.slice(0, 110))}${n.texto.length > 110 ? '…' : ''}”</div>
       <div class="actions"><button class="btn" data-act="ntok" data-id="${n.id}">${out ? 'Lançar despesa' : 'Lançar receita'}</button><button class="btn ghost" data-act="ntno" data-id="${n.id}">Descartar</button></div></div>`;
     };
-    return `<h3 style="margin-bottom:6px">Notificações do banco</h3><p class="small muted" style="margin:0 0 10px">Compras no Apple Pay e SMS do banco chegam aqui automaticamente, pelas automações abaixo. O app entende compras e Pix (enviados ou recebidos), sugere a categoria e deixa para você confirmar antes de lançar.</p>
-  ${pend.length ? `<h3 style="margin:14px 0 6px">Para confirmar <small>${pend.length}</small>${pend.length > 1 ? ' <button class="btn ghost sm" data-act="ntnoall" style="float:right">Descartar todas</button>' : ''}</h3>${pend.map(item).join('')}` : '<div class="empty" style="margin:12px 0">Nenhuma notificação pendente. Configure as automações abaixo para receber as compras e os Pix.</div>'}
+    return `<h3 style="margin-bottom:6px">Avisos do banco</h3><p class="small muted" style="margin:0 0 10px">O banco mandou um SMS, e-mail ou notificação de uma compra ou Pix? Copie a mensagem, cole aqui e o app preenche o lançamento para você confirmar.</p>
+  <div class="card"><div class="field"><label>Mensagem do banco</label><textarea id="nt-txt" rows="3" placeholder="Ex.: Compra aprovada no cartão final 1234 em MERCADO BOM PRECO, R$ 87,40" style="width:100%"></textarea></div><div class="actions"><button class="btn" data-act="ntcolar">Ler mensagem</button></div></div>
+  ${pend.length ? `<h3 style="margin:14px 0 6px">Para confirmar <small>${pend.length}</small>${pend.length > 1 ? ' <button class="btn ghost sm" data-act="ntnoall" style="float:right">Descartar todas</button>' : ''}</h3>${pend.map(item).join('')}` : ''}
+  <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">Quero receber sozinho, sem colar <small class="muted">(avançado)</small></summary><p class="small muted" style="margin:8px 0">Dá para configurar o celular para mandar cada aviso do banco direto para cá. Exige criar uma automação no iPhone (Atalhos) ou no Android, então só vale a pena se você gosta de configurar.</p>
   <div class="card" style="padding:12px 16px;border-left:3px solid var(--olive-dark)"><b>Antes de tudo:</b> ative as <b>notificações por SMS</b> no seu banco (e para o cartão). O app lê o SMS que chega; sem o aviso por SMS, não há texto para ler. Compras no Apple Pay não dependem disso.</div>
   <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">iPhone: compras com Apple Pay (Carteira)</summary><div class="small" style="margin-top:8px;line-height:1.5">
     <p style="margin:0 0 6px">Cada compra com cartão da Carteira dispara um atalho que abre o app com valor, loja e cartão.</p>
@@ -13907,7 +13909,14 @@
   <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">iPhone: SMS do banco (Pix, compras, depósitos)</summary><div class="small" style="margin-top:8px;line-height:1.5">
     <ol style="margin:0 0 6px;padding-left:18px"><li>Atalhos → Automação → <b>+</b> → <b>Mensagem</b>; em “Mensagem contém”, coloque uma palavra do SMS do banco (ex.: o nome do banco) ou o remetente.</li><li>Marque “Executar imediatamente”.</li><li>Ação <b>Abrir URL</b> com o endereço abaixo, usando a “Mensagem” (codificada para URL) no lugar de TEXTO.</li></ol>
     <code style="word-break:break-all;font-size:.72rem">${esc(notifLink())}TEXTO</code></div></details>
-  <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">Android</summary><div class="small" style="margin-top:8px;line-height:1.5">Use o MacroDroid ou o Tasker: gatilho “SMS recebido” (ou “Notificação recebida” do app do banco), ação “Abrir endereço” com o link do SMS acima e o texto no lugar de TEXTO. Também dá para usar “Compartilhar” em um texto e escolher o Juno.<p class="muted" style="margin:8px 0 0">O app nunca pede a senha do banco e nada é lançado sem a sua confirmação.</p></div></details>`;
+  <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">Android</summary><div class="small" style="margin-top:8px;line-height:1.5">Use o MacroDroid ou o Tasker: gatilho “SMS recebido” (ou “Notificação recebida” do app do banco), ação “Abrir endereço” com o link do SMS acima e o texto no lugar de TEXTO. Também dá para usar “Compartilhar” em um texto e escolher o Juno.<p class="muted" style="margin:8px 0 0">O app nunca pede a senha do banco e nada é lançado sem a sua confirmação.</p></div></details></details>`;
+  };
+  ACT.ntcolar = () => {
+    const t = ($('#nt-txt') || {}).value || '';
+    if (t.trim().length < 6) return toast('Cole a mensagem do banco primeiro');
+    const r = notifAdd(t);
+    if (r.n) toast(r.n === 1 ? 'Lançamento preenchido: confira abaixo' : r.n + ' lançamentos preenchidos: confira abaixo');
+    else toast('Não encontrei valor nessa mensagem. Tente copiar o texto completo do aviso.');
   };
   ACT.ntnoall = () => {
     nPend().forEach(n => (n.status = 'descartada'));
@@ -14000,7 +14009,7 @@
         ],
         ['fabgo', 'data-to="import"', 'upload', 'Importar extrato', 'OFX, CSV ou PDF do banco ou da fatura'],
         ...(pend
-          ? [['fabgo', 'data-to="notif"', 'bell', 'Notificações do banco', `${pend} para confirmar`]]
+          ? [['fabgo', 'data-to="notif"', 'bell', 'Avisos do banco', `${pend} para confirmar`]]
           : []),
         ['fabgo', 'data-to="lista"', 'list', 'O que falta?', 'Marcar algo que acabou em casa']
       ];
