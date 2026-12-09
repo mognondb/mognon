@@ -249,3 +249,36 @@ test('a recorrência mostra a situação dos próximos meses (prevista ou já la
   assert.deepEqual(erros, []);
   await c.close();
 });
+
+test('lançamento antigo marcado por engano como pagamento do mês não esconde a conta dos previstos', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.click('#fab'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[data-act=quick][data-tipo=out]').click()); await p.waitForTimeout(400);
+  await p.fill('#f-val', '1214'); await p.fill('#f-desc', 'Aluguel casa');
+  await p.click('#sheet .btn:not(.ghost):not(.sm)'); await p.waitForTimeout(500);
+  await p.evaluate(() => document.querySelectorAll('#tabs button')[1].click()); await p.waitForTimeout(300);
+  await p.evaluate(() => { const x = [...document.querySelectorAll('#view .item')].find(e => /Aluguel casa/.test(e.innerText)); x.click(); });
+  await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelector('#rc-rep').click()); await p.waitForTimeout(200);
+  await p.locator('#sheet button', { hasText: /^Salvar$/ }).click(); await p.waitForTimeout(500);
+  // lançamento de 3 meses antes, ligado por engano ao mês seguinte da recorrência
+  await p.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('cm-financas-proto-v4')), r = db.recorr.find(x => /Aluguel casa/.test(x.nome));
+    const h = new Date(), k = new Date(h.getFullYear(), h.getMonth() + 1, 1, 12), antigo = new Date(h.getFullYear(), h.getMonth() - 3, 5, 12);
+    db.tx.push({ id: 'estranho', data: antigo.toISOString().slice(0, 10), desc: 'Compra xbox', valor: -45, cat: 'lazer', conta: r.conta, rec: r.id, recMes: k.toISOString().slice(0, 7) });
+    localStorage.setItem('cm-financas-proto-v4', JSON.stringify(db));
+  });
+  await p.reload(); await p.waitForTimeout(900);
+  await p.evaluate(() => document.querySelectorAll('#tabs button')[1].click()); await p.waitForTimeout(300);
+  await p.evaluate(() => { const x = [...document.querySelectorAll('#view button')].find(e => /Previstos/.test(e.innerText)); if (x) x.click(); });
+  await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[data-act=mnext]').click()); await p.waitForTimeout(300);
+  assert.match(await p.evaluate(() => document.querySelector('#view').innerText), /Aluguel casa/);
+  assert.deepEqual(erros, []);
+  await c.close();
+});
