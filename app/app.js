@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 124; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 125; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -3515,17 +3515,16 @@
   WR.projecao = l => {
     if (!db.accounts.length) return '';
     if (l !== undefined) {
+      const s2 = ritmoHero();
+      if (s2) return `<div class="pcar">${s2}</div>`;
       const px = projecao(0)
         .pend.slice()
         .sort((x, y) => x.data.localeCompare(y.data))
         .slice(0, 3);
-      const s1 = agendaHero(
+      return agendaHero(
         `${px.map(o => `<div class="plprox"><span>${fmtD(o.data)} · ${esc(o.nome)}</span><b>${o.tipo === 'in' ? '+' : '−'}${brl(o.valor)}</b></div>`).join('')}<div class="plver" data-act="plan" data-v="agenda" role="button">Ver agenda completa ›</div>`,
         true
       );
-      const s2 = ritmoHero();
-      if (!s2) return s1;
-      return `<div class="pcar"><div class="car"><div class="slide">${s1}</div><div class="slide">${s2}</div></div><div class="cdots"><i class="on" data-act="cardot" data-i="0"></i><i data-act="cardot" data-i="1"></i></div></div>`;
     }
     const pj = projecao(projH),
       neg = pj.projetado < 0,
