@@ -4306,3 +4306,7 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .wkc i.hi{background:var(--gold);opacity:1}
 .wkc span{font-size:.7rem;color:var(--muted)}
 .mcr b{white-space:nowrap}
+.pcar{margin-bottom:var(--sp-4,16px)}
+.pcar .car .slide{min-height:0}
+.pcar .slide .card{margin-bottom:0}
+.pcar .slide{display:flex}.pcar .slide .card{flex:1}
