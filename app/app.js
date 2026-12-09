@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 114; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 115; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -6108,10 +6108,46 @@
       mediaConta = media * (1 - fCartao),
       mediaCartao = media * fCartao,
       rest = n - d,
-      pj = projecao(0),
-      varConta = mediaConta * rest,
+      pj = projecao(0);
+    /* padrão semanal: gasto médio de cada dia da semana nas últimas 8 semanas (precisa de 3 semanas de histórico) */
+    const ini = (() => {
+        const lim = keyAddDays(TODAY, -55),
+          fd = firstDate();
+        return fd && fd > lim ? fd : lim;
+      })(),
+      janela = diffDays(ini, TODAY) + 1,
+      sdow = Array(7).fill(0),
+      ndow = Array(7).fill(0);
+    if (janela >= 21) {
+      const porDia = {};
+      allTx().forEach(t => {
+        if (t.data >= ini && t.data <= TODAY && inScopeRitmo(t)) porDia[t.data] = (porDia[t.data] || 0) + saiDia(t, ps);
+      });
+      for (let i = 0; i < janela; i++) {
+        const dt = keyAddDays(ini, i),
+          w = new Date(dt + 'T12:00:00').getDay();
+        sdow[w] += porDia[dt] || 0;
+        ndow[w]++;
+      }
+    }
+    const mdow = sdow.map((v, i) => (ndow[i] ? v / ndow[i] : 0)),
+      gmed = mdow.reduce((a, b) => a + b, 0) / 7,
+      fator = mdow.map(v => (gmed > 0 && janela >= 21 ? v / gmed : 1)),
+      padrao = janela >= 21 && gmed > 0;
+    let somaF = 0;
+    for (let i = 1; i <= rest; i++) somaF += fator[new Date(iso(y, m, d + i) + 'T12:00:00').getDay()];
+    const varConta = mediaConta * somaF,
       fim = pj.projetado - varConta;
-    return { key, d, n, dias, somaC, somaK, media, mediaConta, mediaCartao, mediaP, fixos, pont, rest, pj, varConta, fim, var1, usouHist: d < 7 && somaP > 0 };
+    /* próximos meses: saldo do fim de cada mês, com o gasto médio nos dias que faltam */
+    const meses = [1, 2, 3].map(h => {
+      const k = keyAdd(key, h),
+        pp = projecao(h),
+        dd = Array.from({ length: h }, (_, j) => dim(keyParts(keyAdd(key, j + 1)).y, keyParts(keyAdd(key, j + 1)).m)).reduce((a, b) => a + b, 0),
+        dm = dim(keyParts(k).y, keyParts(k).m),
+        v = mediaConta * somaF + mediaCartao * rest + media * dd - mediaCartao * dm;
+      return { k, fim: pp.projetado - v, comp: pp.saidas + pp.faturas, ent: pp.entradas };
+    });
+    return { padrao, mdow, fator, meses, key, d, n, dias, somaC, somaK, media, mediaConta, mediaCartao, mediaP, fixos, pont, rest, pj, varConta, fim, var1, usouHist: d < 7 && somaP > 0 };
   }
   const inScopeRitmo = t => !(meiOn() && empOf(t));
   SUBS.ritmo = () => {
@@ -6164,7 +6200,7 @@
       ${lin('+ Entradas previstas', brl(pj.entradas), 'pos')}
       ${lin('− Contas e parcelas a vencer', '−' + brl(pj.saidas))}
       ${lin('− Faturas de cartão a vencer', '−' + brl(pj.faturas))}
-      ${lin(`− Gastos do dia a dia (${R.rest} dias × ${brl(R.mediaConta)})`, '−' + brl(R.varConta))}
+      ${lin(`− Gastos do dia a dia (${R.rest} dias${R.padrao ? ', pelo padrão da semana' : ''} × ${brl(R.mediaConta)})`, '−' + brl(R.varConta))}
       <div class="mcr" style="border-top:2px solid rgba(128,128,128,.3)"><span><b>Saldo no fim do mês</b></span><b class="${neg ? 'neg' : 'pos'}">${brl(R.fim)}</b></div>
       ${R.mediaCartao > 0.5 ? `<div class="small muted" style="margin-top:8px">${brl(R.mediaCartao)} por dia vai para o cartão: não sai da conta agora, entra nas próximas faturas.</div>` : ''}
     </div>
@@ -6175,6 +6211,16 @@
       ${R.usouHist ? '<div class="small muted" style="margin-top:6px">Início de mês: a média combina estes dias com o mês passado, para não distorcer.</div>' : ''}
       ${top.length && top[0].v > 0 ? `<div class="small muted" style="margin-top:6px">Dias mais caros: ${top.filter(x => x.v > 0).map(x => `<b>${x.i + 1}/${pad(today.getMonth() + 1)}</b> (${brl(x.v)})`).join(' · ')}</div>` : ''}
     </div>
+    ${R.padrao ? (() => {
+      const nm = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
+        mxw = Math.max(...R.mdow, 1),
+        fds = (R.mdow[0] + R.mdow[6]) / 2,
+        util = (R.mdow[1] + R.mdow[2] + R.mdow[3] + R.mdow[4] + R.mdow[5]) / 5,
+        pc = util > 0 ? Math.round(((fds - util) / util) * 100) : 0,
+        cara = R.mdow.indexOf(Math.max(...R.mdow));
+      return `<div class="card"><h3>Seu padrão na semana <small>últimas 8 semanas</small></h3><div class="wk">${R.mdow.map((v, i) => `<div class="wkc"><b>${v >= 1 ? Math.round(v) : 0}</b><i style="height:${Math.max(3, (v / mxw) * 70)}px" class="${i === cara ? 'hi' : ''}"></i><span>${nm[i]}</span></div>`).join('')}</div><div class="small" style="margin-top:8px">${Math.abs(pc) >= 10 ? `Nos fins de semana você gasta <b class="${pc > 0 ? 'neg' : 'pos'}">${Math.abs(pc)}% ${pc > 0 ? 'a mais' : 'a menos'}</b> que nos dias úteis. ` : 'Seus gastos são parecidos ao longo da semana. '}A projeção já considera isso nos dias que faltam. O dia mais caro costuma ser <b>${['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][cara]}</b>.</div></div>`;
+    })() : ''}
+    <div class="card"><h3>Próximos meses <small>estimativa</small></h3>${R.meses.map(x => `<div class="mcr"><span>Fim de ${MESES[keyParts(x.k).m]}<em class="muted">${brl(x.comp)} em contas e faturas a vencer até lá</em></span><b class="${x.fim < 0 ? 'neg' : 'pos'}">${brl(x.fim)}</b></div>`).join('')}<div class="small muted" style="margin-top:8px">Considera as contas fixas, parcelas e faturas já conhecidas, as entradas recorrentes e o seu gasto médio diário.${R.meses.some(x => x.fim < 0) ? ' Em algum mês o saldo fica negativo: vale ajustar gastos ou entradas antes.' : ''}</div></div>
     <div class="card"><h3>E se eu gastar menos?</h3>
       ${[[0, 'Manter o ritmo'], [0.2, 'Gastar 20% menos'], [0.3, 'Gastar 30% menos']].map(([p, n]) => `<div class="mcr"><span>${n}${p ? `<em class="muted">${brl(R.mediaConta * (1 - p))} por dia</em>` : ''}</span><b class="${cen(p) < 0 ? 'neg' : 'pos'}">${brl(cen(p))}</b></div>`).join('')}
     </div>

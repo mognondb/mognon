@@ -4299,3 +4299,10 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .rtx .mid span{font-size:.74rem;color:var(--muted)}
 .rtx .rv{display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-weight:700;font-size:.88rem}
 .rtx .rv .btn{padding:4px 10px;font-size:.7rem;font-weight:600;white-space:nowrap}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:112px;margin-top:6px}
+.wkc{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.wkc b{font-size:.68rem;color:var(--muted);font-weight:600}
+.wkc i{display:block;width:100%;max-width:26px;border-radius:6px 6px 3px 3px;background:var(--olive-dark);opacity:.55}
+.wkc i.hi{background:var(--gold);opacity:1}
+.wkc span{font-size:.7rem;color:var(--muted)}
+.mcr b{white-space:nowrap}
