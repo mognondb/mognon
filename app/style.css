@@ -4082,15 +4082,6 @@ button:focus-visible,
 }
 
 /* ---- Painel: foco do mês e cards recolhíveis ---- */
-.card.cc > h3{cursor:pointer;display:flex;align-items:center;gap:8px}
-.card.cc > h3 small{margin-left:auto}
-.card.cc > h3::after{content:'';width:8px;height:8px;border-right:2px solid var(--muted,#8a8f98);border-bottom:2px solid var(--muted,#8a8f98);transform:rotate(45deg);margin:-3px 4px 0 6px;transition:transform .2s;flex:none}
-.card.cc.shut > h3::after{transform:rotate(-45deg);margin-top:0}
-.card.cc:not(.shut) > .ccs{display:none}
-.card.cc .ccs{font-size:13px;color:var(--muted,#6b7280);margin:-2px 0 0;line-height:1.45}
-.card.cc .ccs b{color:var(--ink,inherit)}
-.card.cc .ccs b.neg{color:#c0433b}.card.cc .ccs b.pos{color:#2b8a66}
-.card.cc.shut > :not(h3):not(.ccs){display:none !important}
 .card.foco .fi{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid rgba(128,128,128,.14);font-size:14px;line-height:1.4}
 .card.foco .fi:first-of-type{border-top:0}
 .card.foco .fi[data-act]{cursor:pointer}
@@ -4107,5 +4098,4 @@ button:focus-visible,
 .cmp-r.cmp-h{border-top:0;color:var(--muted,#6b7280);font-size:11px}
 .cmp-r b.ant{font-weight:400;color:var(--muted,#6b7280)}
 .cmp-r em{font-style:normal;font-size:12px;text-align:right}
-.cmp em.vg,.ccs em.vg{color:#2b8a66}.cmp em.vb,.ccs em.vb{color:#c0433b}.cmp em.vz{color:#8a8f98}
-.ccs em{font-style:normal}
+.cmp em.vg{color:#2b8a66}.cmp em.vb{color:#c0433b}.cmp em.vz{color:#8a8f98}
