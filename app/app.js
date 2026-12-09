@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 127; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 128; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -2010,14 +2010,15 @@
     if (!l.length) return toast('Selecione lançamentos que possam ser excluídos');
     sheet(`<h3>Excluir ${l.length} lançamento${l.length > 1 ? 's' : ''}?<button data-act="close">×</button></h3><p class="muted">Soma de ${brl(Math.abs(sum(l)))}. Esta ação não pode ser desfeita.</p><div class="actions"><button class="btn ghost" data-act="close">Cancelar</button><button class="btn danger" id="bd-ok">Excluir</button></div>`);
     $('#bd-ok').onclick = () => {
-      const ids = new Set(l.map(t => t.id));
+      const snap = snapDb(),
+        ids = new Set(l.map(t => t.id));
       db.tx = db.tx.filter(t => !ids.has(t.id));
       save();
       closeSheet();
       selMode = false;
       selIds.clear();
       render();
-      toast('Lançamentos excluídos');
+      toastUndo('Lançamentos excluídos', snap);
     };
     skipRender = true;
   };
@@ -2609,7 +2610,7 @@
     const na = tab === 'home' ? alertas().length : 0;
     const eye = `<button class="iconbtn" data-act="eye" aria-label="${HIDE ? 'Mostrar valores' : 'Ocultar valores'}">${HIDE ? ICON.eyeoff : ICON.eye}</button>`;
     $('#top').innerHTML =
-      `<h2>${titles[tab]}</h2><div class="hr">${tab === 'home' || tab === 'acc' ? eye : ''}${tab === 'home' ? `<button class="iconbtn" data-act="bell" aria-label="Alertas" style="position:relative">${ICON.bell}${na ? `<i class="nb">${na}</i>` : ''}</button>` : ''}${showM ? `<div class="month"><button data-act="mprev" aria-label="Mês anterior">${ICON.left}</button><span>${MESES[ym.m].slice(0, 3)} ${ym.y}</span><button data-act="mnext" aria-label="Próximo mês">${ICON.right}</button></div>` : ''}</div>`;
+      `<h2>${titles[tab]}</h2><div class="hr">${tab === 'home' ? `<button class="iconbtn" data-act="gsearch" aria-label="Buscar no app">${ICON.search}</button>` : ''}${tab === 'home' || tab === 'acc' ? eye : ''}${tab === 'home' ? `<button class="iconbtn" data-act="bell" aria-label="Alertas" style="position:relative">${ICON.bell}${na ? `<i class="nb">${na}</i>` : ''}</button>` : ''}${showM ? `<div class="month"><button data-act="mprev" aria-label="Mês anterior">${ICON.left}</button><span>${MESES[ym.m].slice(0, 3)} ${ym.y}</span><button data-act="mnext" aria-label="Próximo mês">${ICON.right}</button></div>` : ''}</div>`;
     const T = (k, l, i) =>
       `<button class="${tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${ICON[i]}${l}</button>`;
     $('#fab').innerHTML = ICON.plus;
@@ -2805,6 +2806,30 @@
     clearTimeout(toast.t);
     toast.t = setTimeout(() => (t.hidden = true), Math.min(7000, 2400 + String(m).length * 45));
   }
+  /* Desfazer: guarda uma cópia dos dados antes de excluir e oferece restaurar por alguns segundos */
+  let undoSnap = null;
+  const snapDb = () => JSON.stringify(db);
+  function toastUndo(m, snap) {
+    undoSnap = snap;
+    const t = $('#toast');
+    t.innerHTML = `${esc(m)} <button class="tundo" data-act="undo">Desfazer</button>`;
+    t.hidden = false;
+    clearTimeout(toast.t);
+    toast.t = setTimeout(() => {
+      t.hidden = true;
+      undoSnap = null;
+    }, 8000);
+  }
+  ACT.undo = () => {
+    if (!undoSnap) return;
+    const snap = undoSnap;
+    undoSnap = null;
+    $('#toast').hidden = true;
+    adopt(JSON.parse(snap));
+    save();
+    closeSheet();
+    toast('Exclusão desfeita');
+  };
   const num = s => {
     const t = String(s).trim();
     if (/^[\d.,]+\s*[-+*/×÷x−]\s*[\d.,(-]|^-?\(/.test(t)) {
@@ -3006,11 +3031,12 @@
         `<h3>${t.reemb ? 'Reembolso recebido' : 'Aplicação'}<button data-act="close">×</button></h3><p><b>${esc(t.desc)}</b></p><p class="muted">${brl(Math.abs(t.valor))} em ${fmtD(t.data)}.${t.reemb ? ` ${orig ? `Reembolso do rateio “${esc(orig.desc)}”.` : ''} Não conta como receita.` : ' Não conta como despesa nem receita.'}</p><div class="actions"><button class="btn danger" id="i-del">Excluir</button>${t.reemb ? '<button class="btn ghost" id="i-unl">Tratar como receita comum</button>' : ''}<button class="btn" data-act="close">Fechar</button></div>`
       );
       $('#i-del').onclick = () => {
+        const snap = snapDb();
         db.tx = db.tx.filter(x => x.id !== t.id);
         save();
         closeSheet();
         render();
-        toast('Lançamento excluído');
+        toastUndo('Lançamento excluído', snap);
       };
       const un = $('#i-unl');
       if (un)
@@ -3747,11 +3773,12 @@
       };
       if (r && !r._novo)
         $('#r-del').onclick = () => {
+          const snap = snapDb();
           db.recorr = db.recorr.filter(x => x.id !== r.id);
           save();
           closeSheet();
           render();
-          toast('Recorrência excluída');
+          toastUndo('Recorrência excluída', snap);
         };
       $('#r-ok').onclick = () => {
         const v = num($('#r-val').value),
@@ -4453,12 +4480,13 @@
       if (del)
         del.onclick = () => {
           if (cp && pagoAlguma(cp)) return toast('Compra com parcelas já pagas não pode ser excluída');
+          const snap = snapDb();
           db.tx = db.tx.filter(x => !t || x.id !== t.id);
           db.compras = db.compras.filter(x => !cp || x.id !== cp.id);
           save();
           closeSheet();
           render();
-          toast('Lançamento excluído');
+          toastUndo('Lançamento excluído', snap);
         };
       $('#f-ok').onclick = save1;
       const ct = $('#calc-t');
@@ -10492,8 +10520,9 @@
       )
     )
       return;
+    const snap = snapDb();
     impDesfazer(d.id);
-    toast('Importação excluída');
+    toastUndo('Importação excluída', snap);
   };
 
   /* ---------- Eventos ---------- */
@@ -10825,10 +10854,11 @@
     <p class="muted small">${tem ? `Esta conta tem ${tem}, que serão excluídos junto com ela. Transferências com outras contas são desfeitas nas duas pontas.` : 'Esta conta não tem lançamentos.'}${nc ? ` Os ${nc} cartão(ões) que pagavam a fatura por ela passam para outra conta.` : ''} Não dá para desfazer.</p>
     <div class="actions"><button class="btn ghost" data-act="close">Cancelar</button><button class="btn danger" id="da-ok">Excluir conta</button></div>`);
     $('#da-ok').onclick = () => {
+      const snap = snapDb();
       removeAccount(id);
       closeSheet();
       render();
-      toast('Conta excluída');
+      toastUndo('Conta excluída', snap);
     };
   }
   ACT.delacc = (b, d) => delAccountSheet(d.id);
@@ -12949,6 +12979,67 @@
       `<div style="margin:4px 0 10px">${graf}</div>`
     );
     skipRender = true;
+  };
+  /* ---------- Busca global: lançamentos, telas, contas e cartões ---------- */
+  const gnorm = x => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  function gsRender(q) {
+    const box = $('#gs-r');
+    if (!box) return;
+    const n = gnorm(q.trim());
+    if (n.length < 2) {
+      box.innerHTML = '<p class="small muted" style="margin:8px 2px">Digite ao menos 2 letras para buscar em lançamentos, contas, cartões e telas do app. Números buscam pelo valor.</p>';
+      return;
+    }
+    const num = /^[\d.,]+$/.test(n) ? n.replace(/\./g, '') : null,
+      tx = allTx()
+        .filter(t => t.data && !t.previsto)
+        .filter(t => gnorm(t.desc).includes(n) || gnorm((catOf(t.cat) || {}).nome).includes(n) || (num && String(Math.abs(t.valor).toFixed(2)).replace('.', ',').includes(num.replace('.', ',')))),
+      txs = tx.sort((x, y) => y.data.localeCompare(x.data)).slice(0, 8),
+      telas = MORE.filter(m => (!m[6] || m[6]()) && gnorm(m[4] + ' ' + (typeof m[5] === 'function' ? m[5]() : m[5])).includes(n)).slice(0, 5),
+      contas = db.accounts.filter(a => gnorm(a.nome + ' ' + (a.banco || '')).includes(n)).slice(0, 4),
+      cartoes = db.cards.filter(c => gnorm(c.nome + ' ' + (c.banco || '')).includes(n)).slice(0, 4);
+    const sec = (t, h) => (h ? `<h4 style="margin:12px 2px 4px">${t}</h4>${h}` : '');
+    const row = (act, attrs, t, sub) => `<button class="mrow" data-act="${act}" ${attrs}><span class="mid"><b>${esc(t)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+    const html =
+      sec('Lançamentos', txs.length ? `<div class="mlist">${txs.map(txItem).join('')}</div>${tx.length > txs.length ? `<button class="btn ghost" style="width:100%;margin-top:6px" data-act="gsall" data-q="${esc(q.trim())}">Ver os ${tx.length} em Lançamentos</button>` : ''}` : '') +
+      sec('Contas e cartões', contas.map(a => row('gsconta', `data-id="${a.id}"`, a.nome, 'Conta')).join('') + cartoes.map(c => row('gscard', `data-id="${c.id}"`, c.nome, 'Cartão')).join('')) +
+      sec('Telas', telas.map(m => row('gsgo', `data-to="${moreKey(m)}"`, m[4], typeof m[5] === 'function' ? m[5]() : m[5])).join(''));
+    box.innerHTML = html || '<div class="empty">Nada encontrado para "' + esc(q.trim()) + '".</div>';
+  }
+  ACT.gsearch = () => {
+    sheet(`<h3>Buscar<button data-act="close">×</button></h3><label class="txsearch">${ICON.search}<input id="gs-q" type="search" placeholder="Lançamento, conta, tela…" autocomplete="off"></label><div id="gs-r" style="max-height:60vh;overflow:auto"></div>`);
+    const i = $('#gs-q');
+    i.addEventListener('input', () => gsRender(i.value));
+    gsRender('');
+    setTimeout(() => i.focus(), 80);
+    skipRender = true;
+  };
+  ACT.gsall = (b, d) => {
+    closeSheet();
+    busca = d.q;
+    tab = 'tx';
+    txAba = 'real';
+    goTop = true;
+  };
+  ACT.gsgo = (b, d) => {
+    closeSheet();
+    tab = 'more';
+    sub = d.to;
+    goTop = true;
+  };
+  ACT.gsconta = (b, d) => {
+    closeSheet();
+    tab = 'acc';
+    accSeg = 'contas';
+    det = { tipo: 'acc', id: d.id };
+    goTop = true;
+  };
+  ACT.gscard = (b, d) => {
+    closeSheet();
+    tab = 'acc';
+    accSeg = 'cartoes';
+    det = { tipo: 'card', id: d.id };
+    goTop = true;
   };
   ACT.assinver = (b, d) => {
     const a = Inteligencia.assinaturas(lancsPadrao()).find(x => x.chave === d.k);
