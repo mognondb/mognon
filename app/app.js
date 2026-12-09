@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 118; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 119; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -6100,18 +6100,23 @@
       n = dim(y, m),
       ps = pontSet(),
       all = allTx().filter(t => t.data <= TODAY && inScopeRitmo(t));
-    const dias = Array.from({ length: n }, () => ({ c: 0, k: 0 }));
+    /* janela móvel: os últimos 30 dias (ou o histórico que existir), sem depender do mês fechar */
+    const fd0 = firstDate(),
+      lim30 = keyAddDays(TODAY, -29),
+      W0 = fd0 && fd0 !== '9999-99-99' && fd0 > lim30 ? fd0 : lim30,
+      n30 = diffDays(W0, TODAY) + 1,
+      dias = Array.from({ length: n30 }, (_, i) => ({ c: 0, k: 0, data: keyAddDays(W0, i) }));
     let fixos = 0,
       pont = 0;
     const var1 = [];
     all
-      .filter(t => t.data.slice(0, 7) === key)
+      .filter(t => t.data >= W0)
       .forEach(t => {
         if (!isFlux(t)) return;
         const v = eff(t),
           out = t.estorno || v < 0 ? -v : 0;
         if (!out) return;
-        const dia = +t.data.slice(8, 10) - 1,
+        const dia = diffDays(W0, t.data),
           x = saiDia(t, ps);
         if (!x) {
           if (ps.has(t.cid || t.id)) pont += out;
@@ -6123,21 +6128,37 @@
         var1.push({ t, x });
       });
     const somaC = dias.reduce((a, b) => a + b.c, 0),
-      somaK = dias.reduce((a, b) => a + b.k, 0),
-      pk = keyAdd(key, -1),
-      pn = dim(keyParts(pk).y, keyParts(pk).m);
+      somaK = dias.reduce((a, b) => a + b.k, 0);
+    /* os 30 dias anteriores, para comparar o ritmo */
+    const pIni = keyAddDays(TODAY, -59),
+      pFim = keyAddDays(TODAY, -30);
     let somaP = 0;
-    allTx()
-      .filter(t => t.data.slice(0, 7) === pk && inScopeRitmo(t))
-      .forEach(t => (somaP += saiDia(t, ps)));
-    const mediaP = somaP / pn,
-      peso = d >= 7 || !somaP ? 1 : d / 7,
-      media = d >= 7 || !somaP ? (somaC + somaK) / d : ((somaC + somaK) / d) * peso + mediaP * (1 - peso),
+    if (fd0 && fd0 !== '9999-99-99' && fd0 <= pFim)
+      allTx()
+        .filter(t => t.data >= pIni && t.data <= pFim && inScopeRitmo(t))
+        .forEach(t => (somaP += saiDia(t, ps)));
+    const mediaP = somaP / 30,
+      media = (somaC + somaK) / n30,
       fCartao = somaC + somaK ? somaK / (somaC + somaK) : 0,
       mediaConta = media * (1 - fCartao),
       mediaCartao = media * fCartao,
       rest = n - d,
       pj = projecao(0);
+    /* volatilidade: total gasto em cada bloco de 7 dias (da semana mais recente para trás) */
+    const semanas = [];
+    for (let b = 0; (b + 1) * 7 <= n30; b++) {
+      let t = 0;
+      for (let i = 0; i < 7; i++) {
+        const x = dias[n30 - 1 - b * 7 - i];
+        t += x.c + x.k;
+      }
+      semanas.unshift(t);
+    }
+    const wm = semanas.length ? semanas.reduce((a, b) => a + b, 0) / semanas.length : 0,
+      sd = semanas.length >= 2 ? Math.sqrt(semanas.reduce((a, b) => a + (b - wm) ** 2, 0) / (semanas.length - 1)) : 0,
+      cv = wm > 0 ? sd / wm : 0,
+      sdConta = sd * (1 - fCartao),
+      sigma = sdConta * Math.sqrt(Math.max(0, rest) / 7);
     /* padrão semanal: gasto médio de cada dia da semana nas últimas 8 semanas (precisa de 3 semanas de histórico) */
     const ini = (() => {
         const lim = keyAddDays(TODAY, -55),
@@ -6166,7 +6187,9 @@
     let somaF = 0;
     for (let i = 1; i <= rest; i++) somaF += fator[new Date(iso(y, m, d + i) + 'T12:00:00').getDay()];
     const varConta = mediaConta * somaF,
-      fim = pj.projetado - varConta;
+      fim = pj.projetado - varConta,
+      fimLo = fim - sigma,
+      fimHi = fim + sigma;
     /* próximos meses: saldo do fim de cada mês, com o gasto médio nos dias que faltam */
     const meses = [1, 2, 3].map(h => {
       const k = keyAdd(key, h),
@@ -6176,7 +6199,7 @@
         v = mediaConta * somaF + mediaCartao * rest + media * dd - mediaCartao * dm;
       return { k, fim: pp.projetado - v, comp: pp.saidas + pp.faturas, ent: pp.entradas };
     });
-    return { padrao, mdow, fator, meses, key, d, n, dias, somaC, somaK, media, mediaConta, mediaCartao, mediaP, fixos, pont, rest, pj, varConta, fim, var1, usouHist: d < 7 && somaP > 0 };
+    return { padrao, mdow, fator, meses, key, d, n, dias, n30, W0, semanas, wm, sd, cv, sdConta, sigma, fimLo, fimHi, somaC, somaK, media, mediaConta, mediaCartao, mediaP, fixos, pont, rest, pj, varConta, fim, var1 };
   }
   const inScopeRitmo = t => !(meiOn() && empOf(t));
   /* saldo dia a dia até o fim do mês: contas a vencer + gasto médio (com o padrão da semana) */
@@ -6193,29 +6216,47 @@
         ev[k] = (ev[k] || 0) + (o.tipo === 'in' ? o.valor : -o.valor);
       });
     let b = R.pj.liquido;
-    const serie = [b];
+    const serie = [b],
+      lo = [b],
+      hi = [b];
     let crit = null;
     for (let i = 0; i <= R.rest; i++) {
       const dt = iso(y, m, R.d + i);
       b += ev[dt] || 0;
       if (i > 0) b -= R.mediaConta * R.fator[new Date(dt + 'T12:00:00').getDay()];
       serie.push(b);
+      const sg = (R.sdConta / Math.sqrt(7)) * Math.sqrt(i);
+      lo.push(b - sg);
+      hi.push(b + sg);
       if (b < 0 && !crit) crit = dt;
     }
-    return { serie, crit };
+    return { serie, lo, hi, crit };
+  }
+  function sparkBand(vals, lo, hi) {
+    const W = 320,
+      H = 78,
+      mn = Math.min(...lo, ...vals),
+      mx = Math.max(...hi, ...vals),
+      rg = mx - mn || 1,
+      X = i => (i / (vals.length - 1)) * W,
+      Y = v => 6 + (H - 12) - ((v - mn) / rg) * (H - 12),
+      ln = vals.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' '),
+      bd = hi.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ') + ' ' + lo.map((v, i) => 'L' + X(lo.length - 1 - i).toFixed(1) + ' ' + Y(lo[lo.length - 1 - i]).toFixed(1)).join(' ') + ' Z',
+      zero = mn < 0 && mx > 0 ? Y(0) : null;
+    return `<svg viewBox="0 0 ${W} ${H}" width="100%" style="stroke:none">${zero !== null ? `<line x1="0" x2="${W}" y1="${zero}" y2="${zero}" stroke="#fff" stroke-width="1" stroke-dasharray="3 4" opacity=".5"/>` : ''}<path d="${bd}" fill="#fff" opacity=".2"/><path d="${ln}" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(vals.length - 1)}" cy="${Y(vals[vals.length - 1])}" r="3.5" fill="#fff"/></svg>`;
   }
   function ritmoHero() {
     if (!db.accounts.length) return '';
     const R = ritmoDados(),
-      { serie, crit } = ritmoSerie(R),
+      { serie, lo, hi, crit } = ritmoSerie(R),
       neg = R.fim < 0;
     const varP = R.mediaP ? ((R.media - R.mediaP) / R.mediaP) * 100 : null;
     return plHero(
       'Fim do mês · pelo seu ritmo de gastos',
       brl(R.fim),
-      `Gasto médio de <b>${brl(R.media)}</b> por dia, sem contar contas fixas e parcelas${R.mediaCartao > 0.5 ? ` (${brl(R.mediaConta)} sai da conta, o resto vai para o cartão)` : ''}, mais as contas a vencer.${crit ? ` O saldo fica negativo a partir de <b>${fmtD(crit)}</b>.` : ''}${varP !== null && Math.abs(varP) >= 5 ? ` Ritmo ${Math.abs(Math.round(varP))}% ${varP > 0 ? 'acima' : 'abaixo'} do mês passado.` : ''}`,
+      `Gasto médio de <b>${brl(R.media)}</b> por dia, sem contar contas fixas e parcelas${R.mediaCartao > 0.5 ? ` (${brl(R.mediaConta)} sai da conta, o resto vai para o cartão)` : ''}, mais as contas a vencer.${crit ? ` O saldo fica negativo a partir de <b>${fmtD(crit)}</b>.` : ''}${R.sigma > 1 ? ` Faixa provável: <b>${brl(R.fimLo)}</b> a <b>${brl(R.fimHi)}</b>, porque suas semanas variam.` : ''}${varP !== null && Math.abs(varP) >= 5 ? ` Ritmo ${Math.abs(Math.round(varP))}% ${varP > 0 ? 'acima' : 'abaixo'} dos 30 dias anteriores.` : ''}`,
       neg ? 'over' : R.fim < R.pj.liquido * 0.15 ? 'warn' : 'ok',
-      `<div class="plspark">${spark(serie)}</div><div class="plver" data-act="goto" data-to="ritmo" role="button">Gastos diários e como chegamos aqui ›</div>`
+      `<div class="plspark">${R.sigma > 1 ? sparkBand(serie, lo, hi) : spark(serie)}</div><div class="plver" data-act="goto" data-to="ritmo" role="button">Gastos diários e como chegamos aqui ›</div>`
     );
   }
   SUBS.ritmo = () => {
@@ -6224,30 +6265,32 @@
       { pj } = R,
       neg = R.fim < 0,
       cen = pct => pj.projetado - R.varConta * (1 - pct);
-    /* gráfico diário */
+    /* gráfico diário: últimos 30 dias + dias que faltam até o fim do mês */
     const W = 320,
       H = 90,
       OFF = 6,
-      mx = Math.max(R.media * 2, ...R.dias.slice(0, R.d).map(x => x.c + x.k), 1),
-      bw = (W / R.n) * 0.62,
+      N = R.n30 + R.rest,
+      mx = Math.max(R.media * 2, ...R.dias.map(x => x.c + x.k), 1),
+      bw = (W / N) * 0.62,
       hh = v => (v / mx) * H,
       bars = R.dias
-        .slice(0, R.d)
         .map((x, i) => {
-          const cx = (W / R.n) * (i + 0.5),
+          const cx = (W / N) * (i + 0.5),
             hc = hh(x.c),
             hk = hh(x.k);
           return `<rect x="${cx - bw / 2}" y="${OFF + H - hc - hk}" width="${bw}" height="${hk}" rx="1.5" fill="var(--gold)"/><rect x="${cx - bw / 2}" y="${OFF + H - hc}" width="${bw}" height="${hc}" rx="1.5" fill="var(--olive-dark)"/>`;
         })
         .join(''),
       ym0 = OFF + H - hh(R.media),
+      yHi = OFF + H - hh(R.media + R.sd / 7),
+      yLo = OFF + H - hh(Math.max(0, R.media - R.sd / 7)),
+      xF = (W / N) * R.n30,
       fut = R.rest
-        ? `<rect x="${(W / R.n) * R.d}" y="${OFF}" width="${(W / R.n) * R.rest}" height="${H}" fill="rgba(14,124,134,.07)"/><text x="${(W / R.n) * (R.d + R.rest / 2)}" y="${OFF + H / 2}" text-anchor="middle" style="fill:var(--muted);font-size:9px">projeção</text>`
+        ? `<rect x="${xF}" y="${yHi}" width="${W - xF}" height="${Math.max(2, yLo - yHi)}" fill="rgba(14,124,134,.16)"/><text x="${xF + (W - xF) / 2}" y="${OFF + 10}" text-anchor="middle" style="fill:var(--muted);font-size:9px">projeção</text>`
         : '',
-      svg = `<svg viewBox="0 0 ${W} ${OFF + H + 16}" width="100%" style="stroke:none">${fut}${bars}<line x1="0" x2="${W}" y1="${ym0}" y2="${ym0}" stroke="var(--red)" stroke-width="1" stroke-dasharray="4 4" opacity=".7"/><text x="2" y="${ym0 - 3}" style="fill:var(--red);font-size:8.5px">média ${brl(R.media)}/dia</text><text x="0" y="${OFF + H + 12}" style="fill:var(--muted);font-size:9px">1</text><text x="${W}" y="${OFF + H + 12}" text-anchor="end" style="fill:var(--muted);font-size:9px">${R.n}</text></svg>`;
+      svg = `<svg viewBox="0 0 ${W} ${OFF + H + 16}" width="100%" style="stroke:none">${fut}${bars}<line x1="0" x2="${W}" y1="${ym0}" y2="${ym0}" stroke="var(--red)" stroke-width="1" stroke-dasharray="4 4" opacity=".7"/><text x="2" y="${ym0 - 3}" style="fill:var(--red);font-size:8.5px">média ${brl(R.media)}/dia</text><text x="0" y="${OFF + H + 12}" style="fill:var(--muted);font-size:9px">${fmtD(R.dias[0].data)}</text><text x="${xF}" y="${OFF + H + 12}" text-anchor="middle" style="fill:var(--muted);font-size:9px">hoje</text><text x="${W}" y="${OFF + H + 12}" text-anchor="end" style="fill:var(--muted);font-size:9px">${fmtD(iso(today.getFullYear(), today.getMonth(), R.n))}</text></svg>`;
     const top = R.dias
-        .map((x, i) => ({ i, v: x.c + x.k }))
-        .slice(0, R.d)
+        .map((x, i) => ({ i, v: x.c + x.k, data: x.data }))
         .sort((a, b) => b.v - a.v)
         .slice(0, 3),
       maiores = R.var1.slice().sort((a, b) => b.x - a.x).slice(0, 5),
@@ -6261,7 +6304,8 @@
           ? `Mesmo sem nenhum gasto a mais, as contas e faturas a vencer (<b>${brl(pj.saidas + pj.faturas)}</b>) superam o seu saldo e as entradas previstas. Antecipe uma entrada ou mova dinheiro de uma reserva.`
           : `No ritmo de <b>${brl(R.mediaConta)}</b> por dia saindo da conta, o mês fecha no vermelho. Para fechar no zero, esse gasto teria de cair para cerca de <b>${brl(Math.max(0, pj.projetado / Math.max(1, R.rest)))}</b> por dia.`
         : `Mantendo cerca de <b>${brl(R.mediaConta)}</b> por dia saindo da conta nos ${R.rest} dias restantes, mais as contas que vão vencer, você termina o mês com este saldo.`,
-      neg ? 'over' : R.fim < pj.liquido * 0.15 ? 'warn' : 'ok'
+      neg ? 'over' : R.fim < pj.liquido * 0.15 ? 'warn' : 'ok',
+      R.sigma > 1 ? `<div class="plh-f" style="margin-top:12px"><span>Faixa provável</span><span><b>${brl(R.fimLo)}</b> a <b>${brl(R.fimHi)}</b></span></div>` : ''
     )}
     <div class="card"><h3>Como chegamos nesse número</h3>
       ${lin('Saldo hoje (dia a dia)', brl(pj.liquido))}
@@ -6270,15 +6314,24 @@
       ${lin('− Faturas de cartão a vencer', '−' + brl(pj.faturas))}
       ${lin(`− Gastos do dia a dia (${R.rest} dias${R.padrao ? ', pelo padrão da semana' : ''} × ${brl(R.mediaConta)})`, '−' + brl(R.varConta))}
       <div class="mcr" style="border-top:2px solid rgba(128,128,128,.3)"><span><b>Saldo no fim do mês</b></span><b class="${neg ? 'neg' : 'pos'}">${brl(R.fim)}</b></div>
+      ${R.sigma > 1 ? `<div class="mcr"><span>Faixa provável</span><b style="font-size:.85rem">${brl(R.fimLo)} a ${brl(R.fimHi)}</b></div>` : ''}
       ${R.mediaCartao > 0.5 ? `<div class="small muted" style="margin-top:8px">${brl(R.mediaCartao)} por dia vai para o cartão: não sai da conta agora, entra nas próximas faturas.</div>` : ''}
     </div>
-    <div class="card"><h3>Gastos por dia <small>${MESES[today.getMonth()]}</small></h3>${svg}
+    <div class="card"><h3>Gastos por dia <small>últimos ${R.n30} dias</small></h3>${svg}
       <div class="small muted" style="display:flex;gap:14px;margin-top:2px"><span><span style="color:var(--olive-dark)">●</span> Conta</span><span><span style="color:var(--gold)">●</span> Cartão</span></div>
-      <div class="tiles" style="margin-top:10px"><div><span>Média por dia</span><b>${brl(R.media)}</b></div><div><span>Mês passado</span><b>${R.mediaP ? brl(R.mediaP) : '—'}</b></div><div><span>Gasto até hoje</span><b>${brl(R.somaC + R.somaK)}</b></div></div>
-      ${varP !== null && Math.abs(varP) >= 5 ? `<div class="small" style="margin-top:8px">Seu ritmo está <b class="${varP > 0 ? 'neg' : 'pos'}">${Math.abs(Math.round(varP))}% ${varP > 0 ? 'acima' : 'abaixo'}</b> do mês passado.</div>` : ''}
-      ${R.usouHist ? '<div class="small muted" style="margin-top:6px">Início de mês: a média combina estes dias com o mês passado, para não distorcer.</div>' : ''}
-      ${top.length && top[0].v > 0 ? `<div class="small muted" style="margin-top:6px">Dias mais caros: ${top.filter(x => x.v > 0).map(x => `<b>${x.i + 1}/${pad(today.getMonth() + 1)}</b> (${brl(x.v)})`).join(' · ')}</div>` : ''}
+      <div class="tiles" style="margin-top:10px"><div><span>Média por dia</span><b>${brl(R.media)}</b></div><div><span>30 dias antes</span><b>${R.mediaP ? brl(R.mediaP) : '—'}</b></div><div><span>Total em ${R.n30} dias</span><b>${brl(R.somaC + R.somaK)}</b></div></div>
+      ${varP !== null && Math.abs(varP) >= 5 ? `<div class="small" style="margin-top:8px">Seu ritmo está <b class="${varP > 0 ? 'neg' : 'pos'}">${Math.abs(Math.round(varP))}% ${varP > 0 ? 'acima' : 'abaixo'}</b> dos 30 dias anteriores.</div>` : ''}
+      ${top.length && top[0].v > 0 ? `<div class="small muted" style="margin-top:6px">Dias mais caros: ${top.filter(x => x.v > 0).map(x => `<b>${fmtD(x.data)}</b> (${brl(x.v)})`).join(' · ')}</div>` : ''}
     </div>
+    ${R.semanas.length >= 2 ? (() => {
+      const mxs = Math.max(...R.semanas, R.wm * 1.4, 1),
+        mi = Math.min(...R.semanas),
+        ma = Math.max(...R.semanas),
+        cvp = Math.round(R.cv * 100);
+      return `<div class="card"><h3>Volatilidade das semanas <small>últimos ${R.semanas.length * 7} dias</small></h3><div class="wk" style="height:120px;position:relative">${R.semanas.map((v, i) => `<div class="wkc"><b>${brl(v).replace('R$ ', '')}</b><i style="height:${Math.max(3, (v / mxs) * 74)}px" class="${v === ma ? 'hi' : ''}"></i><span>${i === R.semanas.length - 1 ? 'Esta' : i === R.semanas.length - 2 ? 'Anterior' : '−' + (R.semanas.length - 1 - i) + ' sem'}</span></div>`).join('')}</div>
+      <div class="tiles" style="margin-top:10px"><div><span>Semana típica</span><b>${brl(R.wm)}</b></div><div><span>Menor</span><b>${brl(mi)}</b></div><div><span>Maior</span><b>${brl(ma)}</b></div></div>
+      <div class="small" style="margin-top:8px">Suas semanas variam cerca de <b>±${cvp}%</b> em torno da média. ${cvp >= 40 ? 'É um gasto bem irregular: o saldo final pode se afastar bastante da projeção central.' : cvp >= 20 ? 'Há semanas mais pesadas que outras, e a faixa provável leva isso em conta.' : 'Seu gasto é bem regular, então a projeção tende a ser confiável.'}${R.sigma > 1 ? ` Para os ${R.rest} dias que faltam, isso dá uma faixa de <b>${brl(R.fimLo)}</b> a <b>${brl(R.fimHi)}</b> no fim do mês.` : ''}</div></div>`;
+    })() : ''}
     ${R.padrao ? (() => {
       const nm = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'],
         mxw = Math.max(...R.mdow, 1),
@@ -6293,7 +6346,7 @@
       ${[[0, 'Manter o ritmo'], [0.2, 'Gastar 20% menos'], [0.3, 'Gastar 30% menos']].map(([p, n]) => `<div class="mcr"><span>${n}${p ? `<em class="muted">${brl(R.mediaConta * (1 - p))} por dia</em>` : ''}</span><b class="${cen(p) < 0 ? 'neg' : 'pos'}">${brl(cen(p))}</b></div>`).join('')}
     </div>
     <div class="card"><h3>O que entra na média <small>e o que não entra</small></h3>
-      <p class="small muted" style="margin:0 0 8px">Só entra na média o que é gasto do dia a dia. Contas fixas e parcelas já estão em "contas a vencer", e não repetem aqui. Neste mês ficaram de fora ${brl(R.fixos)} em contas fixas e parcelas${R.pont ? ` e ${brl(R.pont)} em lançamentos marcados como pontuais` : ''}.</p>
+      <p class="small muted" style="margin:0 0 8px">Só entra na média o que é gasto do dia a dia. Contas fixas e parcelas já estão em "contas a vencer", e não repetem aqui. Nos últimos ${R.n30} dias ficaram de fora ${brl(R.fixos)} em contas fixas e parcelas${R.pont ? ` e ${brl(R.pont)} em lançamentos marcados como pontuais` : ''}.</p>
       ${maiores.length ? `<div class="small muted" style="margin:6px 0 2px">Maiores gastos do dia a dia. Se algum for pontual (ex.: IPVA, mensalidade paga à mão), tire da média:</div>${maiores.map(({ t, x }) => `<div class="rtx"><div class="mid"><b>${esc(t.desc)}</b><span>${fmtD(t.data)} · ${esc(catOf(t.cat).nome)}</span></div><div class="rv">${brl(x)}<button class="btn ghost sm" data-act="pontual" data-id="${esc(t.cid || t.id)}">Não é do dia a dia</button></div></div>`).join('')}` : '<div class="empty">Sem gastos do dia a dia neste mês ainda.</div>'}
       ${[...pontSet()].length ? `<div class="small muted" style="margin:10px 0 2px">Marcados como pontuais:</div>${[...pontSet()].map(id => { const t = db.tx.find(x => x.id === id) || db.compras.find(x => x.id === id); return t ? `<div class="rtx"><div class="mid"><b>${esc(t.desc)}</b><span>${fmtD(t.data)}</span></div><div class="rv">${brl(Math.abs(t.valor != null ? t.valor : t.total))}<button class="btn ghost sm" data-act="pontual" data-id="${esc(id)}">Voltar para a média</button></div></div>` : ''; }).join('')}` : ''}
     </div>`;
