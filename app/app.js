@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 136; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 137; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -98,6 +98,7 @@
     repeat: ic('<path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/>', 22),
     cal: ic('<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>', 22),
     tag: ic('<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><path d="M8 8h.01"/>', 22),
+    link: ic('<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>', 22),
     brief: ic('<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M3 13h18"/>', 22),
     star: ic('<path d="M12 3l2.7 5.7 6.3.8-4.6 4.3 1.2 6.2L12 17l-5.6 3 1.2-6.2L3 9.5l6.3-.8z"/>', 22),
     refresh: ic('<path d="M20 11a8 8 0 0 0-14-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4l2-2M20 20v-5h-5"/>', 22),
@@ -4033,14 +4034,15 @@
     ['Meu dinheiro', ['rel', 'pat', 'saude', 'ir']],
     ['Dia a dia', ['ritmo', 'assin', 'saldia', 'acerto', 'lista']],
     ['Organizar', ['cats', 'regras', 'notif', 'import']],
-    ['Casa e empresa', ['pessoas', 'casa', 'mei', 'biz']],
+    ['Casa e família', ['pessoas', 'casa']],
+    ['Meu negócio', ['mei', 'biz']],
     ['Com a CM', ['cm', 'plano', 'clientes']],
     ['Aplicativo', ['conta', 'updcheck', 'seg', 'install']]
   ];
   const MORE_DEMO = ['histsim', 'reset'];
   const MORE_IC = {
     ritmo: 'cal', rel: 'chart', pat: 'wallet', saude: 'heart', ir: 'ir', assin: 'repeat', saldia: 'cal', acerto: 'swap', lista: 'cart',
-    cats: 'tag', regras: 'sliders', notif: 'bell', import: 'upload', pessoas: 'people', casa: 'home', mei: 'brief', biz: 'people',
+    cats: 'tag', regras: 'sliders', notif: 'bell', import: 'upload', pessoas: 'people', casa: 'home', mei: 'brief', biz: 'link',
     cm: 'chat', plano: 'star', clientes: 'people', conta: 'user', updcheck: 'refresh', seg: 'lock', install: 'phone'
   };
   const MORE_SUB = {
@@ -4063,7 +4065,7 @@
       k = moreKey(m),
       sub = MORE_SUB[k] || (typeof s === 'function' ? s() : s),
       b = moreBadge(k);
-    return `<button class="mrow${/data-to="(pessoas|casa)"/.test(extra) ? ' iris' : ''}" data-act="${act}" ${extra} data-q="${esc((t + ' ' + String(sub).replace(/<[^>]+>/g, '')).toLowerCase())}"><span class="ic">${ICON[MORE_IC[k]] || ICON[icon] || ICON.more}</span><span class="tx"><b>${t}${PRO_SUBS[k] && !isPro() ? ' <small class="pro">PRO</small>' : ''}</b><small>${sub}</small></span>${b ? `<span class="mbd">${b > 1 ? b : ''}</span>` : ''}<span class="go">${ICON.right}</span></button>`;
+    return `<button class="mrow${/data-to="(pessoas|casa)"/.test(extra) ? ' iris' : /data-to="(mei|biz)"/.test(extra) ? ' neg2' : ''}" data-act="${act}" ${extra} data-q="${esc((t + ' ' + String(sub).replace(/<[^>]+>/g, '')).toLowerCase())}"><span class="ic">${ICON[MORE_IC[k]] || ICON[icon] || ICON.more}</span><span class="tx"><b>${t}${PRO_SUBS[k] && !isPro() ? ' <small class="pro">PRO</small>' : ''}</b><small>${sub}</small></span>${b ? `<span class="mbd">${b > 1 ? b : ''}</span>` : ''}<span class="go">${ICON.right}</span></button>`;
   };
   function vMore() {
     if (sub && SUBS[sub])
@@ -13878,7 +13880,7 @@
     'data-to="notif"',
     'bell',
     'Notificações do banco',
-    () => (nPend().length ? nPend().length + ' para confirmar' : 'Compras e Pix recebidos automaticamente')
+    () => (nPend().length ? nPend().length + ' para confirmar' : 'Compras e Pix automáticos')
   ]);
   const notifLink = () => location.origin + location.pathname + '?notif=';
   SUBS.notif = () => {
@@ -14181,7 +14183,7 @@
     'data-to="casa"',
     'wallet',
     'Visão da casa',
-    'Gastos compartilhados do casal ou da família',
+    'Gastos do casal ou da família',
     () => casaOn()
   ]);
   SUBS.casa = () => {
@@ -14456,7 +14458,7 @@
     'data-to="biz"',
     'brief',
     'Sócios do MEI',
-    'Receitas e despesas do negócio com mais de um CNPJ',
+    'Resultado somado de vários CNPJs',
     () => REMOTE && !AS && meiOn() && bizSup
   ]);
   SUBS.biz = () => {
