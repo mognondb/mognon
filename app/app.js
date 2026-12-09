@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 93; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 94; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -1586,12 +1586,6 @@
     <button class="btn ghost" data-act="goto" data-to="import">Importar extrato (OFX, CSV ou PDF)</button></div>${sem ? '<p class="small muted" style="margin-top:10px">Ao importar um extrato, a conta é criada para você se ainda não existir.</p>' : ''}</div>`;
   }
   /* ---------- Painel: foco do mês, comparativo e cards recolhíveis ---------- */
-  const CC_IDS = ['projecao', 'resumo', 'evolucao', 'gastos', 'orcamento', 'cartoes'];
-  const CC_FECHADO = ['evolucao', 'gastos', 'orcamento', 'cartoes'];
-  const ccShut = id => {
-    const c = db.prefs.cc || {};
-    return id in c ? !!c[id] : CC_FECHADO.includes(id);
-  };
   const mesCur = () => ym.y === today.getFullYear() && ym.m === today.getMonth();
   /* mês anterior até o mesmo dia, para comparar com o mês em andamento sem distorcer */
   function mesAnt() {
@@ -1703,75 +1697,6 @@
     save();
     skipRender = true;
   };
-  const RES = {
-    projecao: () => {
-      if (!db.accounts.length) return '';
-      const pj = projecao(projH);
-      return `Fecha ${projH ? 'o período' : 'o mês'} em <b class="${pj.projetado < 0 ? 'neg' : 'pos'}">${brl(pj.projetado)}</b>`;
-    },
-    resumo: l => {
-      const { r, d } = rd(l);
-      return `Receitas <b>${brl(r)}</b> · Despesas <b>${brl(d)}</b> · ${r - d < 0 ? 'faltam' : 'sobram'} <b class="${r - d < 0 ? 'neg' : 'pos'}">${brl(Math.abs(r - d))}</b>`;
-    },
-    evolucao: l => {
-      const a = rd(l).d,
-        p = varPct(a, rd(mesAnt()).d);
-      return p === null
-        ? 'Receitas × despesas dos últimos meses'
-        : `Despesas ${setaVar(p, false)} ${mesCur() ? 'vs. mesmo período do mês passado' : 'vs. mês anterior'}`;
-    },
-    gastos: l => {
-      const g = Object.entries(gastosPorCat(l))
-          .filter(x => x[1] > 0.004)
-          .sort((a, b) => b[1] - a[1]),
-        tot = g.reduce((s, x) => s + x[1], 0);
-      return g.length
-        ? `Maior gasto: <b>${esc(catOf(g[0][0]).nome)}</b> ${brl(g[0][1])} (${Math.round((g[0][1] / tot) * 100)}% das despesas)`
-        : '';
-    },
-    orcamento: () => {
-      if (db.prefs.orcOff) return '';
-      const rows = orcAnalise(ym.y, ym.m).rows;
-      if (!rows.length) return '';
-      const over = rows.filter(r => r.g > r.L + 0.004).length;
-      return over
-        ? `<b class="neg">${over} categoria${over > 1 ? 's' : ''} acima do limite</b> de ${rows.length}`
-        : `<b class="pos">Tudo dentro do limite</b> (${rows.length} categorias)`;
-    },
-    cartoes: () => {
-      if (!db.cards.length) return '';
-      const sts = db.cards.map(c => ({ c, st: cardStats(c) })),
-        usado = sts.reduce((s, x) => s + x.st.usado, 0),
-        lim = sts.reduce((s, x) => s + x.c.limite, 0);
-      return lim
-        ? `Usado <b>${brl(usado)}</b> de ${brl(lim)} (${Math.round((usado / lim) * 100)}%)`
-        : `Usado <b>${brl(usado)}</b>`;
-    }
-  };
-  function ccWrap(id, html, l, raw) {
-    if (!html || !CC_IDS.includes(id) || !/^<div class="card/.test(html) || !html.includes('<h3>')) return html;
-    let sm = '';
-    try {
-      sm = RES[id](l, raw) || '';
-    } catch (e) {
-      sm = '';
-    }
-    if (!sm) return html;
-    const shut = ccShut(id);
-    return html
-      .replace(/^<div class="card([^"]*)"/, (m, c) => `<div class="card${c} cc${shut ? ' shut' : ''}" data-cc="${id}"`)
-      .replace('<h3>', () => `<h3 data-act="cc" data-id="${id}">`)
-      .replace('</h3>', () => `</h3><div class="ccs">${sm}</div>`);
-  }
-  ACT.cc = (b, d) => {
-    const el = b.closest('.cc');
-    if (!el) return;
-    el.classList.toggle('shut');
-    db.prefs.cc = db.prefs.cc || {};
-    db.prefs.cc[d.id] = el.classList.contains('shut') ? 1 : 0;
-    save();
-    skipRender = true;
-  };
   function vHome() {
     const raw = scope().filter(monthOf),
       l = raw.filter(isFlux),
@@ -1779,7 +1704,7 @@
     const body =
       P.order
         .filter(id => !P.hidden.includes(id))
-        .map(id => ccWrap(id, (WR[id] || (() => ''))(l, raw), l, raw))
+        .map(id => (WR[id] || (() => ''))(l, raw))
         .join('') ||
       `<div class="empty">Nenhum card ativo no painel.<br><br><button class="btn" data-act="custom">Personalizar painel</button></div>`;
     return db.accounts.length ? boasVindas() + chipsFiltro() + body : boasVindas();
