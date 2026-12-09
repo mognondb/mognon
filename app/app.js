@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 119; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 120; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -6197,7 +6197,9 @@
         dd = Array.from({ length: h }, (_, j) => dim(keyParts(keyAdd(key, j + 1)).y, keyParts(keyAdd(key, j + 1)).m)).reduce((a, b) => a + b, 0),
         dm = dim(keyParts(k).y, keyParts(k).m),
         v = mediaConta * somaF + mediaCartao * rest + media * dd - mediaCartao * dm;
-      return { k, fim: pp.projetado - v, comp: pp.saidas + pp.faturas, ent: pp.entradas };
+      const fm = pp.projetado - v,
+        sg = sd * Math.sqrt(Math.max(0, rest + dd) / 7);
+      return { k, fim: fm, lo: fm - sg, hi: fm + sg, comp: pp.saidas + pp.faturas, ent: pp.entradas };
     });
     return { padrao, mdow, fator, meses, key, d, n, dias, n30, W0, semanas, wm, sd, cv, sdConta, sigma, fimLo, fimHi, somaC, somaK, media, mediaConta, mediaCartao, mediaP, fixos, pont, rest, pj, varConta, fim, var1 };
   }
@@ -6341,9 +6343,9 @@
         cara = R.mdow.indexOf(Math.max(...R.mdow));
       return `<div class="card"><h3>Seu padrão na semana <small>últimas 8 semanas</small></h3><div class="wk">${R.mdow.map((v, i) => `<div class="wkc"><b>${v >= 1 ? Math.round(v) : 0}</b><i style="height:${Math.max(3, (v / mxw) * 70)}px" class="${i === cara ? 'hi' : ''}"></i><span>${nm[i]}</span></div>`).join('')}</div><div class="small" style="margin-top:8px">${Math.abs(pc) >= 10 ? `Nos fins de semana você gasta <b class="${pc > 0 ? 'neg' : 'pos'}">${Math.abs(pc)}% ${pc > 0 ? 'a mais' : 'a menos'}</b> que nos dias úteis. ` : 'Seus gastos são parecidos ao longo da semana. '}A projeção já considera isso nos dias que faltam. O dia mais caro costuma ser <b>${['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'][cara]}</b>.</div></div>`;
     })() : ''}
-    <div class="card"><h3>Próximos meses <small>estimativa</small></h3>${R.meses.map(x => `<div class="mcr"><span>Fim de ${MESES[keyParts(x.k).m]}<em class="muted">${brl(x.comp)} em contas e faturas a vencer até lá</em></span><b class="${x.fim < 0 ? 'neg' : 'pos'}">${brl(x.fim)}</b></div>`).join('')}<div class="small muted" style="margin-top:8px">Considera as contas fixas, parcelas e faturas já conhecidas, as entradas recorrentes e o seu gasto médio diário.${R.meses.some(x => x.fim < 0) ? ' Em algum mês o saldo fica negativo: vale ajustar gastos ou entradas antes.' : ''}</div></div>
+    <div class="card"><h3>Próximos meses <small>estimativa</small></h3>${R.meses.map(x => `<div class="mcr"><span>Fim de ${MESES[keyParts(x.k).m]}<em class="muted">${brl(x.comp)} em contas e faturas a vencer até lá</em>${R.sd > 1 ? `<em class="muted">faixa provável: ${brl(x.lo)} a ${brl(x.hi)}</em>` : ''}</span><b class="${x.fim < 0 ? 'neg' : 'pos'}">${brl(x.fim)}</b></div>`).join('')}<div class="small muted" style="margin-top:8px">Considera as contas fixas, parcelas e faturas já conhecidas, as entradas recorrentes e o seu gasto médio diário.${R.meses.some(x => x.fim < 0) ? ' Em algum mês o saldo fica negativo: vale ajustar gastos ou entradas antes.' : ''}</div></div>
     <div class="card"><h3>E se eu gastar menos?</h3>
-      ${[[0, 'Manter o ritmo'], [0.2, 'Gastar 20% menos'], [0.3, 'Gastar 30% menos']].map(([p, n]) => `<div class="mcr"><span>${n}${p ? `<em class="muted">${brl(R.mediaConta * (1 - p))} por dia</em>` : ''}</span><b class="${cen(p) < 0 ? 'neg' : 'pos'}">${brl(cen(p))}</b></div>`).join('')}
+      ${[[0, 'Manter o ritmo'], [0.2, 'Gastar 20% menos'], [0.3, 'Gastar 30% menos']].map(([p, n]) => `<div class="mcr"><span>${n}${p ? `<em class="muted">${brl(R.mediaConta * (1 - p))} por dia</em>` : ''}${R.sigma > 1 ? `<em class="muted">faixa: ${brl(cen(p) - R.sigma * (1 - p))} a ${brl(cen(p) + R.sigma * (1 - p))}</em>` : ''}</span><b class="${cen(p) < 0 ? 'neg' : 'pos'}">${brl(cen(p))}</b></div>`).join('')}
     </div>
     <div class="card"><h3>O que entra na média <small>e o que não entra</small></h3>
       <p class="small muted" style="margin:0 0 8px">Só entra na média o que é gasto do dia a dia. Contas fixas e parcelas já estão em "contas a vencer", e não repetem aqui. Nos últimos ${R.n30} dias ficaram de fora ${brl(R.fixos)} em contas fixas e parcelas${R.pont ? ` e ${brl(R.pont)} em lançamentos marcados como pontuais` : ''}.</p>
