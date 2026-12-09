@@ -6228,7 +6228,7 @@
             ? `Parcelas de <b>${brl(par)}</b> por mês, ${Math.round(pc)}% da sua renda${pc > 30 ? ': acima dos 30% recomendados.' : ', dentro do limite saudável de 30%.'} Livre de dívidas em <b>${mesAno(keyAdd(curKey(), fimMax - 1))}</b>.`
             : 'Nenhuma dívida ativa. Tudo quitado.',
           pc > 30 ? 'warn' : 'ok',
-          `<div class="plbar"><i style="width:${contr ? Math.min(100, (pago / contr) * 100) : 0}%"></i></div><div class="plh-f"><span>Contratado ${brl(contr)}</span><span>Já pago ${brl(pago)}</span><span>Saldo hoje ${brl(tot)}</span></div>`
+          `<div class="plbar"><i style="width:${contr ? Math.min(100, (pago / contr) * 100) : 0}%"></i></div><div class="plh-f"><span>Total contratado ${brl(contr)}</span><span>Já pago ${brl(pago)}</span><span>Saldo devedor hoje ${brl(tot)}</span></div>`
         )
       : `<div class="card"><h3>Dívidas</h3><div class="small muted">Cadastre financiamentos e empréstimos para acompanhar o saldo devedor e simular a quitação.</div></div>`;
     return `${dh}
