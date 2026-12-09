@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 144; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 145; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -3830,6 +3830,25 @@
     }
       <button class="btn ghost" style="width:100%;margin-top:10px" data-act="newrec">Nova recorrência</button></div>`;
   }
+  /** Situação dos próximos meses de uma recorrência: prevista, já lançada (com a data real) ou pulada. */
+  function recProx(r) {
+    const k0 = curKey(),
+      linhas = [0, 1, 2]
+        .map(i => keyAdd(k0, i))
+        .filter(k => k >= r.inicio.slice(0, 7) && !(r.fim && k > r.fim.slice(0, 7)))
+        .map(k => {
+          const p = keyParts(k),
+            dd = iso(p.y, p.m, Math.min(r.dia, dim(p.y, p.m))),
+            t = db.tx.find(x => x.rec === r.id && x.recMes === k);
+          const st = (r.pulos || []).includes(k) && !t
+            ? 'pulado'
+            : t
+              ? `<button class="btn ghost sm" data-act="edit" data-id="${t.id}">Lançado em ${fmtD(t.data)}</button>`
+              : `previsto para ${fmtD(dd)}`;
+          return `<div class="mcr"><span>${mesAno(k)}</span><em class="muted">${st}</em></div>`;
+        });
+    return linhas.length ? `<div class="small muted" style="margin:10px 0 4px">Próximos meses</div>${linhas.join('')}` : '';
+  }
   function recSheet(id, pre) {
     const r = id ? db.recorr.find(x => x.id === id) : pre ? { _novo: true, tipo: 'out', inicio: curKey(), fim: null, ...pre } : null;
     if (!db.accounts.length) return toast('Cadastre uma conta primeiro');
@@ -3846,6 +3865,7 @@
       <div class="field"><label>Conta</label><select id="r-conta">${accOpts(r ? r.conta : db.accounts[0].id)}</select></div>
       <div class="two"><div class="field"><label>Começa em</label><input type="month" id="r-ini" value="${r ? r.inicio.slice(0, 7) : curKey()}"></div><div class="field"><label>Termina em (opcional)</label><input type="month" id="r-fim" value="${r && r.fim ? r.fim.slice(0, 7) : ''}"></div></div>
       <label class="chk"><input type="checkbox" id="r-var" ${r && r.variavel ? 'checked' : ''}> O valor varia todo mês (energia, água...)</label>
+      ${r && !r._novo ? recProx(r) : ''}
       ${r && !r._novo && (r.pulos || []).length ? `<div class="small muted" style="margin:10px 0 4px">Meses pulados</div>${r.pulos.map(k => `<div class="mcr"><span>${mesAno(k)}</span><button class="btn ghost sm" data-act="restaurames" data-id="${r.id}" data-k="${k}">Restaurar</button></div>`).join('')}` : ''}
       <div class="actions">${r && !r._novo ? '<button class="btn danger" id="r-del">Excluir</button>' : ''}<button class="btn" id="r-ok">Salvar</button></div>`);
       $('#seg').onclick = e => {
