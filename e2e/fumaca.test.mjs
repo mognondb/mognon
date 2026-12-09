@@ -282,3 +282,35 @@ test('lançamento antigo marcado por engano como pagamento do mês não esconde 
   assert.deepEqual(erros, []);
   await c.close();
 });
+
+test('lançamento ligado a uma recorrência existente explica o bloqueio e pode ser desvinculado para repetir', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.click('#fab'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[data-act=quick][data-tipo=out]').click()); await p.waitForTimeout(400);
+  await p.fill('#f-val', '10'); await p.fill('#f-desc', 'Café');
+  await p.click('#sheet .btn:not(.ghost):not(.sm)'); await p.waitForTimeout(500);
+  await p.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('cm-financas-proto-v4')), hoje = new Date().toISOString().slice(0, 10);
+    db.recorr.push({ id: 'rseg', nome: 'Seguro velho', tipo: 'out', valor: 140, dia: 5, cat: 'seguros', conta: db.accounts[0].id, inicio: hoje.slice(0, 7), fim: null, variavel: false });
+    db.tx.push({ id: 'seg1', data: hoje, desc: 'Seguro do carro', valor: -140, cat: 'seguros', conta: db.accounts[0].id, rec: 'rseg', recMes: hoje.slice(0, 7) });
+    localStorage.setItem('cm-financas-proto-v4', JSON.stringify(db));
+  });
+  await p.reload(); await p.waitForTimeout(900);
+  await p.evaluate(() => document.querySelectorAll('#tabs button')[1].click()); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[data-act=edit][data-id=seg1]').click()); await p.waitForTimeout(400);
+  assert.equal(await p.locator('#rc-rep').count(), 0);
+  assert.match(await p.evaluate(() => document.querySelector('#sheet').innerText), /baixa de uma recorrência/);
+  await p.click('#f-desv'); await p.waitForTimeout(300);
+  assert.equal(await p.locator('#rc-rep').count(), 1);
+  await p.evaluate(() => document.querySelector('#rc-rep').click()); await p.waitForTimeout(200);
+  await p.locator('#sheet button', { hasText: /^Salvar$/ }).click(); await p.waitForTimeout(500);
+  const r = await p.evaluate(() => { const db = JSON.parse(localStorage.getItem('cm-financas-proto-v4')); const t = db.tx.find(x => x.id === 'seg1'); return { rec: t.rec, recq: t.recq, n: db.recorr.filter(x => /Seguro do carro/.test(x.nome)).length }; });
+  assert.equal(r.n, 1); assert.equal(r.recq, 'fixo'); assert.notEqual(r.rec, 'rseg');
+  assert.deepEqual(erros, []);
+  await c.close();
+});
