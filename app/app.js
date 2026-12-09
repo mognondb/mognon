@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 122; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 123; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -3706,13 +3706,13 @@
     }
       <button class="btn ghost" style="width:100%;margin-top:10px" data-act="newrec">Nova recorrência</button></div>`;
   }
-  function recSheet(id) {
-    const r = id ? db.recorr.find(x => x.id === id) : null;
+  function recSheet(id, pre) {
+    const r = id ? db.recorr.find(x => x.id === id) : pre ? { _novo: true, tipo: 'out', inicio: curKey(), fim: null, ...pre } : null;
     if (!db.accounts.length) return toast('Cadastre uma conta primeiro');
     let tipo = r ? r.tipo : 'out';
     const draw = () => {
       const cats = CATS.filter(c => c.tipo === tipo).map(c => [c.id, c.nome]);
-      sheet(`<h3>${r ? 'Editar recorrência' : 'Nova recorrência'}<button data-act="close">×</button></h3><div class="seg" id="seg"><button class="out ${tipo === 'out' ? 'on' : ''}" data-t="out">Conta a pagar</button><button class="in ${tipo === 'in' ? 'on' : ''}" data-t="in">Receita</button></div>
+      sheet(`<h3>${r && !r._novo ? 'Editar recorrência' : 'Nova recorrência'}<button data-act="close">×</button></h3><div class="seg" id="seg"><button class="out ${tipo === 'out' ? 'on' : ''}" data-t="out">Conta a pagar</button><button class="in ${tipo === 'in' ? 'on' : ''}" data-t="in">Receita</button></div>
       <div class="field"><label>Nome</label><input id="r-nome" placeholder="Ex.: Aluguel, Salário" value="${r ? esc(r.nome) : ''}"></div>
       <div class="field"><label>Valor</label><input class="amount" id="r-val" inputmode="decimal" placeholder="0,00" value="${r ? String(r.valor).replace('.', ',') : ''}"></div>
       <div class="two"><div class="field"><label>Dia do mês</label><select id="r-dia">${opts(
@@ -3722,8 +3722,8 @@
       <div class="field"><label>Conta</label><select id="r-conta">${accOpts(r ? r.conta : db.accounts[0].id)}</select></div>
       <div class="two"><div class="field"><label>Começa em</label><input type="month" id="r-ini" value="${r ? r.inicio.slice(0, 7) : curKey()}"></div><div class="field"><label>Termina em (opcional)</label><input type="month" id="r-fim" value="${r && r.fim ? r.fim.slice(0, 7) : ''}"></div></div>
       <label class="chk"><input type="checkbox" id="r-var" ${r && r.variavel ? 'checked' : ''}> O valor varia todo mês (energia, água...)</label>
-      ${r && (r.pulos || []).length ? `<div class="small muted" style="margin:10px 0 4px">Meses pulados</div>${r.pulos.map(k => `<div class="mcr"><span>${mesAno(k)}</span><button class="btn ghost sm" data-act="restaurames" data-id="${r.id}" data-k="${k}">Restaurar</button></div>`).join('')}` : ''}
-      <div class="actions">${r ? '<button class="btn danger" id="r-del">Excluir</button>' : ''}<button class="btn" id="r-ok">Salvar</button></div>`);
+      ${r && !r._novo && (r.pulos || []).length ? `<div class="small muted" style="margin:10px 0 4px">Meses pulados</div>${r.pulos.map(k => `<div class="mcr"><span>${mesAno(k)}</span><button class="btn ghost sm" data-act="restaurames" data-id="${r.id}" data-k="${k}">Restaurar</button></div>`).join('')}` : ''}
+      <div class="actions">${r && !r._novo ? '<button class="btn danger" id="r-del">Excluir</button>' : ''}<button class="btn" id="r-ok">Salvar</button></div>`);
       $('#seg').onclick = e => {
         const b = e.target.closest('button');
         if (b) {
@@ -3731,7 +3731,7 @@
           draw();
         }
       };
-      if (r)
+      if (r && !r._novo)
         $('#r-del').onclick = () => {
           db.recorr = db.recorr.filter(x => x.id !== r.id);
           save();
@@ -3754,7 +3754,7 @@
           fim: $('#r-fim').value || null,
           variavel: $('#r-var').checked
         };
-        if (r) Object.assign(r, o);
+        if (r && !r._novo) Object.assign(r, o);
         else db.recorr.push({ id: 'r' + Date.now(), ...o });
         save();
         closeSheet();
@@ -7242,7 +7242,7 @@
           .sort((a, b) => b[1] - a[1])
           .map(
             ([c, v]) =>
-              `<div class="item" style="cursor:default"><div class="mid"><b>${esc(catOf(c).nome)}</b></div><div class="val">${brl(v)}</div></div>`
+              `<div class="item" data-act="irc" data-id="${c}" data-ano="${ano}"><div class="mid"><b>${esc(catOf(c).nome)}</b></div><div class="val">${brl(v)}</div></div>`
           )
           .join('') || '<div class="empty">Nada lançado neste ano.</div>'
       }${nota ? `<div class="small muted" style="margin-top:6px">${nota}</div>` : ''}</div>`;
@@ -7257,7 +7257,7 @@
           .itens(c)
           .map(
             t =>
-              `<div class="item" style="cursor:default"><div class="mid"><b>${esc(t.desc)}</b><span>${fmtD(t.data)}</span></div><div class="val">${brl(Math.abs(eff(t)))}</div></div>`
+              `<div class="item" data-act="edit" data-id="${t.id}"><div class="mid"><b>${esc(t.desc)}</b><span>${fmtD(t.data)}</span></div><div class="val">${brl(Math.abs(eff(t)))}</div></div>`
           )
           .join('')}</div>`
     )
@@ -12826,13 +12826,64 @@
     const fim = dias.length ? dias[dias.length - 1].total : ini0,
       vis = dias.filter(x => sdVazios || x.tem || x.d === TODAY).reverse();
     const linha = x =>
-      `<div class="item" style="cursor:default"><div class="mid"><b>${fmtDay(x.d)}${x.d > TODAY ? ' <small class="muted">(previsto)</small>' : ''}</b><span class="${x.mov > 0 ? 'pos' : ''}">${x.tem ? (x.mov === 0 ? 'movimentos que se anulam' : (x.mov > 0 ? '+' : '') + brl(x.mov)) : 'sem movimento'}</span>${sdBanco === 'all' && x.porBanco.length > 1 ? `<div class="small muted">${x.porBanco.map(([b, v]) => `${esc(b)} ${brl(v)}`).join(' · ')}</div>` : ''}</div><div class="val ${x.total < 0 ? 'neg' : ''}">${brl(x.total)}</div></div>`;
+      `<div class="item" ${x.tem ? `data-act="sddia" data-d="${x.d}"` : 'style="cursor:default"'}><div class="mid"><b>${fmtDay(x.d)}${x.d > TODAY ? ' <small class="muted">(previsto)</small>' : ''}</b><span class="${x.mov > 0 ? 'pos' : ''}">${x.tem ? (x.mov === 0 ? 'movimentos que se anulam' : (x.mov > 0 ? '+' : '') + brl(x.mov)) : 'sem movimento'}</span>${sdBanco === 'all' && x.porBanco.length > 1 ? `<div class="small muted">${x.porBanco.map(([b, v]) => `${esc(b)} ${brl(v)}`).join(' · ')}</div>` : ''}</div><div class="val ${x.total < 0 ? 'neg' : ''}">${brl(x.total)}</div></div>`;
     return `<h3 style="margin-bottom:6px">Saldo por dia</h3><p class="small muted" style="margin:0 0 10px">Saldo no fim de cada dia, por banco. Considera o saldo inicial e todos os lançamentos das contas.</p>${chips}${nav}
     <div class="tiles dois"><div><span>Saldo em ${fmtD(ini)}</span><b>${brl(ini0)}</b></div><div><span>Saldo no fim do mês</span><b class="${fim < 0 ? 'neg' : ''}">${brl(fim)}</b></div><div><span>Entradas</span><b class="pos">${brl(r2(ent))}</b></div><div><span>Saídas</span><b>${brl(r2(sai))}</b></div></div>
     <div class="card" style="padding:4px 12px">${vis.map(linha).join('') || '<div class="empty">Sem movimentos neste mês.</div>'}</div>
     <label class="chk" style="margin-top:10px"><input type="checkbox" ${sdVazios ? 'checked' : ''} data-act="sdvazios"> Mostrar dias sem movimento</label><p class="small muted">Transferências entre suas contas mudam o saldo de cada banco, mas não entram em entradas e saídas.</p>`;
   };
   MORE.push([23, 'goto', 'data-to="saldia"', 'bill', 'Saldo por dia', 'Saldo no fim de cada dia, por banco']);
+  /* detalhamento genérico: lista de lançamentos em uma janela, cada um editável */
+  function listaSheet(titulo, resumo, txs, extra = '', antes = '') {
+    const l = txs.slice().sort((a, b) => b.data.localeCompare(a.data) || String(b.id).localeCompare(String(a.id)));
+    sheet(`<h3>${esc(titulo)}<button data-act="close">×</button></h3>${resumo ? `<p class="small muted" style="margin:0 0 8px">${resumo}</p>` : ''}${antes}${l.length ? `<div class="mlist" style="max-height:48vh;overflow:auto">${l.map(txItem).join('')}</div>` : '<div class="empty">Nenhum lançamento.</div>'}${extra}`);
+  }
+  ACT.sddia = (b, d) => {
+    const ids = new Set(contasLivres().concat(db.accounts.filter(a => a.tipo === 'beneficio')).map(a => a.id)),
+      l = db.tx.filter(t => t.data === d.d && ids.has(t.conta) && (sdBanco === 'all' || (accOf(t.conta) && bancoDe(accOf(t.conta)) === sdBanco)));
+    listaSheet(fmtDay(d.d), `${l.length} lançamento${l.length === 1 ? '' : 's'} neste dia. Toque em um para editar.`, l);
+    skipRender = true;
+  };
+  ACT.irc = (b, d) => {
+    const l = allTx().filter(t => isFlux(t) && t.data.slice(0, 4) === d.ano && t.cat === d.id);
+    listaSheet(`${catOf(d.id).nome} em ${d.ano}`, `${l.length} lançamento${l.length === 1 ? '' : 's'} · ${brl(l.reduce((x, t) => x + Math.abs(eff(t)), 0))}. Toque em um para editar.`, l);
+    skipRender = true;
+  };
+  ACT.assindet = (b, d) => {
+    const a = Inteligencia.assinaturas(lancsPadrao()).find(x => x.chave === d.k);
+    if (!a) return;
+    const l = allTx().filter(t => isFlux(t) && t.valor < 0 && !t.parcela && Inteligencia.chave(t.desc) === d.k),
+      porMes = {};
+    l.forEach(t => (porMes[t.data.slice(0, 7)] = (porMes[t.data.slice(0, 7)] || 0) + Math.abs(eff(t))));
+    const ks = Object.keys(porMes).sort().slice(-12),
+      mx = Math.max(...ks.map(k => porMes[k]), 1),
+      total = ks.reduce((x, k) => x + porMes[k], 0),
+      ja = db.recorr.some(r => Inteligencia.chave(r.nome) === d.k);
+    const graf = `<div class="wk" style="grid-template-columns:repeat(${ks.length},1fr);height:100px">${ks.map((k, i) => `<div class="wkc"><b>${i === ks.length - 1 ? brl(porMes[k]).replace('R$ ', '') : ''}</b><i style="height:${Math.max(3, (porMes[k] / mx) * 56)}px" class="${i === ks.length - 1 && a.aumento > 0 ? 'hi' : ''}"></i><span>${MESES[keyParts(k).m].slice(0, 3)}</span></div>`).join('')}</div>`;
+    listaSheet(
+      a.nome,
+      `${brl(a.valor)} por mês · ${brl(a.valor * 12)} por ano · ${a.vezes} meses seguidos${a.aumento > 0 ? ` · <b class="neg">subiu ${brl(a.aumento)}</b>` : ''}. Pago nos últimos ${ks.length} meses: <b>${brl(total)}</b>.`,
+      l,
+      `<div class="actions" style="margin-top:12px">${ja ? '' : `<button class="btn" data-act="assinrec" data-k="${esc(d.k)}">Cadastrar como conta recorrente</button>`}<button class="btn ghost" data-act="assinver" data-k="${esc(d.k)}">Ver em Lançamentos</button></div>`,
+      `<div style="margin:4px 0 10px">${graf}</div>`
+    );
+    skipRender = true;
+  };
+  ACT.assinver = (b, d) => {
+    const a = Inteligencia.assinaturas(lancsPadrao()).find(x => x.chave === d.k);
+    closeSheet();
+    busca = a ? a.nome : d.k;
+    tab = 'tx';
+    txAba = 'real';
+    goTop = true;
+  };
+  ACT.assinrec = (b, d) => {
+    const a = Inteligencia.assinaturas(lancsPadrao()).find(x => x.chave === d.k);
+    if (!a) return;
+    const ult = allTx().filter(t => isFlux(t) && t.valor < 0 && Inteligencia.chave(t.desc) === d.k).sort((x, y) => y.data.localeCompare(x.data))[0];
+    closeSheet();
+    recSheet(null, { nome: a.nome, valor: a.valor, dia: +a.ultimo.slice(8), cat: ult && ult.cat, conta: ult && ult.conta });
+  };
   /* ---------- Padrões: assinaturas, cobranças duplicadas e gasto fora do padrão ---------- */
   const lancsPadrao = () =>
     allTx()
@@ -12900,7 +12951,7 @@
       l
         .map(
           a =>
-            `<div class="mrow" style="cursor:default"><span class="tx"><b>${esc(a.nome)}</b><small>${a.vezes} meses seguidos · última em ${a.ultimo.slice(8)}/${a.ultimo.slice(5, 7)}${a.aumento > 0 ? ` · <span class="neg">subiu ${brl(a.aumento)}</span>` : ''}</small></span><b>${brl(a.valor)}</b></div>`
+            `<div class="mrow" data-act="assindet" data-k="${esc(a.chave)}" style="cursor:pointer"><span class="tx"><b>${esc(a.nome)}</b><small>${a.vezes} meses seguidos · última em ${a.ultimo.slice(8)}/${a.ultimo.slice(5, 7)}${a.aumento > 0 ? ` · <span class="neg">subiu ${brl(a.aumento)}</span>` : ''}</small></span><b>${brl(a.valor)}</b></div>`
         )
         .join('') ||
       '<div class="empty" style="padding:16px">Ainda não encontrei cobranças mensais. Elas aparecem depois de 3 meses de lançamentos parecidos.</div>'
