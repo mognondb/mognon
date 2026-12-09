@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 115; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 116; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -3493,9 +3493,13 @@
         .pend.slice()
         .sort((x, y) => x.data.localeCompare(y.data))
         .slice(0, 3);
-      return agendaHero(
-        `${px.map(o => `<div class="plprox"><span>${fmtD(o.data)} · ${esc(o.nome)}</span><b>${o.tipo === 'in' ? '+' : '−'}${brl(o.valor)}</b></div>`).join('')}<div class="plver" data-act="plan" data-v="agenda" role="button">Ver agenda completa ›</div>`
+      const s1 = agendaHero(
+        `${px.map(o => `<div class="plprox"><span>${fmtD(o.data)} · ${esc(o.nome)}</span><b>${o.tipo === 'in' ? '+' : '−'}${brl(o.valor)}</b></div>`).join('')}<div class="plver" data-act="plan" data-v="agenda" role="button">Ver agenda completa ›</div>`,
+        true
       );
+      const s2 = ritmoHero();
+      if (!s2) return s1;
+      return `<div class="pcar"><div class="car"><div class="slide">${s1}</div><div class="slide">${s2}</div></div><div class="cdots"><i class="on" data-act="cardot" data-i="0"></i><i data-act="cardot" data-i="1"></i></div></div>`;
     }
     const pj = projecao(projH),
       neg = pj.projetado < 0,
@@ -3595,7 +3599,7 @@
     });
     return m;
   }
-  function agendaHero(rodape = '') {
+  function agendaHero(rodape = '', home = false) {
     if (!db.accounts.length) return '';
     const ids = contasLiquidas().map(a => a.id),
       ev = compromissos(0)
@@ -3618,13 +3622,13 @@
       .sort((x, y) => saldo(y) - saldo(x))[0];
     const fim = serie[serie.length - 1];
     return plHero(
-      'Saldo previsto no fim do mês',
+      home ? 'Fim do mês · só contas a vencer' : 'Saldo previsto no fim do mês',
       brl(fim),
       crit
         ? `Seu saldo fica negativo em <b>${fmtD(crit.data)}</b> (${esc(crit.nome)}) e chega a <b>${brl(menor)}</b>. Antecipe uma entrada ou mova dinheiro antes.`
         : `Sem dia crítico: o menor saldo previsto é ${brl(menor)}.`,
       crit ? 'over' : 'ok',
-      `<div class="plspark">${spark(serie)}</div>${crit && rica ? `<button class="btn sm plact" data-act="transfer" data-de="${rica.id}">Transferir de ${esc(rica.nome)}</button>` : ''}${rodape}<div class="plver" data-act="goto" data-to="ritmo" role="button">Gastos diários e projeção pelo seu ritmo ›</div>`
+      `<div class="plspark">${spark(serie)}</div>${crit && rica ? `<button class="btn sm plact" data-act="transfer" data-de="${rica.id}">Transferir de ${esc(rica.nome)}</button>` : ''}${rodape}${home ? '' : '<div class="plver" data-act="goto" data-to="ritmo" role="button">Gastos diários e projeção pelo seu ritmo ›</div>'}`
     );
   }
   function vAgenda() {
@@ -6150,6 +6154,45 @@
     return { padrao, mdow, fator, meses, key, d, n, dias, somaC, somaK, media, mediaConta, mediaCartao, mediaP, fixos, pont, rest, pj, varConta, fim, var1, usouHist: d < 7 && somaP > 0 };
   }
   const inScopeRitmo = t => !(meiOn() && empOf(t));
+  /* saldo dia a dia até o fim do mês: contas a vencer + gasto médio (com o padrão da semana) */
+  function ritmoSerie(R) {
+    const ids = contasLiquidas().map(a => a.id),
+      y = today.getFullYear(),
+      m = today.getMonth(),
+      fimMes = iso(y, m, R.n),
+      ev = {};
+    compromissos(0)
+      .filter(o => ids.includes(o.conta) && o.data <= fimMes)
+      .forEach(o => {
+        const k = o.data < TODAY ? TODAY : o.data;
+        ev[k] = (ev[k] || 0) + (o.tipo === 'in' ? o.valor : -o.valor);
+      });
+    let b = R.pj.liquido;
+    const serie = [b];
+    let crit = null;
+    for (let i = 0; i <= R.rest; i++) {
+      const dt = iso(y, m, R.d + i);
+      b += ev[dt] || 0;
+      if (i > 0) b -= R.mediaConta * R.fator[new Date(dt + 'T12:00:00').getDay()];
+      serie.push(b);
+      if (b < 0 && !crit) crit = dt;
+    }
+    return { serie, crit };
+  }
+  function ritmoHero() {
+    if (!db.accounts.length) return '';
+    const R = ritmoDados(),
+      { serie, crit } = ritmoSerie(R),
+      neg = R.fim < 0;
+    const varP = R.mediaP ? ((R.media - R.mediaP) / R.mediaP) * 100 : null;
+    return plHero(
+      'Fim do mês · pelo seu ritmo de gastos',
+      brl(R.fim),
+      `Gasto médio de <b>${brl(R.media)}</b> por dia, sem contar contas fixas e parcelas${R.mediaCartao > 0.5 ? ` (${brl(R.mediaConta)} sai da conta, o resto vai para o cartão)` : ''}, mais as contas a vencer.${crit ? ` O saldo fica negativo a partir de <b>${fmtD(crit)}</b>.` : ''}${varP !== null && Math.abs(varP) >= 5 ? ` Ritmo ${Math.abs(Math.round(varP))}% ${varP > 0 ? 'acima' : 'abaixo'} do mês passado.` : ''}`,
+      neg ? 'over' : R.fim < R.pj.liquido * 0.15 ? 'warn' : 'ok',
+      `<div class="plspark">${spark(serie)}</div><div class="plver" data-act="goto" data-to="ritmo" role="button">Gastos diários e como chegamos aqui ›</div>`
+    );
+  }
   SUBS.ritmo = () => {
     if (!db.accounts.length) return '<div class="empty">Cadastre uma conta para ver seus gastos diários.</div>';
     const R = ritmoDados(),
@@ -8831,7 +8874,7 @@
     );
   };
   ACT.cardot = (b, d) => {
-    const c = b.closest('.card').querySelector('.car');
+    const c = b.closest('.card,.pcar').querySelector('.car');
     c.scrollTo({ left: (c.firstChild.offsetWidth + 12) * +d.i, behavior: 'smooth' });
     skipRender = true;
   };
