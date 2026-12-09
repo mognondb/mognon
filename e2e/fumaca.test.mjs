@@ -195,3 +195,40 @@ test('conta padrão para despesa e receita é escolhida no formulário e vale no
   assert.deepEqual(erros, []);
   await c.close();
 });
+
+test('previstos mostram o saldo previsto e as contas fixas detectadas, que podem virar recorrentes', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.click('#fab'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[data-act=quick][data-tipo=out]').click()); await p.waitForTimeout(400);
+  await p.fill('#f-val', '10'); await p.fill('#f-desc', 'Café');
+  await p.click('#sheet .btn:not(.ghost):not(.sm)'); await p.waitForTimeout(500);
+  // mensalidade lançada à mão nos 4 meses anteriores, sem recorrência cadastrada
+  await p.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('cm-financas-proto-v4')), hoje = new Date();
+    for (let i = 1; i <= 4; i++) {
+      const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 5, 12);
+      db.tx.push({ id: 'al' + i, data: d.toISOString().slice(0, 10), desc: 'Clube de remo', valor: -300, cat: 'lazer', conta: db.accounts[0].id });
+    }
+    localStorage.setItem('cm-financas-proto-v4', JSON.stringify(db));
+  });
+  await p.reload(); await p.waitForTimeout(900);
+  await p.evaluate(() => document.querySelectorAll('#tabs button')[1].click()); await p.waitForTimeout(300);
+  await p.evaluate(() => { const x = [...document.querySelectorAll('#view button')].find(e => /Previstos/.test(e.innerText)); if (x) x.click(); });
+  await p.waitForTimeout(300);
+  await p.evaluate(() => { const x = document.querySelector('[data-act=mnext]'); if (x) x.click(); }); await p.waitForTimeout(300);
+  const txt = await p.evaluate(() => document.querySelector('#view').innerText);
+  assert.match(txt, /Saldo previsto no fim de/);
+  assert.match(txt, /Clube de remo/); assert.match(txt, /Fixa estimada/);
+  await p.evaluate(() => document.querySelector('[data-act=fixascad]').click()); await p.waitForTimeout(400);
+  const rec = await p.evaluate(() => JSON.parse(localStorage.getItem('cm-financas-proto-v4')).recorr.filter(r => /Clube de remo/.test(r.nome)).length);
+  assert.equal(rec, 1);
+  const txt2 = await p.evaluate(() => document.querySelector('#view').innerText);
+  assert.match(txt2, /Clube de remo/); assert.doesNotMatch(txt2, /Fixa estimada/);
+  assert.deepEqual(erros, []);
+  await c.close();
+});

@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 143; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 144; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -1289,7 +1289,7 @@
       const c = catOf(t.cat),
         atras = t.data < TODAY;
       av = `<div class="dot ghost" style="border-color:${c.cor};color:${c.cor}">${esc(c.nome.slice(0, 2))}</div>`;
-      sub = `<b class="pv ${atras ? 'late' : ''}">${atras ? 'Atrasado' : 'Previsto'}</b>${org ? ' · ' + org : ''}`;
+      sub = `<b class="pv ${atras ? 'late' : ''}">${atras ? 'Atrasado' : t.estimado ? 'Fixa estimada' : 'Previsto'}</b>${org ? ' · ' + org : ''}`;
       act = `data-act="confirmrec" data-id="${t.id}"`;
       extra = `<button class="btn sm" data-act="confirmrec" data-id="${t.id}">${t.valor > 0 ? 'Receber' : 'Pagar'}</button>`;
     } else if (t.transf) {
@@ -2171,6 +2171,20 @@
       true
     );
   })();
+  /** Card da aba Previstos: saldo previsto no fim do mês escolhido, com o que já está comprometido (inclui as contas fixas estimadas). */
+  function saldoPrevCard(key) {
+    const h = monthsBetween(curKey(), key),
+      pj = projecao(h),
+      ids = new Set(contasLiquidas().map(a => a.id));
+    let estOut = 0;
+    for (let i = 0; i <= h; i++) estOut += -sum(fixasEstimadas(keyAdd(curKey(), i)).filter(t => ids.has(t.conta)));
+    const ent = pj.entradas,
+      sai = pj.saidas + pj.faturas + estOut,
+      sp = pj.liquido + ent - sai,
+      nFix = fixasDetectadas().length;
+    return `<div class="txsum"><div class="txres"><span>Saldo previsto no fim de ${MESES[keyParts(key).m]}</span><b class="${sp < 0 ? 'neg' : 'pos'}">${sp < 0 ? '−' : ''}${brl(Math.abs(sp))}</b><em>Saldo de hoje mais o que entra, menos o que já está previsto para sair. Não inclui o gasto do dia a dia.</em></div>
+    <div class="txmini"><div><span>Saldo hoje</span><b>${brl(pj.liquido)}</b></div><div><span>A receber</span><b class="pos">${brl(ent)}</b></div><div><span>A pagar</span><b>${brl(sai)}</b></div></div>${nFix ? `<div class="small muted" style="margin-top:10px">${nFix} conta${nFix > 1 ? 's' : ''} fixa${nFix > 1 ? 's' : ''} que se repete${nFix > 1 ? 'm' : ''} todo mês entra${nFix > 1 ? 'm' : ''} aqui como estimativa. <b data-act="fixascad" role="button" style="color:var(--olive-dark);text-decoration:underline;cursor:pointer">Cadastrar como fixas</b> para valer em todas as telas.</div>` : ''}</div>`;
+  }
   function vTx() {
     if (tab !== 'tx') selMode = false;
     const temMei = meiOn() && (meiContas().length > 0 || db.tx.some(empOf));
@@ -2181,7 +2195,9 @@
     if (acc.startsWith('a:') && accOf(acc.slice(2)) && !cenConta(accOf(acc.slice(2)))) acc = 'all';
     if (acc.startsWith('c:') && cardOf(acc.slice(2)) && !!cardOf(acc.slice(2)).corp !== ehMei) acc = 'all';
     const raw = scope().filter(monthOf).filter(catBate).filter(temMei ? cenBate : () => true),
-      prev = previstosMes().filter(inScope).filter(catBate).filter(temMei ? cenBate : () => true);
+      keyM = ymKey(ym.y, ym.m),
+      estim = ehMei ? [] : fixasEstimadas(keyM),
+      prev = previstosMes().concat(estim).filter(inScope).filter(catBate).filter(temMei ? cenBate : () => true);
     const { r: rec, d: des } = ehMei
       ? { r: sum(raw.filter(meiRev)), d: -sum(raw.filter(meiDesp)) }
       : rd(raw),
@@ -2251,8 +2267,8 @@
     return `<div class="txhead">${cenSeg}<div class="txrow"><label class="txsearch">${ICON.search}<input id="q" type="search" placeholder="Buscar lançamentos" value="${esc(busca)}"></label><button class="txf ${nf ? 'on' : ''}" data-act="txfiltros">Filtros${nf ? `<b>${nf}</b>` : ''}</button></div>
     <div class="seg txaba">${aba('real', 'Realizados')}${aba('prev', `Previstos${prev.length ? ` <small>${prev.length}</small>` : ''}`)}${aba('tudo', 'Tudo')}</div></div>
     ${ativos ? `<div class="txativos">${esc(ativos)}<span data-act="tfx" data-k="limpar" role="button">limpar</span></div>` : ''}
-    <div class="txsum"><div class="txres"><span>${ehMei ? 'Lucro do MEI em ' : 'Resultado de '}${MESES[ym.m]}</span><b class="${res < 0 ? 'neg' : 'pos'}">${res < 0 ? '−' : '+'}${brl(Math.abs(res))}</b>${vp !== null ? `<em>Despesas ${setaVar(vp, false)} vs. mês passado</em>` : ''}</div>
-    <div class="txmini"><div><span>Receitas</span><b class="pos">${brl(rec)}</b></div><div><span>Despesas</span><b>${brl(des)}</b></div>${aPagar || aReceber ? `<div data-act="txaba" data-v="prev" role="button"><span>${aReceber && !aPagar ? 'A receber' : 'A pagar'} ›</span><b class="${aReceber && !aPagar ? 'pos' : ''}">${brl(aPagar || aReceber)}</b></div>` : ''}</div></div>
+    ${txAba === 'prev' && !ehMei && monthsBetween(curKey(), keyM) >= 0 ? saldoPrevCard(keyM) : `<div class="txsum"><div class="txres"><span>${ehMei ? 'Lucro do MEI em ' : 'Resultado de '}${MESES[ym.m]}</span><b class="${res < 0 ? 'neg' : 'pos'}">${res < 0 ? '−' : '+'}${brl(Math.abs(res))}</b>${vp !== null ? `<em>Despesas ${setaVar(vp, false)} vs. mês passado</em>` : ''}</div>
+    <div class="txmini"><div><span>Receitas</span><b class="pos">${brl(rec)}</b></div><div><span>Despesas</span><b>${brl(des)}</b></div>${aPagar || aReceber ? `<div data-act="txaba" data-v="prev" role="button"><span>${aReceber && !aPagar ? 'A receber' : 'A pagar'} ›</span><b class="${aReceber && !aPagar ? 'pos' : ''}">${brl(aPagar || aReceber)}</b></div>` : ''}</div></div>`}
     ${ehMei && meiSemCat().length ? `<div class="txlate" style="background:rgba(47,111,143,.08);border-color:rgba(47,111,143,.2)" data-act="txorgmei" role="button"><i style="background:#2f6f8f"></i><span><b>${meiSemCat().length} lançamento${meiSemCat().length > 1 ? 's' : ''} do MEI</b> com categoria pessoal</span><em style="color:#2f6f8f">Organizar ›</em></div>` : ''}
     ${atrasados.length && txAba !== 'prev' ? `<div class="txlate" data-act="txaba" data-v="prev" role="button"><i></i><span><b>${atrasados.length} atrasado${atrasados.length > 1 ? 's' : ''}</b> · ${brl(Math.abs(sum(atrasados)))} para resolver</span><em>Ver ›</em></div>` : ''}
     ${achado}<div class="txlist-h"><span>${l.length} lançamento${l.length === 1 ? '' : 's'}</span><span data-act="txsel" role="button">${selMode ? 'Cancelar seleção' : 'Selecionar'}</span></div>
@@ -4035,7 +4051,70 @@
   };
   ACT.newrec = () => recSheet();
   ACT.editrec = (b, d) => recSheet(d.id);
-  ACT.confirmrec = (b, d) => confirmRecSheet(d.id);
+  /** Contas fixas que se repetem todo mês nos seus lançamentos (aluguel, seguro, internet…) mas ainda não estão cadastradas
+   *  como recorrentes: entram nos Previstos como estimativa, no dia em que costumam cair. */
+  function fixasDetectadas() {
+    if (AS) return [];
+    const tem = new Set(db.recorr.concat(db.dividas).map(r => Inteligencia.chave(r.nome)));
+    const out = [];
+    Inteligencia.assinaturas(lancsPadrao()).forEach(a => {
+      if (tem.has(a.chave) || a.ultimo < keyAddDays(TODAY, -75)) return;
+      const last = db.tx
+        .filter(t => t.valor < 0 && !t.transf && !t.previsto && Inteligencia.chave(t.desc) === a.chave)
+        .sort((x, y) => y.data.localeCompare(x.data))[0];
+      if (last && accOf(last.conta)) out.push({ a, last });
+    });
+    return out;
+  }
+  function fixasEstimadas(key) {
+    if (key < curKey()) return [];
+    const p = keyParts(key);
+    return fixasDetectadas()
+      .filter(({ a }) => !db.tx.some(t => t.data.slice(0, 7) === key && Inteligencia.chave(t.desc) === a.chave))
+      .map(({ a, last }) => ({
+        id: `fix|${a.chave}|${key}`,
+        data: iso(p.y, p.m, Math.min(+last.data.slice(8, 10), dim(p.y, p.m))),
+        desc: last.desc,
+        valor: -a.valor,
+        cat: last.cat,
+        conta: last.conta,
+        previsto: true,
+        estimado: true
+      }))
+      .filter(t => key > curKey() || t.data >= TODAY);
+  }
+  ACT.confirmrec = (b, d) => {
+    if (String(d.id).startsWith('fix|')) {
+      const [, ch, key] = d.id.split('|'),
+        t = fixasEstimadas(key).find(x => x.id === d.id);
+      if (!t) return;
+      return txSheet({
+        tipo: 'out',
+        forma: 'a:' + t.conta,
+        pre: { desc: t.desc, val: String(Math.abs(t.valor)).replace('.', ','), cat: t.cat, data: t.data < TODAY ? t.data : TODAY, venc: t.data }
+      });
+    }
+    confirmRecSheet(d.id);
+  };
+  ACT.fixascad = () => {
+    const l = fixasDetectadas();
+    l.forEach(({ a, last }, i) =>
+      db.recorr.push({
+        id: 'r' + Date.now() + i,
+        nome: last.desc,
+        tipo: 'out',
+        valor: a.valor,
+        dia: +last.data.slice(8, 10),
+        cat: last.cat,
+        conta: last.conta,
+        inicio: curKey(),
+        fim: null,
+        variavel: false
+      })
+    );
+    save();
+    toast(`${l.length} conta${l.length === 1 ? '' : 's'} fixa${l.length === 1 ? '' : 's'} cadastrada${l.length === 1 ? '' : 's'}`);
+  };
 
   /* ---------- Menu "Mais" ---------- */
   const SUBS = {},
@@ -4161,15 +4240,15 @@
       br = v => String(v).replace('.', ',');
     const S = {
       tipo: t ? (t.valor > 0 ? 'in' : 'out') : cp ? 'out' : o.tipo || 'out',
-      val: t ? br(Math.abs(t.valor)) : cp ? br(cp.total) : '',
-      desc: src ? src.desc : '',
-      cat: src ? src.cat : null,
+      val: t ? br(Math.abs(t.valor)) : cp ? br(cp.total) : (o.pre && o.pre.val) || '',
+      desc: src ? src.desc : (o.pre && o.pre.desc) || '',
+      cat: src ? src.cat : (o.pre && o.pre.cat) || null,
       forma: cp ? 'c:' + cp.cartao : t ? 'a:' + t.conta : o.forma || formaPadrao(o.tipo || 'out') || 'a:' + a0,
       ftocou: !!(o.forma || editing),
       n: cp ? cp.n : 1,
-      data: src ? src.data : TODAY,
-      venc: t && t.venc ? t.venc : '',
-      lanc: t && t.lanc ? t.lanc : src ? src.data : TODAY,
+      data: src ? src.data : (o.pre && o.pre.data) || TODAY,
+      venc: t && t.venc ? t.venc : (o.pre && o.pre.venc) || '',
+      lanc: t && t.lanc ? t.lanc : src ? src.data : (o.pre && o.pre.data) || TODAY,
       pago: true,
       dauto: !(t && t.lanc && t.lanc !== t.data),
       de: o.de || a0,
