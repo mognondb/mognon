@@ -3984,3 +3984,14 @@ button:focus-visible,
 .sugbar b small.pro {
   display: inline-block;
 }
+
+.cart-alerta {
+  margin-top: 8px;
+  font-size: 0.85rem;
+}
+.cart-alerta .neg {
+  color: var(--neg, #b3261e);
+}
+.cart-alerta .warn {
+  color: var(--gold);
+}
