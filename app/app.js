@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 98; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 99; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -1244,6 +1244,10 @@
       sub = `${esc(c.nome)}${t.estorno ? ' · estorno' : ''} · ${org}`;
       cls = t.valor > 0 ? 'pos' : '';
     }
+    if (selMode && tab === 'tx' && !t.previsto && db.tx.some(x => x.id === t.id)) {
+      act = `data-act="txpick" data-id="${t.id}"`;
+      av = `<div class="selbox ${selIds.has(t.id) ? 'on' : ''}"></div>` + av;
+    }
     const quem = db.prefs.familia && !t.previsto ? ` · ${esc(pessoaNome(quemOf(t)))}` : '';
     const tg =
       (t.rachar > 1
@@ -1817,30 +1821,218 @@
         .join('')}</div>`
     );
   };
+  let txAba = 'real',
+    txSort = 'data',
+    selMode = false,
+    swipeOff = 0;
+  const selIds = new Set();
+  const txNFiltros = () =>
+    (filtro !== 'todos' ? 1 : 0) + (fcat ? 1 : 0) + (acc !== 'all' ? 1 : 0) + (txSort !== 'data' ? 1 : 0);
+  const buscaBate = t => {
+    const q = busca.toLowerCase().replace(/^r\$\s*/, '').trim();
+    if (!q) return true;
+    const v = Math.abs(t.valor);
+    return [t.desc, catOf(t.cat).nome, grupoDe(t.cat) || '', (t.tags || []).join(' '), v.toFixed(2).replace('.', ','), v.toFixed(2)]
+      .join(' ')
+      .toLowerCase()
+      .includes(q);
+  };
+  const nomeAcc = v =>
+    v === 'all' ? 'Todas as contas' : v.startsWith('a:') ? (accOf(v.slice(2)) || {}).nome : (cardOf(v.slice(2)) || {}).nome;
+  function filtrosSheet() {
+    const ch = (k, v, cur, n) => `<button class="chip ${cur === v ? 'on' : ''}" data-act="tfx" data-k="${k}" data-v="${esc(v)}">${n}</button>`;
+    sheet(`<h3>Filtros<button data-act="close">×</button></h3>
+    <div class="field"><label>Tipo</label><div class="chips" style="flex-wrap:wrap">${ch('tipo', 'todos', filtro, 'Todos')}${ch('tipo', 'in', filtro, 'Receitas')}${ch('tipo', 'out', filtro, 'Despesas')}</div></div>
+    <div class="field"><label>Conta ou cartão</label><div class="chips" style="flex-wrap:wrap">${ch('acc', 'all', acc, 'Todas')}${db.accounts.map(a => ch('acc', 'a:' + a.id, acc, esc(a.nome))).join('')}${db.cards.map(c => ch('acc', 'c:' + c.id, acc, esc(c.nome))).join('')}</div></div>
+    <div class="field"><label>Categoria</label><button class="chip ${fcat ? 'on' : ''}" data-act="fcatsheet">${fcat ? esc(fcatNome()) : 'Todas as categorias'} ▾</button></div>
+    <div class="field"><label>Ordenar por</label><div class="chips">${ch('sort', 'data', txSort, 'Data')}${ch('sort', 'valor', txSort, 'Maior valor')}</div></div>
+    <div class="actions"><button class="btn ghost" data-act="tfx" data-k="limpar">Limpar tudo</button><button class="btn" data-act="close">Ver lançamentos</button></div>`);
+  }
+  ACT.txfiltros = () => {
+    filtrosSheet();
+    skipRender = true;
+  };
+  ACT.tfx = (b, d) => {
+    if (d.k === 'tipo') filtro = d.v;
+    else if (d.k === 'acc') acc = d.v;
+    else if (d.k === 'sort') txSort = d.v;
+    else if (d.k === 'limpar') {
+      filtro = 'todos';
+      acc = 'all';
+      fcat = null;
+      txSort = 'data';
+    }
+    filtrosSheet();
+  };
+  ACT.txaba = (b, d) => {
+    txAba = d.v;
+    goTop = true;
+  };
+  ACT.txsel = () => {
+    selMode = !selMode;
+    selIds.clear();
+  };
+  ACT.txpick = (b, d) => {
+    if (selIds.has(d.id)) selIds.delete(d.id);
+    else selIds.add(d.id);
+  };
+  const selReais = () => [...selIds].map(id => db.tx.find(t => t.id === id)).filter(Boolean);
+  const catRows = () =>
+    ['out', 'in']
+      .map(
+        tp =>
+          `<div class="small muted" style="margin:8px 0 2px">${tp === 'out' ? 'Despesas' : 'Receitas'}</div>` +
+          catsAtivas(tp)
+            .map(
+              c =>
+                `<button class="mrow" data-act="txbcatset" data-v="${c.id}"><span class="tx"><b>${dotc(c.cor)}${esc(c.nome)}</b></span></button>`
+            )
+            .join('')
+      )
+      .join('');
+  ACT.txbcat = () => {
+    if (!selReais().length) return toast('Selecione lançamentos');
+    sheet(`<h3>Mudar categoria de ${selIds.size}<button data-act="close">×</button></h3><div class="mlist">${catRows()}</div>`);
+    skipRender = true;
+  };
+  ACT.txbcatset = (b, d) => {
+    let n = 0;
+    selReais().forEach(t => {
+      if (t.transf || t.fatura || t.invest || t.reemb || t.parts || (t.valor > 0) !== (catOf(d.v).tipo === 'in')) return;
+      t.cat = d.v;
+      n++;
+    });
+    const tot = selIds.size;
+    save();
+    closeSheet();
+    selMode = false;
+    selIds.clear();
+    toast(n ? `${n} lançamento${n > 1 ? 's' : ''} recategorizado${n > 1 ? 's' : ''}` + (n < tot ? ` (${tot - n} não se aplicam)` : '') : 'Nenhum lançamento compatível com essa categoria');
+  };
+  ACT.txbdel = () => {
+    const l = selReais().filter(t => !t.transf && !t.parc && !t.conc);
+    if (!l.length) return toast('Selecione lançamentos que possam ser excluídos');
+    sheet(`<h3>Excluir ${l.length} lançamento${l.length > 1 ? 's' : ''}?<button data-act="close">×</button></h3><p class="muted">Soma de ${brl(Math.abs(sum(l)))}. Esta ação não pode ser desfeita.</p><div class="actions"><button class="btn ghost" data-act="close">Cancelar</button><button class="btn danger" id="bd-ok">Excluir</button></div>`);
+    $('#bd-ok').onclick = () => {
+      const ids = new Set(l.map(t => t.id));
+      db.tx = db.tx.filter(t => !ids.has(t.id));
+      save();
+      closeSheet();
+      selMode = false;
+      selIds.clear();
+      render();
+      toast('Lançamentos excluídos');
+    };
+    skipRender = true;
+  };
+  /* gesto: arrastar a linha para a esquerda abre as ações rápidas do lançamento */
+  function acoesRapidas(id) {
+    const t = db.tx.find(x => x.id === id),
+      prev = !t && /\|/.test(id);
+    if (!t && !prev) return;
+    sheet(`<h3>${esc(t ? t.desc : 'Lançamento previsto')}<button data-act="close">×</button></h3><div class="mlist">
+      ${prev ? `<button class="mrow" data-act="confirmrec" data-id="${id}"><span class="tx"><b>Pagar ou receber agora</b></span></button>` : ''}
+      ${t ? `<button class="mrow" data-act="edit" data-id="${id}"><span class="tx"><b>Editar</b></span></button>
+      <button class="mrow" data-act="txqcat" data-id="${id}"><span class="tx"><b>Mudar categoria</b></span></button>
+      ${!t.transf && !t.parc && !t.conc && !t.fatura ? `<button class="mrow" data-act="txdup" data-id="${id}"><span class="tx"><b>Duplicar para hoje</b></span></button>` : ''}
+      <button class="mrow" data-act="txqdel" data-id="${id}"><span class="tx"><b style="color:var(--red)">Excluir</b></span></button>` : ''}</div>`);
+  }
+  ACT.txqcat = (b, d) => {
+    selIds.clear();
+    selIds.add(d.id);
+    ACT.txbcat();
+  };
+  ACT.txdup = (b, d) => {
+    const t = db.tx.find(x => x.id === d.id);
+    if (!t) return;
+    db.tx.push({ ...t, id: 't' + Date.now(), data: TODAY });
+    save();
+    closeSheet();
+    toast('Duplicado para hoje');
+  };
+  ACT.txqdel = (b, d) => {
+    selIds.clear();
+    selIds.add(d.id);
+    ACT.txbdel();
+  };
+  (function () {
+    let x0 = 0,
+      y0 = 0,
+      el = null,
+      dx = 0;
+    const alvo = e => (tab === 'tx' && !selMode ? e.target.closest('#view .item[data-act="edit"], #view .item[data-act="confirmrec"]') : null);
+    document.addEventListener(
+      'touchstart',
+      e => {
+        el = alvo(e);
+        if (!el) return;
+        x0 = e.touches[0].clientX;
+        y0 = e.touches[0].clientY;
+        dx = 0;
+      },
+      { passive: true }
+    );
+    document.addEventListener(
+      'touchmove',
+      e => {
+        if (!el) return;
+        const mx = e.touches[0].clientX - x0,
+          my = e.touches[0].clientY - y0;
+        if (Math.abs(my) > Math.abs(mx) && Math.abs(my) > 8) return (el = null);
+        dx = Math.min(0, mx);
+        el.style.transition = 'none';
+        el.style.transform = `translateX(${Math.max(dx, -90)}px)`;
+      },
+      { passive: true }
+    );
+    document.addEventListener('touchend', () => {
+      if (!el) return;
+      const e2 = el,
+        id = e2.dataset.id;
+      e2.style.transition = 'transform .2s';
+      e2.style.transform = '';
+      el = null;
+      if (dx < -70) {
+        swipeOff = Date.now();
+        acoesRapidas(id);
+      }
+    });
+    document.addEventListener(
+      'click',
+      e => {
+        if (Date.now() - swipeOff < 400) {
+          e.stopPropagation();
+          e.preventDefault();
+        }
+      },
+      true
+    );
+  })();
   function vTx() {
+    if (tab !== 'tx') selMode = false;
     const raw = scope().filter(monthOf).filter(catBate),
       prev = previstosMes().filter(inScope).filter(catBate);
-    let l = raw.concat(prev);
-    if (acc === 'all') l = l.filter(t => !(t.transf && t.valor > 0));
     const { r: rec, d: des } = rd(raw),
       aPagar = -sum(prev.filter(t => t.valor < 0)),
-      aReceber = sum(prev.filter(t => t.valor > 0));
+      aReceber = sum(prev.filter(t => t.valor > 0)),
+      atrasados = prev.filter(t => t.data < TODAY);
+    let l = txAba === 'real' ? raw.slice() : txAba === 'prev' ? prev.slice() : raw.concat(prev);
+    if (acc === 'all') l = l.filter(t => !(t.transf && t.valor > 0));
     if (filtro === 'in') l = l.filter(t => t.valor > 0 && (isFlux(t) || t.previsto));
     if (filtro === 'out') l = l.filter(t => t.valor < 0 && (isFlux(t) || t.previsto));
-    if (busca)
-      l = l.filter(t =>
-        (t.desc + ' ' + catOf(t.cat).nome + ' ' + (t.tags || []).join(' '))
-          .toLowerCase()
-          .includes(busca.toLowerCase())
-      );
-    l.sort((a, b) => b.data.localeCompare(a.data) || b.id.localeCompare(a.id));
+    if (busca) l = l.filter(buscaBate);
+    const asc = txAba === 'prev';
+    l.sort((a, b) => (asc ? a.data.localeCompare(b.data) || a.id.localeCompare(b.id) : b.data.localeCompare(a.data) || b.id.localeCompare(a.id)));
+    if (txSort === 'valor') l.sort((a, b) => Math.abs(b.valor) - Math.abs(a.valor));
     const dias = [];
-    l.forEach(t => {
-      if (!dias.length || dias[dias.length - 1].d !== t.data) dias.push({ d: t.data, l: [] });
-      dias[dias.length - 1].l.push(t);
-    });
+    if (txSort === 'valor') dias.push({ d: '', l });
+    else
+      l.forEach(t => {
+        if (!dias.length || dias[dias.length - 1].d !== t.data) dias.push({ d: t.data, l: [] });
+        dias[dias.length - 1].l.push(t);
+      });
     /* saldo no fim de cada dia (contas do filtro atual): saldo inicial + lançamentos até aquela data */
-    const comSaldo = !acc.startsWith('c:') && !(db.prefs.familia && pessoa !== 'all'),
+    const comSaldo = txAba !== 'prev' && !acc.startsWith('c:') && !(db.prefs.familia && pessoa !== 'all'),
       cont = db.accounts.filter(a => acc === 'all' || acc === 'a:' + a.id),
       cum = [];
     if (comSaldo && cont.length) {
@@ -1864,26 +2056,31 @@
     };
     const h = dias
       .map(({ d, l: itens }) => {
-        const net = sum(itens.filter(t => !t.previsto && isFlux(t))),
-          sd = comSaldo && cont.length && d <= TODAY ? saldoAte(d) : null;
-        return `<section class="dia"><div class="day"><span>${fmtDay(d)}${sd != null ? ` <small class="sdia">saldo ${brl(sd)}</small>` : ''}</span>${net ? `<em class="${net > 0 ? 'pos' : ''}">${net > 0 ? '+' : '−'}${brl(Math.abs(net))}</em>` : ''}</div><div class="mlist">${itensDoDia(itens)}</div></section>`;
+        if (!d) return `<section class="dia"><div class="day"><span>Do maior para o menor valor</span></div><div class="mlist">${itensDoDia(itens)}</div></section>`;
+        const net = txAba === 'prev' ? sum(itens) : sum(itens.filter(t => !t.previsto && isFlux(t))),
+          sd = comSaldo && cont.length && d <= TODAY ? saldoAte(d) : null,
+          atras = txAba === 'prev' && d < TODAY;
+        return `<section class="dia"><div class="day"><span>${atras ? '<b class="pv late">Atrasado</b> ' : ''}${fmtDay(d)}${sd != null ? ` <small class="sdia">saldo ${brl(sd)}</small>` : ''}</span>${net ? `<em class="${net > 0 ? 'pos' : ''}">${net > 0 ? '+' : '−'}${brl(Math.abs(net))}</em>` : ''}</div><div class="mlist">${itensDoDia(itens)}</div></section>`;
       })
       .join('');
-    return `${chipsFiltro()}${showSearch || busca ? `<input class="search" id="q" placeholder="Buscar por descrição, categoria ou #tag" value="${esc(busca)}">` : ''}
-    <div class="chips" style="align-items:center;flex-wrap:wrap">${[
-      ['todos', 'Todos'],
-      ['in', 'Receitas'],
-      ['out', 'Despesas']
-    ]
-      .map(
-        ([k, n]) =>
-          `<button class="chip ${filtro === k ? 'on' : ''}" data-act="filtro" data-f="${k}">${n}</button>`
-      )
-      .join(
-        ''
-      )}<button class="chip ${fcat ? 'on' : ''}" data-act="fcatsheet">${fcat ? esc(fcatNome()) : 'Categoria'} ▾</button><button class="iconbtn sm" style="margin-left:auto" data-act="search" aria-label="Buscar">${ICON.search}</button></div>
-    <div class="stats"><div><span>Receitas</span><b class="pos">${brl(rec)}</b></div><div><span>Despesas</span><b>${brl(des)}</b></div>${aPagar || aReceber ? `<div><span>${aReceber && !aPagar ? 'A receber' : 'A pagar'}</span><b class="${aReceber && !aPagar ? 'pos' : ''}">${brl(aPagar || aReceber)}</b></div>` : ''}</div>
-    <div>${h || '<div class="empty">Nenhum lançamento encontrado.</div>'}</div>`;
+    const ant = !fcat && !busca ? rd(mesAnt()).d : 0,
+      vp = ant > 0 ? varPct(des, ant) : null,
+      res = rec - des;
+    const nf = txNFiltros(),
+      ativos = [filtro === 'in' ? 'Receitas' : filtro === 'out' ? 'Despesas' : '', acc !== 'all' ? nomeAcc(acc) : '', fcat ? fcatNome() : '', txSort === 'valor' ? 'Maior valor' : '']
+        .filter(Boolean)
+        .join(' · ');
+    const achado = busca ? `<div class="small muted" style="margin:4px 2px 8px">${l.length} resultado${l.length === 1 ? '' : 's'} · soma ${brl(Math.abs(sum(l.filter(t => !t.transf))))}</div>` : '';
+    const aba = (k, n) => `<button class="${txAba === k ? 'on' : ''}" data-act="txaba" data-v="${k}">${n}</button>`;
+    return `<div class="txhead"><div class="txrow"><label class="txsearch">${ICON.search}<input id="q" type="search" placeholder="Buscar nome, valor, categoria ou #tag" value="${esc(busca)}"></label><button class="txf ${nf ? 'on' : ''}" data-act="txfiltros">Filtros${nf ? `<b>${nf}</b>` : ''}</button></div>
+    <div class="seg txaba">${aba('real', 'Realizados')}${aba('prev', `Previstos${prev.length ? ` <small>${prev.length}</small>` : ''}`)}${aba('tudo', 'Tudo')}</div></div>
+    ${ativos ? `<div class="txativos">${esc(ativos)}<span data-act="tfx" data-k="limpar" role="button">limpar</span></div>` : ''}
+    <div class="txsum"><div class="txres"><span>Resultado de ${MESES[ym.m]}</span><b class="${res < 0 ? 'neg' : 'pos'}">${res < 0 ? '−' : '+'}${brl(Math.abs(res))}</b>${vp !== null ? `<em>Despesas ${setaVar(vp, false)} vs. mês passado</em>` : ''}</div>
+    <div class="txmini"><div><span>Receitas</span><b class="pos">${brl(rec)}</b></div><div><span>Despesas</span><b>${brl(des)}</b></div>${aPagar || aReceber ? `<div data-act="txaba" data-v="prev" role="button"><span>${aReceber && !aPagar ? 'A receber' : 'A pagar'} ›</span><b class="${aReceber && !aPagar ? 'pos' : ''}">${brl(aPagar || aReceber)}</b></div>` : ''}</div></div>
+    ${atrasados.length && txAba !== 'prev' ? `<div class="txlate" data-act="txaba" data-v="prev" role="button"><i></i><span><b>${atrasados.length} atrasado${atrasados.length > 1 ? 's' : ''}</b> · ${brl(Math.abs(sum(atrasados)))} para resolver</span><em>Ver ›</em></div>` : ''}
+    ${achado}<div class="txlist-h"><span>${l.length} lançamento${l.length === 1 ? '' : 's'}</span><span data-act="txsel" role="button">${selMode ? 'Cancelar seleção' : 'Selecionar'}</span></div>
+    <div>${h || `<div class="empty">${txAba === 'prev' ? 'Nada previsto neste mês.' : 'Nenhum lançamento encontrado.'}</div>`}</div>
+    ${selMode ? `<div class="selbar"><b>${selIds.size} selecionado${selIds.size === 1 ? '' : 's'}</b><button class="btn ghost sm" data-act="txbcat">Categoria</button><button class="btn danger sm" data-act="txbdel">Excluir</button></div>` : ''}`;
   }
 
   /* ---------- Contas e cartões ---------- */
