@@ -33,7 +33,7 @@ body {
 h1,
 h2,
 h3 {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
   font-weight: 500;
   color: var(--heading);
   margin: 0;
@@ -477,7 +477,7 @@ svg {
   margin-bottom: 10px;
 }
 .goal .head b {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
   font-weight: 500;
   font-size: 1.05rem;
   color: var(--olive-dark);
@@ -1667,7 +1667,7 @@ html[data-theme='dark'] .note li {
 }
 .ob h2,
 .lock h2 {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: 'Plus Jakarta Sans', Inter, system-ui, sans-serif;
   color: var(--heading);
 }
 .ob .obi > h2,
@@ -4099,3 +4099,27 @@ button:focus-visible,
 .cmp-r b.ant{font-weight:400;color:var(--muted,#6b7280)}
 .cmp-r em{font-style:normal;font-size:12px;text-align:right}
 .cmp em.vg{color:#2b8a66}.cmp em.vb{color:#c0433b}.cmp em.vz{color:#8a8f98}
+
+/* ---- Painel v94+: tipografia de app e acabamento ---- */
+h1,h2,h3{font-weight:700;letter-spacing:-.015em}
+.card{border:1px solid rgba(23,32,43,.06);border-radius:20px;padding:18px;box-shadow:0 1px 2px rgba(23,32,43,.04),0 8px 24px rgba(23,32,43,.05)}
+.card h3{font-size:.98rem;margin-bottom:14px;align-items:center}
+.card h3 small{font-weight:600;font-size:.68rem;color:var(--muted);background:rgba(23,32,43,.05);border-radius:99px;padding:3px 9px}
+.card h3 small a,.card h3 small span[data-act]{text-transform:none;letter-spacing:0;font-size:.8rem}
+.card.hero{border-radius:24px;padding:22px 20px;position:relative;overflow:hidden;box-shadow:0 10px 30px rgba(14,124,134,.28)}
+.card.hero::after{content:'';position:absolute;right:-60px;top:-70px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.22),rgba(255,255,255,0) 70%);pointer-events:none}
+.card.hero .lbl{font-weight:500;letter-spacing:.01em}
+.card.hero .big{font-family:'Plus Jakarta Sans',Inter,sans-serif;font-size:2.4rem;font-weight:800;letter-spacing:-.03em;margin:4px 0 8px}
+.tiles{gap:10px}
+.tiles div{border-radius:14px;background:rgba(23,32,43,.04);padding:12px}
+.tiles span{font-size:.74rem;font-weight:600;color:var(--muted)}
+.tiles b{font-family:'Plus Jakarta Sans',Inter,sans-serif;font-weight:700;font-size:1.02rem}
+.card.foco{border:0;background:linear-gradient(180deg,#fff,#fbfaf7);box-shadow:0 1px 2px rgba(23,32,43,.04),0 10px 28px rgba(23,32,43,.07);position:relative}
+.card.foco::before{content:'';position:absolute;left:0;top:18px;bottom:18px;width:4px;border-radius:0 4px 4px 0;background:linear-gradient(var(--olive-dark),var(--gold))}
+.card.foco .fi{padding:11px 0;gap:12px}
+.card.foco .fi i{width:10px;height:10px;margin-top:5px;box-shadow:0 0 0 4px rgba(43,138,102,.14)}
+.card.foco .fi.bad i{box-shadow:0 0 0 4px rgba(192,67,59,.14)}.card.foco .fi.warn i{box-shadow:0 0 0 4px rgba(201,122,30,.15)}
+.card.foco .fi b{font-weight:700}
+.card.foco .fmore{display:inline-block;margin-top:12px;padding:8px 14px;border-radius:99px;background:rgba(14,124,134,.09);font-size:.8rem}
+.cmp{background:rgba(23,32,43,.035);border-radius:14px;padding:6px 12px}
+#tabs button{font-weight:600}
