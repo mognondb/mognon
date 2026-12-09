@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 102; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 103; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -4935,7 +4935,7 @@
     });
     imp.abertoSobra = [];
     if (isCard) return;
-    const its = abertos(),
+    const its = abertos().filter(it => !meiOn() || !!(accOf(it.conta) || {}).mei === impEhMei()),
       pares = [];
     imp.linhas.forEach(l => {
       if (l.ign || l.dup || l.baixaTouched) return;
@@ -4974,7 +4974,7 @@
         p.l.baixa = p.exato;
       });
     imp.linhas.forEach(l => {
-      if (l.abre && l.baixa && !l.edited && CATS.some(c => c.id === l.abre.cat)) {
+      if (l.abre && l.baixa && !l.edited && CATS.some(c => c.id === l.abre.cat && (!meiOn() || !!c.mei === impEhMei()))) {
         l.cat = l.abre.cat;
         l.why = 'Conta em aberto: ' + l.abre.nome;
       }
@@ -8690,6 +8690,36 @@
       .join(' ');
   const impIsCard = () => imp && imp.target.startsWith('c:');
   const impTargetId = () => imp.target.slice(2);
+  /* importando para conta ou cartão do MEI: categorias, histórico e regras próprios do negócio */
+  const impEhMei = () => {
+    if (!meiOn() || !imp.target) return false;
+    return imp.target.startsWith('c:') ? !!(cardOf(imp.target.slice(2)) || {}).corp : !!(accOf(imp.target.slice(2)) || {}).mei;
+  };
+  const impK = d => (impEhMei() ? 'm|' : '') + impKey(d);
+  const REGRAS_MEI = [
+    [/\b(das|simples nacional|receita federal|darf|das mei)\b/, 'mei_das'],
+    [/\b(tarifa|pacote de servicos|iof|taxa|maquininha|cielo|stone|pagseguro|pagbank|sumup|getnet|rede)\b/, 'mei_taxas'],
+    [/\b(contador|contabil|contabilidade)\b/, 'mei_contab'],
+    [/\b(google ads|meta ads|facebook|instagram|anuncio|ads|impulsion)\b|marketing|divulgac/, 'mei_mkt'],
+    [/\b(adobe|figma|notion|microsoft|workspace|zoom|slack|aws|github|dominio|hospedagem|hostinger|godaddy|canva|chatgpt|openai)\b|software|assinatura/, 'mei_serv'],
+    [/\b(vivo|claro|tim|oi|net)\b|internet|telefon|fibra/, 'mei_ops'],
+    [/\b(uber|99|ipiranga|shell|posto|petrobras)\b|combustiv|gasolina|pedagio|estaciona|sem parar/, 'mei_transp'],
+    [/\b(correios|sedex|jadlog|loggi|melhor envio)\b|frete|entrega/, 'mei_frete'],
+    [/aluguel|coworking|wework/, 'mei_alug'],
+    [/\b(enel|cemig|copel|sabesp|cpfl|energisa)\b|energia|conta de luz|agua e esgoto/, 'mei_luz'],
+    [/\b(udemy|alura|hotmart|coursera)\b|curso|treinamento|capacitac/, 'mei_curso'],
+    [/alvara|licenca|\b(crea|crc|cau)\b|conselho/, 'mei_lic'],
+    [/\b(kabum|amazon|magalu|mercado livre|dell|apple)\b|notebook|equipament|ferrament|impressora/, 'mei_equip'],
+    [/fornecedor|atacado|atacadao|mercadoria|revenda|distribuidor/, 'mei_merc'],
+    [/\b(freela|freelancer|prestacao de servico)\b|terceiriz/, 'mei_terc']
+  ];
+  const REGRAS_MEI_IN = [[/\b(venda|vendas|pedido|cielo|stone|pagseguro|pagbank|sumup|getnet|mercado pago)\b/, 'mei_venda']];
+  const sugereMei = (desc, valor) => {
+    const d = Extrato.norm(desc);
+    for (const [re, id] of valor > 0 ? REGRAS_MEI_IN : REGRAS_MEI) if (re.test(d)) return id;
+    return valor > 0 ? 'mei_rec' : 'mei_desp';
+  };
+  const CAT_BANCO_MEI = { transp: 'mei_transp', assin: 'mei_serv', educ: 'mei_curso', tarifas: 'mei_taxas', impostos: 'mei_das' };
   const impCents = v => Math.round(v * 100);
   function impDefaultTarget(info) {
     db.impMap = db.impMap || {};
@@ -8777,13 +8807,14 @@
   }
   /** Histórico aprendido: lançamentos e compras já salvos (exceto os ainda sem classificação) + correções feitas nesta importação. */
   function impHistorico() {
-    const itens = [];
+    const itens = [],
+      eh = impEhMei();
     db.tx.forEach(t => {
-      if (t.cat && t.cat !== 'outros' && t.cat !== 'extra' && t.valor && !t.previsto)
+      if (t.cat && t.cat !== 'outros' && t.cat !== 'extra' && t.valor && !t.previsto && (!meiOn() || empOf(t) === eh))
         itens.push({ desc: t.desc, v: t.valor, cat: t.cat });
     });
     db.compras.forEach(c => {
-      if (c.cat && c.cat !== 'outros' && c.total)
+      if (c.cat && c.cat !== 'outros' && c.total && (!meiOn() || !!(cardOf(c.cartao) || {}).corp === eh))
         itens.push({ desc: c.desc, v: c.estorno ? c.total : -c.total, cat: c.cat });
     });
     const ind = Aprende.construir(itens);
@@ -8793,9 +8824,10 @@
   function impCatLinha(l, isCard) {
     imp.ind = imp.ind || impHistorico();
     l.why = null;
-    const ok = id => CATS.some(c => c.id === id),
+    const eh = impEhMei(),
+      ok = id => CATS.some(c => c.id === id && (eh ? c.mei && c.id !== 'mei_ret' : !c.mei || c.id === 'mei_ret')),
       tipo = id => (CATS.find(c => c.id === id) || {}).tipo;
-    const k = impKey(l.desc),
+    const k = impK(l.desc),
       p = Aprende.prever(imp.ind, l.desc, l.valor);
     if (l.hint === 'fatura') l.cat = 'fatura';
     else if (!Aprende.ehTransf(l.desc) && db.regras['!' + k] && ok(db.regras[k])) {
@@ -8805,13 +8837,16 @@
       l.cat = p.cat;
       l.why = p.why;
     } else if (!Aprende.ehTransf(l.desc) && db.regras[k] && ok(db.regras[k])) l.cat = db.regras[k];
-    else if (l.catb && !Aprende.ehTransf(l.desc) && catDoBanco(l.catb)) {
-      l.cat = catDoBanco(l.catb);
+    else if (l.catb && !Aprende.ehTransf(l.desc) && catDoBanco(l.catb) && (!eh || CAT_BANCO_MEI[catDoBanco(l.catb)])) {
+      l.cat = eh ? CAT_BANCO_MEI[catDoBanco(l.catb)] : catDoBanco(l.catb);
       l.why = 'categoria do extrato: ' + l.catb;
-    } else l.cat = sugere(l.desc) || (l.valor > 0 && !isCard ? 'extra' : 'outros');
-    if (l.valor > 0 && ok(l.cat) && tipo(l.cat) === 'out' && !isCard) l.cat = 'extra';
-    if (l.valor < 0 && tipo(l.cat) === 'in') l.cat = 'outros';
-    if (l.cat === 'outros' || l.cat === 'extra') l.why = null;
+    } else if (eh) l.cat = sugereMei(l.desc, l.valor);
+    else l.cat = sugere(l.desc) || (l.valor > 0 && !isCard ? 'extra' : 'outros');
+    if (eh && l.hint !== 'fatura' && !ok(l.cat)) l.cat = sugereMei(l.desc, l.valor);
+    if (!eh && l.hint !== 'fatura' && !ok(l.cat)) l.cat = l.valor > 0 && !isCard ? 'extra' : 'outros';
+    if (l.valor > 0 && ok(l.cat) && tipo(l.cat) === 'out' && !isCard) l.cat = eh ? 'mei_rec' : 'extra';
+    if (l.valor < 0 && tipo(l.cat) === 'in') l.cat = eh ? 'mei_desp' : 'outros';
+    if (['outros', 'extra', 'mei_desp', 'mei_rec'].includes(l.cat)) l.why = null;
   }
   function impAnalisa() {
     imp.ind = null;
@@ -8963,7 +8998,8 @@
   };
   const impCatOpts = l => {
     const out = l.valor < 0 || impIsCard(),
-      ok = c => !c.mei || meiOn();
+      eh = impEhMei(),
+      ok = c => (eh ? !!c.mei && c.id !== 'mei_ret' : !c.mei || (meiOn() && c.id === 'mei_ret'));
     let lista = CATS.filter(c => c.tipo === (out ? 'out' : 'in') && ok(c)).map(c => [c.id, c.nome]);
     if (!impIsCard() && l.valor < 0 && db.cards.length)
       lista = [['fatura', 'Pagamento de fatura (cartão)'], ...lista];
@@ -9373,8 +9409,8 @@
         });
       n++;
       if (l.edited) {
-        const kk = impKey(l.desc);
-        if (kk) db.regras[kk] = l.cat;
+        const kk = impK(l.desc);
+        if (kk && kk !== 'm|') db.regras[kk] = l.cat;
       }
     });
     if (imp.r.info && imp.r.info.acct) db.impMap[imp.r.info.acct] = imp.target;
