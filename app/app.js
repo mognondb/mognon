@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 121; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 122; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -6427,11 +6427,34 @@
           ? `<button class="btn ghost sm" data-act="pontual" data-v="p" data-id="${esc(t.cid || t.id)}">Pontual</button>`
           : `<button class="btn ghost sm" data-act="pontual" data-v="d" data-id="${esc(t.cid || t.id)}">É do dia a dia</button>`
       }</div></div>`;
+    /* sugestões: gastos muito acima do seu padrão (Tukey: acima de Q3 + 1,5 × IQR), ainda sem decisão sua */
+    const base90 = allTx()
+        .filter(t => t.data >= keyAddDays(TODAY, -89) && t.data <= TODAY && isFlux(t) && !t.sintetico && !ehFixo(t) && inScopeRitmo(t))
+        .map(t => {
+          const v = eff(t);
+          return { t, x: t.estorno || v < 0 ? -v : 0 };
+        })
+        .filter(o => o.x > 0 && estadoDia(o.t, ps) === 'dia'),
+      vals = base90.map(o => o.x).sort((a, b) => a - b),
+      q = f => (vals.length ? vals[Math.min(vals.length - 1, Math.floor(f * (vals.length - 1)))] : 0),
+      corte = vals.length >= 8 ? Math.max(150, q(0.75) + 1.5 * (q(0.75) - q(0.25))) : Infinity,
+      sug = base90
+        .filter(o => o.x >= corte && !ps.fl.has(o.t.cid || o.t.id))
+        .sort((a, b) => b.x - a.x)
+        .slice(0, 3);
+    const sugHtml = sug.length
+      ? `<div class="card sugp"><h3>Parece pontual? <small>sugestão</small></h3><p class="small muted" style="margin:0 0 6px">Estes gastos estão bem acima do seu padrão (acima de ${brl(corte)}). Se foram únicos, tire-os da média; se são normais, o app deixa de sugerir.</p>${sug
+          .map(
+            ({ t, x }) =>
+              `<div class="rtx"><div class="mid"><b>${esc(t.desc)}</b><span>${fmtD(t.data)} · ${esc(catOf(t.cat).nome)}</span></div><div class="rv">${brl(x)}<span class="rbt"><button class="btn sm" data-act="pontual" data-v="p" data-id="${esc(t.cid || t.id)}">Pontual</button><button class="btn ghost sm" data-act="pontual" data-v="d" data-id="${esc(t.cid || t.id)}">Normal</button></span></div></div>`
+          )
+          .join('')}</div>`
+      : '';
     const ap = Object.entries(ps.ap)
       .filter(([, o]) => o.p > o.d)
       .sort((a, b) => b[1].p - a[1].p);
     const per = ['Últimos 30 dias', '31 a 60 dias', '61 a 90 dias'];
-    return `<div class="card"><h3>O que entra na média <small>você ensina o app</small></h3>
+    return `${sugHtml}<div class="card"><h3>O que entra na média <small>você ensina o app</small></h3>
       <p class="small muted" style="margin:0 0 8px">Só entra na média o gasto do dia a dia. Contas fixas e parcelas já estão em "contas a vencer". Marque o que foi pontual (IPVA, viagem, uma compra grande): o app <b>aprende</b> e passa a tratar da mesma forma os lançamentos parecidos, antigos e futuros. Nos últimos ${R.n30} dias ficaram de fora ${brl(R.fixos)} em contas fixas e parcelas${R.pont ? ` e ${brl(R.pont)} em pontuais` : ''}.</p>
       <div class="chips" style="margin:6px 0 4px">${per.map((n, i) => `<button class="chip ${ritmoPer === i ? 'on' : ''}" data-act="ritper" data-v="${i}">${n}</button>`).join('')}</div>
       ${lista.map(row).join('') || '<div class="empty">Nenhum gasto do dia a dia neste período.</div>'}
