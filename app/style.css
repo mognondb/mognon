@@ -4322,3 +4322,4 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .rtag{display:inline;font-weight:600;font-size:.7rem;color:var(--muted)}
 .rtag.p{color:var(--gold)}
 .rtx .mid span b.rtag{display:inline;font-size:.7rem;white-space:normal;overflow:visible}
+.rbt{display:flex;gap:6px}.sugp{border:1px solid rgba(201,122,30,.35);background:linear-gradient(180deg,rgba(201,122,30,.07),transparent 70%),var(--card)}
