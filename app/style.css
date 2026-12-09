@@ -4187,3 +4187,7 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .item{will-change:transform}
 .phone:has(.selbar) .fab{display:none}
 .selbar{animation:none!important;opacity:1}
+.item .mid span b.meib{display:inline-block;font-size:.62rem;padding:1px 6px;line-height:1.35;white-space:nowrap;vertical-align:1px;border-radius:5px}
+.txcen{margin-bottom:8px}
+.txcen button{display:flex;align-items:center;justify-content:center;gap:6px}
+.txcen svg{width:16px;height:16px}
