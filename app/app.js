@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 106; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 107; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -104,6 +104,7 @@
     clientes: [],
     cobr: [],
     contratos: [],
+    itens: [],
     dasPago: {},
     dasn: {}
   });
@@ -235,6 +236,29 @@
     { id: 'vendas', nome: 'Vendas', cor: '#9ab06b', tipo: 'in' }
   ]);
   const CATS = [];
+  /* serviços e produtos cadastrados no MEI viram categorias de receita */
+  const meiItemCat = id => 'mei_i_' + id;
+  function meiItensCats() {
+    for (let i = CATS.length - 1; i >= 0; i--) if (CATS[i].meiItem) CATS.splice(i, 1);
+    let l = [];
+    try {
+      l = (db && db.mei && db.mei.itens) || [];
+    } catch (e) {
+      l = [];
+    }
+    l.forEach(it =>
+      CATS.push({
+        id: meiItemCat(it.id),
+        nome: (it.tipo === 'produto' ? 'Produto: ' : 'Serviço: ') + it.nome,
+        cor: '#2f6f8f',
+        tipo: 'in',
+        mei: true,
+        g: 'Serviços e produtos',
+        meiItem: true,
+        inativo: !!it.arquivado
+      })
+    );
+  }
   function rebuildCats(list) {
     const base = (list && list.length ? list : defaultCats()).filter(
       c => c && c.id && c.nome && (c.tipo === 'in' || c.tipo === 'out')
@@ -251,6 +275,7 @@
       })
     );
     SYS_CATS.forEach(c => CATS.push(c));
+    meiItensCats();
     ESSENCIAIS.forEach(id => {
       if (!CATS.some(c => c.id === id)) {
         const b = ALL_CATS.find(c => c.id === id);
@@ -1277,6 +1302,7 @@
         ? `<u>adicional ${esc(((cardOf(t.cartao) || { adicionais: [] }).adicionais.find(x => x.id === t.portador) || {}).nome || '')}</u>`
         : '') +
       (t.tags || []).map(x => `<u>#${esc(x)}</u>`).join('') +
+      (t.contrato ? `<u>contrato: ${esc(((db.mei.contratos || []).find(x => x.id === t.contrato) || { desc: '' }).desc)}</u>` : '') +
       (t.anexo ? `<u>${ICON.clip} comprovante</u>` : '');
     const v =
       t.rachar > 1 && t.valor < 0
@@ -3669,7 +3695,8 @@
       modo: src && src.parts ? 'parts' : src && src.rachar > 1 ? 'rachar' : 'nao',
       nr: src && src.rachar > 1 ? src.rachar : 2,
       minha: src && src.minha != null ? String(src.minha).replace('.', ',') : '',
-      parts: src && src.parts ? src.parts.map(p => ({ cat: p.cat, valor: br(p.valor) })) : []
+      parts: src && src.parts ? src.parts.map(p => ({ cat: p.cat, valor: br(p.valor) })) : [],
+      contrato: src && src.contrato ? src.contrato : ''
     };
     const rcAtivo = () =>
       !S.forma.startsWith('c:') &&
@@ -3760,6 +3787,11 @@
       const isCard = S.forma.startsWith('c:'),
         card = isCard ? cardOf(S.forma.slice(2)) : null,
         fam = db.prefs.familia;
+      const cts = meiOn() && emp0 && !isCard ? (db.mei.contratos || []).filter(x => ctTipo(x) === S.tipo && (x.ativo || x.id === S.contrato)) : [];
+      if (S.contrato && !cts.some(x => x.id === S.contrato)) S.contrato = '';
+      const ctSel = cts.length
+        ? `<div class="field"><label>Vincular a um contrato recorrente</label><select id="f-ct"><option value="">Nenhum</option>${cts.map(x => `<option value="${x.id}" ${S.contrato === x.id ? 'selected' : ''}>${esc(x.desc)} · ${brl(x.valor)}/mês</option>`).join('')}</select></div>`
+        : '';
       const rcOn = rcAtivo();
       if (S.tipo === 'in') S.rc.parc = false;
       const formaOpts = `<optgroup label="Contas">${db.accounts.map(a => `<option value="a:${a.id}" ${S.forma === 'a:' + a.id ? 'selected' : ''}>${esc(a.nome)} — ${esc(a.banco)}</option>`).join('')}</optgroup>${S.tipo === 'out' && db.cards.length ? `<optgroup label="Cartões de crédito">${db.cards.map(c => `<option value="c:${c.id}" ${S.forma === 'c:' + c.id ? 'selected' : ''}>${esc(c.nome)} •• ${esc(c.final)}</option>`).join('')}</optgroup>` : ''}`;
@@ -3798,7 +3830,7 @@
             : '';
         body = `${valor}<div class="field"><label>Descrição</label><input id="f-desc" placeholder="Ex.: Uber, Mercado, Salário" value="${esc(S.desc)}"></div>
       <div class="field"><label>Categoria${S.modo === 'parts' ? ' principal' : ''}</label><button type="button" class="catb" id="f-catb"><span></span><i>▾</i></button><select id="f-cat" style="display:none">${catOpts(want, S.cat, ctxCat)}<option value="__nova" disabled>──────────</option>${want === 'out' ? '<option value="__sub">+ Nova subcategoria…</option>' : ''}<option value="__cat">+ ${want === 'out' ? 'Nova categoria (grupo)' : 'Nova categoria'}…</option></select></div>${S.nova ? novaCatPanel(S, want) : ''}
-      <div class="field"><label>${S.tipo === 'in' ? 'Conta de destino' : 'Pago com'}</label><select id="f-forma">${formaOpts}</select></div>
+      <div class="field"><label>${S.tipo === 'in' ? 'Conta de destino' : 'Pago com'}</label><select id="f-forma">${formaOpts}</select></div>${ctSel}
       ${isCard ? `<div class="field"><label>Parcelas</label><select id="f-n">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${+S.n === i + 1 ? 'selected' : ''}>${i ? i + 1 + 'x' : 'À vista (1x)'}</option>`).join('')}</select></div>` : ''}
       ${isCard && card && card.adicionais && card.adicionais.length ? `<div class="field"><label>Quem usou o cartão</label><select id="f-portador">${opts([['', 'Titular'], ...card.adicionais.map(a => [a.id, 'Adicional — ' + a.nome])], S.portador)}</select></div>` : ''}
       ${!fam && casaOn() && manuais().length ? `<div class="field"><label>Quem ${S.tipo === 'in' ? 'recebeu' : 'gastou'}</label><select id="f-quem">${opts([['', 'Eu'], ...manuais().map(p => [p.id, p.nome + ' (sem o app)'])], S.quem)}</select></div>` : ''}
@@ -3975,6 +4007,19 @@
             draw();
           };
       });
+      const fct = $('#f-ct');
+      if (fct)
+        fct.onchange = () => {
+          capture();
+          S.contrato = fct.value;
+          const ct = (db.mei.contratos || []).find(x => x.id === fct.value);
+          if (ct) {
+            if (!String(S.val).trim() || !(num(S.val) > 0)) S.val = br(ct.valor);
+            if (!S.desc.trim()) S.desc = ct.desc;
+            S.cat = ctTipo(ct) === 'in' ? (ct.item && (db.mei.itens || []).some(i => i.id === ct.item) ? meiItemCat(ct.item) : 'mei_rec') : ct.cat || 'mei_desp';
+          }
+          draw();
+        };
       const dsc = $('#f-desc');
       if (dsc)
         dsc.oninput = e => {
@@ -4140,7 +4185,7 @@
         else if (S.share === '0') ex.share = false;
         if (src && src.reembolsado) ex.reembolsado = true;
         if (src)
-          ['emp', 'cliente', 'nf', 'dasMes', 'retg'].forEach(k => {
+          ['emp', 'cliente', 'nf', 'dasMes', 'retg', 'contrato'].forEach(k => {
             if (src[k] !== undefined) ex[k] = src[k];
           });
         if (S.tipo === 'out' && S.modo === 'rachar' && +S.nr >= 2) {
@@ -4163,6 +4208,36 @@
           const er = rcErro(S.rc);
           if (er) return toast(er);
         }
+        const ctV = S.contrato ? (db.mei.contratos || []).find(x => x.id === S.contrato) : null;
+        if (ctV && !S.forma.startsWith('c:')) {
+          ex.contrato = ctV.id;
+          if (ctV.cliente) ex.cliente = ctV.cliente;
+          if (ctTipo(ctV) === 'out' && !(t && t.rec)) {
+            const rr = (db.recorr || []).find(x => x.origem === 'contrato:' + ctV.id);
+            if (rr) {
+              ex.rec = rr.id;
+              ex.recMes = data.slice(0, 7);
+            }
+          }
+        } else delete ex.contrato;
+        const tidNovo = t ? t.id : 't' + Date.now();
+        db.mei.cobr.forEach(c => {
+          if (t && c.txId === t.id && (!ctV || c.contrato !== ctV.id)) {
+            c.status = 'aberta';
+            delete c.txId;
+          }
+        });
+        if (ctV && ctTipo(ctV) === 'in' && !S.forma.startsWith('c:')) {
+          const cb =
+            db.mei.cobr.find(c => c.txId === tidNovo) ||
+            db.mei.cobr
+              .filter(c => c.contrato === ctV.id && c.status === 'aberta')
+              .sort((a, b) => (a.mes === data.slice(0, 7) ? -1 : 0) - (b.mes === data.slice(0, 7) ? -1 : 0) || a.venc.localeCompare(b.venc))[0];
+          if (cb) {
+            cb.status = 'recebida';
+            cb.txId = tidNovo;
+          }
+        }
         db.tx = db.tx.filter(x => !t || x.id !== t.id);
         db.compras = db.compras.filter(x => !cp || x.id !== cp.id);
         if (S.forma.startsWith('c:')) {
@@ -4182,7 +4257,7 @@
           db.compras.push(c);
         } else
           pushTx({
-            id: t ? t.id : 't' + Date.now(),
+            id: t ? t.id : tidNovo,
             data,
             desc: S.desc.trim(),
             valor: S.tipo === 'in' ? v : -v,
@@ -7675,6 +7750,37 @@
     const k0 = curKey(),
       k1 = keyAdd(k0, 1);
     (db.mei.contratos || []).forEach(ct => {
+      if (ctTipo(ct) === 'out') {
+        const orig = 'contrato:' + ct.id,
+          r = (db.recorr = db.recorr || []).find(x => x.origem === orig),
+          conta = accOf(ct.conta) ? ct.conta : (meiContas()[0] || {}).id;
+        if (!ct.ativo || !conta) {
+          if (r) {
+            db.recorr = db.recorr.filter(x => x !== r);
+            mud = true;
+          }
+          return;
+        }
+        const nv = {
+          nome: ct.desc,
+          tipo: 'out',
+          valor: ct.valor,
+          dia: ct.dia,
+          cat: ct.cat || 'mei_desp',
+          conta,
+          fim: ct.fim ? ct.fim.slice(0, 7) : null,
+          variavel: false,
+          origem: orig
+        };
+        if (!r) {
+          db.recorr.push({ id: 'r' + Date.now() + Math.floor(Math.random() * 1e3), inicio: ct.inicio.slice(0, 7) > k0 ? ct.inicio.slice(0, 7) : k0, ...nv });
+          mud = true;
+        } else if (Object.keys(nv).some(k => r[k] !== nv[k])) {
+          Object.assign(r, nv);
+          mud = true;
+        }
+        return;
+      }
       if (!ct.ativo) return;
       ct.gerados = ct.gerados || [];
       [k0, k1].forEach(k => {
@@ -7688,6 +7794,7 @@
           cliente: ct.cliente,
           venc: iso(p.y, p.m, Math.min(ct.dia, dim(p.y, p.m))),
           contrato: ct.id,
+          item: ct.item || '',
           mes: k
         });
         ct.gerados.push(k);
@@ -7864,15 +7971,64 @@
   }
   <button class="btn ghost" style="width:100%" data-act="meisetup">Dados do MEI e configurações</button>`;
   }
-  const contratosAtivos = () => (db.mei.contratos || []).filter(c => c.ativo && (!c.fim || c.fim >= TODAY));
+  const ctTipo = c => c.tipo || 'in';
+  const contratosAtivos = () => (db.mei.contratos || []).filter(c => c.ativo && ctTipo(c) === 'in' && (!c.fim || c.fim >= TODAY));
   const mrr = () => contratosAtivos().reduce((s, c) => s + c.valor, 0);
+  function itensCard() {
+    const y = today.getFullYear(),
+      l = db.mei.itens || [];
+    return `<div class="card"><h3>Serviços e produtos<small>${l.filter(i => !i.arquivado).length}</small></h3>${
+      l
+        .map(i => {
+          const tot = meiTx()
+            .filter(t => t.cat === meiItemCat(i.id) && meiRev(t) && t.data.startsWith(y + '-'))
+            .reduce((s, t) => s + t.valor, 0);
+          return `<div class="item" data-act="itemed" data-id="${i.id}"><div class="dot" style="background:${i.tipo === 'produto' ? 'var(--gold)' : 'var(--olive-dark)'}">${ini(i.nome)}</div><div class="mid"><b>${esc(i.nome)}</b><span>${i.tipo === 'produto' ? 'Produto' : 'Serviço'}${i.preco ? ' · ' + brl(i.preco) : ''}${i.arquivado ? ' · arquivado' : ''}</span></div><b>${brl(tot)}<small class="muted" style="display:block;font-weight:400;text-align:right">em ${y}</small></b></div>`;
+        })
+        .join('') ||
+      '<div class="small muted" style="margin-bottom:8px">Cadastre o que você vende. Cada serviço ou produto vira uma categoria de receita nos lançamentos, e você vê quanto cada um faturou.</div>'
+    }<button class="btn ghost" style="width:100%;margin-top:8px" data-act="itemnew">+ Cadastrar serviço ou produto</button></div>`;
+  }
+  function itemSheet(id) {
+    const it = id ? db.mei.itens.find(x => x.id === id) : null,
+      usado = it && db.tx.some(t => t.cat === meiItemCat(it.id));
+    sheet(`<h3>${it ? 'Editar' : 'Novo'} serviço ou produto<button data-act="close">×</button></h3>
+    <div class="field"><label>Nome</label><input id="i-n" placeholder="Ex.: Manutenção de site, Bolo de pote" value="${it ? esc(it.nome) : ''}"></div>
+    <div class="two"><div class="field"><label>Tipo</label><select id="i-t"><option value="servico" ${it && it.tipo === 'produto' ? '' : 'selected'}>Serviço</option><option value="produto" ${it && it.tipo === 'produto' ? 'selected' : ''}>Produto</option></select></div>
+    <div class="field"><label>Preço padrão (opcional)</label><input class="amount" style="font-size:1.1rem" id="i-p" inputmode="decimal" placeholder="0,00" value="${it && it.preco ? String(it.preco).replace('.', ',') : ''}"></div></div>
+    ${it ? `<label class="chk"><input type="checkbox" id="i-a" ${it.arquivado ? 'checked' : ''}> Arquivar (não aparece mais para escolher, mas o histórico fica)</label>` : ''}
+    <div class="actions">${it && !usado ? '<button class="btn danger" id="i-del">Excluir</button>' : ''}<button class="btn" id="i-ok">Salvar</button></div>`);
+    if (it && !usado)
+      $('#i-del').onclick = () => {
+        db.mei.itens = db.mei.itens.filter(x => x.id !== it.id);
+        meiItensCats();
+        save();
+        closeSheet();
+        render();
+        toast('Excluído');
+      };
+    $('#i-ok').onclick = () => {
+      const nome = $('#i-n').value.trim();
+      if (!nome) return toast('Informe o nome');
+      const o = { nome, tipo: $('#i-t').value, preco: num($('#i-p').value) || 0 };
+      if (it) Object.assign(it, o, { arquivado: $('#i-a').checked });
+      else db.mei.itens.push({ id: 'i' + Date.now(), arquivado: false, ...o });
+      meiItensCats();
+      save();
+      closeSheet();
+      render();
+      toast('Salvo. Já aparece como categoria nos lançamentos do MEI.');
+    };
+  }
+  ACT.itemnew = () => itemSheet();
+  ACT.itemed = (b, d) => itemSheet(d.id);
   function contratosCard() {
     const l = db.mei.contratos || [];
-    return `<div class="card"><h3>Contratos e serviços recorrentes<small>${brl(mrr())}/mês</small></h3>${
+    return `<div class="card"><h3>Contratos recorrentes<small>${brl(mrr())}/mês</small></h3>${
       l
         .map(
           c =>
-            `<div class="item" data-act="cted" data-id="${c.id}"><div class="dot" style="background:var(--olive-dark)">${ini(cliNome(c.cliente) || c.desc)}</div><div class="mid"><b>${esc(c.desc)}</b><span>${esc(cliNome(c.cliente) || 'Sem cliente')} · todo dia ${c.dia}${c.ativo ? '' : ' · pausado'}${c.fim ? ' · até ' + fmtD(c.fim) : ''}</span></div><b>${brl(c.valor)}</b></div>`
+            `<div class="item" data-act="cted" data-id="${c.id}"><div class="dot" style="background:var(--olive-dark)">${ini(cliNome(c.cliente) || c.desc)}</div><div class="mid"><b>${esc(c.desc)}</b><span>${ctTipo(c) === 'out' ? 'A pagar' : 'A receber'} · ${esc(cliNome(c.cliente) || (ctTipo(c) === 'out' ? 'Fornecedor' : 'Sem cliente'))} · dia ${c.dia}${c.ativo ? '' : ' · pausado'}${c.fim ? ' · até ' + fmtD(c.fim) : ''}</span></div><b class="${ctTipo(c) === 'out' ? '' : 'pos'}">${ctTipo(c) === 'out' ? '−' : ''}${brl(c.valor)}</b></div>`
         )
         .join('') ||
       '<div class="small muted" style="margin-bottom:8px">Cadastre um contrato ou serviço fixo (manutenção, mensalidade, consultoria) e o app cria a cobrança de cada mês sozinho.</div>'
@@ -7880,15 +8036,44 @@
   }
   function ctSheet(id) {
     const c = id ? db.mei.contratos.find(x => x.id === id) : null;
-    sheet(`<h3>${c ? 'Editar contrato' : 'Novo contrato recorrente'}<button data-act="close">×</button></h3><div class="field"><label>Serviço ou contrato</label><input id="k-d" placeholder="Ex.: Manutenção mensal do site" value="${c ? esc(c.desc) : ''}"></div>
-    <div class="field"><label>Cliente</label><select id="k-c"><option value="">Selecione</option>${db.mei.clientes.map(x => `<option value="${x.id}" ${c && c.cliente === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select><input id="k-cn" placeholder="ou digite um novo cliente" style="margin-top:6px"></div>
+    const tp = c ? ctTipo(c) : 'in',
+      itens = (db.mei.itens || []).filter(i => !i.arquivado || (c && c.item === i.id));
+    sheet(`<h3>${c ? 'Editar contrato' : 'Novo contrato recorrente'}<button data-act="close">×</button></h3>
+    <div class="seg" id="k-tp"><button type="button" class="${tp === 'in' ? 'on' : ''}" data-tp="in">A receber</button><button type="button" class="${tp === 'out' ? 'on' : ''}" data-tp="out">A pagar</button></div>
+    <div class="field"><label>Serviço ou contrato</label><input id="k-d" placeholder="Ex.: Manutenção mensal do site" value="${c ? esc(c.desc) : ''}"></div>
+    <div class="field" id="k-itf"><label>Serviço ou produto do catálogo</label><select id="k-it"><option value="">Nenhum (receita de serviços)</option>${itens.map(i => `<option value="${i.id}" ${c && c.item === i.id ? 'selected' : ''}>${esc(i.nome)}</option>`).join('')}</select></div>
+    <div class="field" id="k-ctf"><label>Categoria da despesa</label><select id="k-ct">${catOpts('out', c && c.cat ? c.cat : 'mei_desp', 'mei')}</select></div>
+    <div class="field" id="k-cof"><label>Conta que paga</label><select id="k-co">${meiContas().map(a => `<option value="${a.id}" ${c && c.conta === a.id ? 'selected' : ''}>${esc(a.nome)}</option>`).join('')}</select></div>
+    <div class="field"><label id="k-cl">Cliente</label><select id="k-c"><option value="">Selecione</option>${db.mei.clientes.map(x => `<option value="${x.id}" ${c && c.cliente === x.id ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select><input id="k-cn" placeholder="ou digite um novo cliente" style="margin-top:6px"></div>
     <div class="two"><div class="field"><label>Valor por mês</label><input class="amount" id="k-v" inputmode="decimal" placeholder="0,00" value="${c ? String(c.valor).replace('.', ',') : ''}"></div><div class="field"><label>Dia do vencimento</label><input type="number" id="k-dia" min="1" max="31" value="${c ? c.dia : today.getDate()}"></div></div>
     <div class="two"><div class="field"><label>Início</label><input type="date" id="k-i" value="${c ? c.inicio : TODAY}"></div><div class="field"><label>Término (opcional)</label><input type="date" id="k-f" value="${c && c.fim ? c.fim : ''}"></div></div>
-    ${c ? `<label class="chk"><input type="checkbox" id="k-a" ${c.ativo ? 'checked' : ''}> Contrato ativo (gera cobrança todo mês)</label>` : ''}
-    <div class="small muted" style="margin:8px 0">A cobrança do mês aparece em Receber; ao confirmar o recebimento ela entra no faturamento.</div>
+    ${c ? `<label class="chk"><input type="checkbox" id="k-a" ${c.ativo ? 'checked' : ''}> Contrato ativo (gera lançamentos todo mês)</label>` : ''}
+    <div class="small muted" style="margin:8px 0" id="k-hint"></div>
     <div class="actions">${c ? '<button class="btn danger" id="k-del">Excluir</button>' : ''}<button class="btn" id="k-ok">Salvar</button></div>`);
+    let tpA = tp;
+    const pinta = () => {
+      $('#k-itf').style.display = tpA === 'in' ? '' : 'none';
+      $('#k-ctf').style.display = tpA === 'out' ? '' : 'none';
+      $('#k-cof').style.display = tpA === 'out' ? '' : 'none';
+      $('#k-cl').textContent = tpA === 'out' ? 'Fornecedor (opcional)' : 'Cliente';
+      $('#k-hint').textContent =
+        tpA === 'out'
+          ? 'A despesa aparece todo mês em Previstos, na conta escolhida, para você confirmar o pagamento.'
+          : 'A cobrança do mês aparece em Receber; ao confirmar o recebimento ela entra no faturamento.';
+      $('#k-tp')
+        .querySelectorAll('button')
+        .forEach(b => b.classList.toggle('on', b.dataset.tp === tpA));
+    };
+    $('#k-tp').onclick = e => {
+      const b = e.target.closest('button[data-tp]');
+      if (!b) return;
+      tpA = b.dataset.tp;
+      pinta();
+    };
+    pinta();
     if (c)
       $('#k-del').onclick = () => {
+        db.recorr = (db.recorr || []).filter(r => r.origem !== 'contrato:' + c.id);
         db.mei.contratos = db.mei.contratos.filter(x => x.id !== c.id);
         save();
         closeSheet();
@@ -7901,7 +8086,19 @@
         dia = Math.min(31, Math.max(1, +$('#k-dia').value || 1));
       if (!(v > 0) || !d) return toast('Informe o serviço e o valor');
       const cli = $('#k-cn').value.trim() ? clienteId($('#k-cn').value) : $('#k-c').value,
-        o = { desc: d, valor: v, dia, cliente: cli, inicio: $('#k-i').value || TODAY, fim: $('#k-f').value || null };
+        o = {
+          tipo: tpA,
+          desc: d,
+          valor: v,
+          dia,
+          cliente: cli,
+          inicio: $('#k-i').value || TODAY,
+          fim: $('#k-f').value || null,
+          item: tpA === 'in' ? $('#k-it').value : '',
+          cat: tpA === 'out' ? $('#k-ct').value : '',
+          conta: tpA === 'out' ? $('#k-co').value : ''
+        };
+      if (tpA === 'out' && !o.conta) return toast('Cadastre e marque uma conta como MEI para pagar despesas do negócio');
       if (c) {
         Object.assign(c, o, { ativo: $('#k-a').checked });
         db.mei.cobr
@@ -7909,6 +8106,7 @@
           .forEach(x => {
             x.valor = v;
             x.cliente = cli;
+            x.item = o.item;
           });
       } else db.mei.contratos.push({ id: 'ct' + Date.now(), ativo: true, gerados: [], ...o });
       meiGerar();
@@ -7937,7 +8135,7 @@
       ['A receber', brl(tot)],
       ['Em atraso', brl(at), at ? 'neg' : ''],
       ['Cobranças', ab.length]
-    ])}</div>${contratosCard()}<button class="btn ghost" style="width:100%;margin-bottom:10px" data-act="meicobnew">Nova cobrança avulsa</button>
+    ])}</div>${itensCard()}${contratosCard()}<button class="btn ghost" style="width:100%;margin-bottom:10px" data-act="meicobnew">Nova cobrança avulsa</button>
   <div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Em aberto</h3>${ab.map(row).join('') || '<div class="empty">Nenhuma cobrança em aberto.</div>'}</div>${rc.length ? `<div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Recebidas recentemente</h3>${rc.map(row).join('')}</div>` : ''}`;
   }
   function meiCli() {
@@ -8419,10 +8617,11 @@
         data: $('#x-dt').value || TODAY,
         desc: c.desc,
         valor: c.valor,
-        cat: 'mei_rec',
+        cat: c.item && db.mei.itens.some(i => i.id === c.item) ? meiItemCat(c.item) : 'mei_rec',
         conta: $('#x-ct').value,
         emp: true,
         cliente: c.cliente,
+        ...(c.contrato ? { contrato: c.contrato } : {}),
         ...(c.nf ? { nf: c.nf } : {})
       });
       c.status = 'recebida';
@@ -10046,8 +10245,10 @@
       c =>
         c.tipo === want &&
         (!c.mei || meiOn()) &&
-        (ctx === 'mei' ? !!c.mei && c.id !== 'mei_ret' : ctx === 'pessoal' ? !c.mei || c.id === 'mei_ret' : true)
+        (ctx === 'mei' ? !!c.mei && c.id !== 'mei_ret' : ctx === 'pessoal' ? !c.mei || c.id === 'mei_ret' : true) &&
+        (!c.inativo || c.id === sel)
     );
+    l.sort((a, b) => (b.meiItem ? 1 : 0) - (a.meiItem ? 1 : 0));
     if (want !== 'out')
       return opts(
         l.map(c => [c.id, c.nome]),
