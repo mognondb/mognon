@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Contas do app | Administração CM</title>
+<link rel="stylesheet" href="contas.css">
+</head>
+<body>
+<section id="login" class="box">
+  <h1>Contas do app Juno</h1>
+  <p class="sub">Acesso restrito à equipe da CM. Entre com o seu usuário do app.</p>
+  <form id="f-login" autocomplete="on">
+    <label>E-mail<input type="email" id="l-email" autocomplete="username" required></label>
+    <label>Senha<input type="password" id="l-senha" autocomplete="current-password" required></label>
+    <p class="erro" id="l-erro" role="alert" hidden></p>
+    <button class="btn" type="submit">Entrar</button>
+  </form>
+</section>
+
+<main id="painel" hidden>
+  <header><h1>Contas do app Juno</h1><span id="quem" class="sub"></span><span class="sp"></span><a href="index.html">Painel CM</a><button class="btn ghost" id="sair">Sair</button></header>
+  <p class="aviso">Você vê só dados da conta (e-mail, plano, situação e sessões). Lançamentos, saldos e contas bancárias não aparecem aqui. Toda ação fica registrada em seu nome.</p>
+  <div class="tools">
+    <input type="search" id="busca" placeholder="Buscar por e-mail ou nome">
+    <select id="filtro"><option value="">Todos</option><option value="pro">Pro</option><option value="free">Gratuito</option><option value="blocked">Bloqueados</option></select>
+    <button class="btn ghost" id="ver-log">Registro de ações</button>
+  </div>
+  <div id="resumo" class="sub"></div>
+  <table id="tabela"><thead><tr><th>E-mail</th><th>Plano</th><th>Situação</th><th>Criada</th><th>Último acesso</th></tr></thead><tbody></tbody></table>
+  <div class="pag"><button class="btn ghost" id="ant">Anterior</button><button class="btn ghost" id="prox">Próxima</button></div>
+</main>
+
+<aside id="det" hidden></aside>
+<div id="toast" role="status"></div>
+<script src="../app/config.js"></script>
+<script src="contas.js"></script>
+</body>
+</html>
