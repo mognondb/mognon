@@ -118,7 +118,13 @@ test('despesa com vencimento e sem pagamento vira conta a pagar e só baixa o sa
   assert.match(rot, /DATA DO LANÇAMENTO/i); assert.match(rot, /VENCIMENTO/i); assert.match(rot, /PAGAMENTO/i);
   const prox = await p.evaluate(() => { const d = new Date(); d.setMonth(d.getMonth() + 1, 10); return d.toISOString().slice(0, 10); });
   await p.fill('#f-val', '350'); await p.fill('#f-desc', 'IPVA do carro');
-  await p.fill('#f-data', ''); await p.fill('#f-venc', prox);
+  // o pagamento acompanha a data do lançamento enquanto não for editado à mão
+  await p.fill('#f-lanc', '2026-03-04');
+  assert.equal(await p.inputValue('#f-data'), '2026-03-04');
+  await p.fill('#f-lanc', new Date().toISOString().slice(0, 10));
+  await p.fill('#f-venc', prox);
+  await p.uncheck('#f-pago');
+  assert.equal(await p.locator('#f-data').count(), 0);
   await p.click('#sheet .btn:not(.ghost):not(.sm)'); await p.waitForTimeout(500);
   const t1 = await p.evaluate(() => document.querySelector('#toast').innerText);
   assert.match(t1, /Conta a pagar salva/);

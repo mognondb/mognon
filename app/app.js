@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 140; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 141; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -4161,6 +4161,8 @@
       data: src ? src.data : TODAY,
       venc: t && t.venc ? t.venc : '',
       lanc: t && t.lanc ? t.lanc : src ? src.data : TODAY,
+      pago: true,
+      dauto: !(t && t.lanc && t.lanc !== t.data),
       de: o.de || a0,
       para: o.para || '',
       tags: src && src.tags ? src.tags.join(', ') : '',
@@ -4244,6 +4246,7 @@
         const e = $('#f-' + k);
         if (e) S[k] = e.value;
       });
+      if ($('#f-lanc')) S.pago = $('#f-pago').checked;
       if (S.modo === 'parts') {
         const r = [];
         for (let i = 0; $('#pt-c' + i); i++)
@@ -4252,11 +4255,11 @@
       }
     };
     const dicaDatas = () =>
-      S.data
-        ? `${S.tipo === 'in' ? 'Recebido' : 'Pago'} em ${fmtD(S.data)}${S.venc ? ' · vencia em ' + fmtD(S.venc) : ''}. Os saldos já consideram este valor.`
+      S.pago
+        ? `${S.tipo === 'in' ? 'Recebido' : 'Pago'} em ${fmtD(S.data || S.lanc || TODAY)}${S.venc ? ' · vencimento ' + fmtD(S.venc) : ''}. O saldo já considera este valor.`
         : S.venc
-          ? `Ainda não ${S.tipo === 'in' ? 'recebido' : 'pago'}: vira ${S.tipo === 'in' ? 'conta a receber' : 'conta a pagar'} em ${fmtD(S.venc)} e só mexe no saldo quando você confirmar.`
-          : `Deixe o ${S.tipo === 'in' ? 'recebimento' : 'pagamento'} em branco se ainda não aconteceu e informe o vencimento.`;
+          ? `Vira ${S.tipo === 'in' ? 'conta a receber' : 'conta a pagar'} em ${fmtD(S.venc)} e só mexe no saldo quando você confirmar.`
+          : `Informe o vencimento: a conta fica prevista até você marcar como ${S.tipo === 'in' ? 'recebida' : 'paga'}.`;
     const catsOut = CATS.filter(c => c.tipo === 'out' && (!c.mei || meiOn())).map(c => [c.id, c.nome]);
     const draw = () => {
       if ((S.tipo === 'in' || S.tipo === 'ini') && S.forma.startsWith('c:')) S.forma = 'a:' + a0;
@@ -4335,7 +4338,7 @@
       ${
         isCard
           ? `<div class="field"><label>Data da compra</label><input type="date" id="f-data" value="${S.data}"></div><div class="prevbox" id="prev"></div>`
-          : `<div class="field"><label>Data do lançamento</label><input type="date" id="f-lanc" value="${S.lanc || ''}"></div><div class="two"><div class="field"><label>Vencimento <small class="muted">(opcional)</small></label><input type="date" id="f-venc" value="${S.venc || ''}"></div><div class="field"><label>${S.tipo === 'in' ? 'Recebimento' : 'Pagamento'} <small class="muted">(opcional)</small></label><input type="date" id="f-data" value="${S.data || ''}"></div></div><div class="small muted" id="f-dh" style="margin:-4px 0 10px">${dicaDatas()}</div>`
+          : `<div class="two"><div class="field"><label>Data do lançamento</label><input type="date" id="f-lanc" value="${S.lanc || ''}"></div><div class="field"><label>Vencimento <small class="muted">(opcional)</small></label><input type="date" id="f-venc" value="${S.venc || ''}"></div></div><label class="chk" style="margin:0 0 10px"><input type="checkbox" id="f-pago" ${S.pago ? 'checked' : ''}> ${S.tipo === 'in' ? 'Já recebi este valor' : 'Já paguei esta despesa'}</label>${S.pago ? `<div class="field"><label>${S.tipo === 'in' ? 'Data do recebimento' : 'Data do pagamento'}</label><input type="date" id="f-data" value="${S.data || S.lanc || ''}"></div>` : ''}<div class="small muted" id="f-dh" style="margin:-4px 0 10px">${dicaDatas()}</div>`
       }
       ${rcOn ? rcHtml('rc', S.rc, S.tipo === 'out', S.data, num(S.val)) : ''}<div class="field"><label>Tags (separadas por vírgula)</label><input id="f-tags" placeholder="Ex.: trabalho, viagem, família" value="${esc(S.tags)}"></div>${dividir}
       <div class="field"><label>Comprovante</label>${S.anexo ? `<div class="anx"><span>${ICON.clip} ${esc(S.anexo.nome)}</span><button type="button" class="btn sm ghost" id="an-ver">Ver</button><button type="button" class="btn sm danger" id="an-del">Remover</button></div>` : '<input type="file" id="an-file" accept="image/*,application/pdf">'}</div>`;
@@ -4526,9 +4529,19 @@
         if (e && h)
           e.addEventListener('input', () => {
             capture();
+            /* o pagamento acompanha o lançamento até você mudar a data de pagamento à mão */
+            if (i === 'f-data') S.dauto = !S.data || S.data === S.lanc;
+            if (i === 'f-lanc' && S.dauto && $('#f-data')) $('#f-data').value = S.data = S.lanc;
             h.textContent = dicaDatas();
           });
       });
+      const pg = $('#f-pago');
+      if (pg)
+        pg.onchange = () => {
+          capture();
+          if (S.pago && (!S.data || S.dauto)) S.data = S.lanc || TODAY;
+          draw();
+        };
       const nn = $('#f-n');
       if (nn) nn.onchange = prev;
       const pc = $('#f-portador');
@@ -4662,12 +4675,12 @@
       }
       if (!(v > 0)) return toast('Informe um valor');
       /* sem data de pagamento: vira conta a pagar (ou a receber) no vencimento; só mexe no saldo ao confirmar */
-      if ((S.tipo === 'out' || S.tipo === 'in') && !S.forma.startsWith('c:') && !S.data) {
-        if (editing) return toast('Informe a data de pagamento para salvar as alterações');
+      if ((S.tipo === 'out' || S.tipo === 'in') && !S.forma.startsWith('c:') && !S.pago) {
+        if (editing) return toast('Marque como pago para salvar as alterações');
         if (!S.desc.trim()) return toast('Informe a descrição');
-        if (!S.venc) return toast('Informe o vencimento ou a data de pagamento');
+        if (!S.venc) return toast('Informe o vencimento ou marque como pago');
         if ((S.modo && S.modo !== 'nao' && S.tipo === 'out') || S.rc.parc || S.rc.rep)
-          return toast('Para dividir, parcelar ou repetir, informe a data de pagamento');
+          return toast('Para dividir, parcelar ou repetir, marque como pago');
         const vk = S.venc.slice(0, 7),
           tg0 = parseTags(S.tags);
         db.recorr.push({
@@ -4692,7 +4705,7 @@
         render();
         return toast(`${S.tipo === 'in' ? 'Conta a receber' : 'Conta a pagar'} salva para ${fmtD(S.venc)}`);
       }
-      const data = S.data || TODAY;
+      const data = S.data || (S.forma.startsWith('c:') ? '' : S.lanc) || TODAY;
       if (S.tipo === 'transf') {
         if (!S.de || !S.para || S.de === S.para) return toast('Escolha duas contas diferentes');
         const g = 'x' + Date.now(),
