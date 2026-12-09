@@ -5,7 +5,7 @@ import worker from '../src/index.js';
 import { createD1 } from '../src/d1shim.js';
 import { toRows, fromRows } from '../src/model.js';
 
-const sql = ['0001_init', '0002_account_kind', '0003_household', '0004_household_lists', '0005_admin'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
+const sql = ['0001_init', '0002_account_kind', '0003_household', '0004_household_lists', '0005_admin', '0006_biz'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
 const app = JSON.parse(readFileSync(new URL('../fixtures/app-db.json', import.meta.url), 'utf8'));
 const mk = () => ({ DB: createD1([sql]), DEV: '1', AUTH_PEPPER: 'p', ALLOWED_ORIGIN: 'https://app.exemplo.com', BILLING_WEBHOOK_SECRET: 'segredo' });
 const call = async (env, method, path, { token, body, headers } = {}) => {
@@ -392,4 +392,36 @@ test('administração da CM: lista, Pro com validade, bloqueio, exclusão e audi
   const ev = (await ad('GET', '/audit')).body.events.map(e => e.action);
   for (const a of ['admin_pro_on', 'admin_block', 'admin_unblock', 'admin_delete']) assert.ok(ev.includes(a), a);
   assert.ok(!JSON.stringify((await ad('GET', '/audit')).body).includes('outro@x.com'));
+});
+
+// ---------------------------------------------------------------- negócio compartilhado (MEI em sociedade)
+test('negócio: dois sócios com CNPJs diferentes veem receitas e despesas do MEI um do outro, e só do MEI', async () => {
+  const env = mkp({ SIGNUP_EMAILS: 'ana@x.com,bia@x.com,solo@x.com' });
+  const reg = (email, handle) => call(env, 'POST', '/v1/auth/register', { body: { email, password: 'senhaforte1', handle } });
+  const ana = (await reg('ana@x.com', 'ana.s')).body, bia = (await reg('bia@x.com', 'bia_m')).body, solo = (await reg('solo@x.com')).body;
+  const tx = (id, conta, cat, valor, desc, extra = {}) => ({ id, date: '2026-12-01', description: desc, amount_cents: valor, category: cat, account_id: conta, kind: 'normal', updated_at: 100, ...extra });
+  const mei = (nome, cnpj, orc) => ({ id: 'mei', value: JSON.stringify({ ativo: true, nome, cnpj, orc, metaLucro: 3000 }), updated_at: 100 });
+  await call(env, 'POST', '/v1/sync', { token: ana.token, body: { changes: { accounts: [acc('m1', { is_mei: 1 }), acc('p1')], transactions: [tx('t1', 'm1', 'mei_rec', 500000, 'Projeto site'), tx('t2', 'm1', 'mei_insumos', -20000, 'Licenças'), tx('t3', 'p1', 'mercado', -9000, 'Mercado pessoal'), tx('t4', 'm1', 'mei_retsai', -100000, 'Retirada', { kind: 'transfer', transfer_group: 'g1' })], settings: [mei('Ana Design', '11.111.111/0001-11', { mei_insumos: 500 })] } } });
+  await call(env, 'POST', '/v1/sync', { token: bia.token, body: { changes: { accounts: [acc('m2', { is_mei: 1 })], transactions: [tx('u1', 'm2', 'mei_rec', 300000, 'Consultoria'), tx('u2', 'm2', 'mei_frete', -5000, 'Frete')], settings: [mei('Bia Consultoria', '22.222.222/0001-22', {})] } } });
+  assert.equal((await call(env, 'GET', '/v1/biz/feed', { token: ana.token })).status, 404);               // sem negócio, sem feed
+  assert.equal((await call(env, 'POST', '/v1/biz/invite', { token: ana.token, body: { to: 'ninguem@x.com' } })).status, 200);
+  assert.equal((await call(env, 'POST', '/v1/biz/invite', { token: ana.token, body: { to: '@bia_m' } })).status, 200);
+  const bi = await call(env, 'GET', '/v1/biz', { token: bia.token }); assert.equal(bi.body.invites.length, 1); assert.equal(bi.body.biz, null);
+  assert.equal((await call(env, 'GET', '/v1/biz/feed', { token: bia.token })).status, 404);                // convidado ainda não vê nada
+  assert.equal((await call(env, 'POST', '/v1/biz/respond', { token: bia.token, body: { biz_id: bi.body.invites[0].biz_id, accept: true } })).status, 200);
+  const f = await call(env, 'GET', '/v1/biz/feed', { token: bia.token });
+  assert.equal(f.body.members.length, 2);
+  const da = f.body.members.find(m => !m.me), db_ = f.body.members.find(m => m.me);
+  assert.equal(da.cnpj, '11.111.111/0001-11'); assert.equal(da.empresa, 'Ana Design'); assert.equal(da.orc.mei_insumos, 500);
+  assert.deepEqual(da.tx.map(t => t.desc).sort(), ['Licenças', 'Projeto site']);                           // nada de conta pessoal nem transferência
+  assert.equal(db_.cnpj, '22.222.222/0001-22'); assert.equal(db_.tx.length, 2);
+  // esconder a descrição
+  await call(env, 'POST', '/v1/biz/share', { token: ana.token, body: { detail: false, nickname: 'Ana' } });
+  const f2 = await call(env, 'GET', '/v1/biz/feed', { token: bia.token }); const a2 = f2.body.members.find(m => !m.me);
+  assert.ok(a2.tx.every(t => t.desc === '')); assert.equal(a2.nome, 'Ana'); assert.equal(a2.tx.find(t => t.cat === 'mei_rec').valor, 5000);
+  // quem não está no negócio não vê; casa e negócio são independentes; sair corta o acesso
+  assert.equal((await call(env, 'GET', '/v1/biz/feed', { token: solo.token })).status, 404);
+  assert.equal((await call(env, 'GET', '/v1/household', { token: ana.token })).body.household, null);
+  assert.equal((await call(env, 'POST', '/v1/biz/leave', { token: bia.token })).status, 200);
+  assert.equal((await call(env, 'GET', '/v1/biz/feed', { token: bia.token })).status, 404);
 });
