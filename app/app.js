@@ -323,6 +323,34 @@
     [/\b(das|darf|iptu|ipva|imposto|receita federal|gps)\b/, ['impostos']],
     [/\b(salario|folha de pagamento|pagamento de salario|proventos|13o)\b/, ['salario']]
   ];
+  /* categoria que o banco ou o cartão informa no extrato -> categoria do app */
+  const CAT_BANCO = [
+    [/supermerc|grocer|mercado|hortifruti|acougue|padaria|feira|alimentos|armazem/, ['mercado']],
+    [/restaur|lanchonete|bar\b|bares|cafe|delivery|fast ?food|refeic|alimentacao|comida|gastronomia/, ['restaur']],
+    [/transp|combust|posto|gasolina|uber|taxi|estaciona|pedagio|veiculo|automov|passagem|mobilidade/, ['transp']],
+    [/saude|health|farmac|drogar|medic|hospital|clinica|dentista|odont|bem[- ]?estar|laborat/, ['saude']],
+    [/lazer|entertain|entreten|diversao|cinema|viagem|turismo|hotel|hospedagem|jogos|cultura|esporte|streaming|show|evento/, ['lazer']],
+    [/educ|escola|faculdade|curso|livraria|livro|papelaria|ensino/, ['educ']],
+    [/assinatura|servicos digitais|software|apps?\b|telefonia|celular|tv\b/, ['assin']],
+    [/moradia|casa\b|casa e|condominio|aluguel|energia|agua\b|luz\b|internet|utilidades|construcao|decoracao|moveis|eletrodomest|reforma/, ['moradia']],
+    [/vestuario|shopping|clothing|roupa|calcado|moda|compras|eletronic|informatica|varejo|loja|departamento|presente|beleza|cosmet|perfumaria/, ['compras']],
+    [/emprestimo|financiamento|divida|parcelamento de fatura|juros/, ['divida']],
+    [/investimento|aplicacao|previdencia/, ['invest']],
+    [/tarifa|anuidade|taxa|iof|seguro/, ['tarifas', 'outros']],
+    [/imposto|tributo|governo/, ['impostos', 'outros']],
+    [/salario|renda|rendimento|provento/, ['salario']]
+  ];
+  const catDoBanco = txt => {
+    const d = Extrato.norm(txt || '');
+    if (!d) return null;
+    for (const [re, ids] of CAT_BANCO)
+      if (re.test(d)) {
+        const id = ids.find(i => CATS.some(c => c.id === i));
+        return id || null;
+      }
+    const exato = CATS.find(c => Extrato.norm(c.nome) === d);
+    return exato ? exato.id : null;
+  };
   const sugere = desc => {
     const d = Extrato.norm(desc);
     for (const [re, ids] of REGRAS2)
@@ -7796,6 +7824,7 @@
       desc: l.desc,
       base: l.valor,
       id: l.id,
+      catb: l.catBanco || null,
       cat: null,
       edited: false,
       sel: true
@@ -7832,7 +7861,10 @@
       l.cat = p.cat;
       l.why = p.why;
     } else if (!Aprende.ehTransf(l.desc) && db.regras[k] && ok(db.regras[k])) l.cat = db.regras[k];
-    else l.cat = sugere(l.desc) || (l.valor > 0 && !isCard ? 'extra' : 'outros');
+    else if (l.catb && !Aprende.ehTransf(l.desc) && catDoBanco(l.catb)) {
+      l.cat = catDoBanco(l.catb);
+      l.why = 'categoria do extrato: ' + l.catb;
+    } else l.cat = sugere(l.desc) || (l.valor > 0 && !isCard ? 'extra' : 'outros');
     if (l.valor > 0 && ok(l.cat) && tipo(l.cat) === 'out' && !isCard) l.cat = 'extra';
     if (l.valor < 0 && tipo(l.cat) === 'in') l.cat = 'outros';
     if (l.cat === 'outros' || l.cat === 'extra') l.why = null;
@@ -8087,7 +8119,7 @@
     .slice(0, MAX)
     .map(
       l =>
-        `<div class="ir ${l.sel ? '' : 'off'}"><label class="ir-top"><input type="checkbox" class="imp-sel" data-i="${l.i}" ${l.sel ? 'checked' : ''} ${l.ign ? 'disabled' : ''}><span class="ir-d">${esc(l.desc)}</span><b class="${l.valor > 0 ? 'pos' : ''}">${l.valor > 0 ? '+' : '−'}${brl(Math.abs(l.valor)).replace('R$ ', 'R$ ')}</b></label><div class="ir-b"><span class="muted">${fmtD(l.data)}</span>${badge(l)}${l.ign ? '' : `<select class="imp-cat" data-i="${l.i}">${impCatOpts(l)}</select>`}</div><div class="ir-why small muted" id="why-${l.i}">${l.why && !l.edited ? '✓ ' + esc(l.why) : ''}</div>${l.abre ? `<label class="chk ir-ab"><input type="checkbox" class="imp-baixa" data-i="${l.i}" ${l.baixa ? 'checked' : ''}><span><b>${l.abre.exato ? 'Bate com conta em aberto' : 'Parecida com conta em aberto'}:</b> ${esc(l.abre.nome)} · vence ${fmtD(l.abre.data)} · ${brl(l.abre.valor)}${l.abre.exato ? '' : ' (valor aproximado)'}<br><span class="muted">Marque para dar baixa nela com este pagamento.</span></span></label>` : ''}</div>`
+        `<div class="ir ${l.sel ? '' : 'off'}"><label class="ir-top"><input type="checkbox" class="imp-sel" data-i="${l.i}" ${l.sel ? 'checked' : ''} ${l.ign ? 'disabled' : ''}><span class="ir-d">${esc(l.desc)}</span><b class="${l.valor > 0 ? 'pos' : ''}">${l.valor > 0 ? '+' : '−'}${brl(Math.abs(l.valor)).replace('R$ ', 'R$ ')}</b></label><div class="ir-b"><span class="muted">${fmtD(l.data)}${l.catb ? ' · ' + esc(l.catb) : ''}</span>${badge(l)}${l.ign ? '' : `<select class="imp-cat" data-i="${l.i}">${impCatOpts(l)}</select>`}</div><div class="ir-why small muted" id="why-${l.i}">${l.why && !l.edited ? '✓ ' + esc(l.why) : ''}</div>${l.abre ? `<label class="chk ir-ab"><input type="checkbox" class="imp-baixa" data-i="${l.i}" ${l.baixa ? 'checked' : ''}><span><b>${l.abre.exato ? 'Bate com conta em aberto' : 'Parecida com conta em aberto'}:</b> ${esc(l.abre.nome)} · vence ${fmtD(l.abre.data)} · ${brl(l.abre.valor)}${l.abre.exato ? '' : ' (valor aproximado)'}<br><span class="muted">Marque para dar baixa nela com este pagamento.</span></span></label>` : ''}</div>`
     )
     .join(
       ''

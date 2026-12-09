@@ -97,3 +97,13 @@ test('PDF sem sinal: rendimento abreviado e "entrada" contam como crédito', () 
   const r = E.parsePDFLines(['Extrato Itaú 10/12/2026', '03/12 ENTRADA REND PAGO APLIC AUT APR 0,02', '04/12 REND PAGO APLIC AUT 0,03', '05/12 Mercado 20,00']);
   assert.deepStrictEqual(r.linhas.map(l => l.valor), [0.02, 0.03, -20]);
 });
+
+test('CSV: guarda a categoria que o banco informa na linha', () => {
+  const E = require('../extrato.js');
+  const r = E.parseCSV(
+    'Data;Descrição;Categoria;Valor\n05/12/2026;PADARIA CENTRAL;Alimentação;-23,50\n07/12/2026;LOJA X;;-50,00\n'
+  );
+  assert.equal(r.linhas.length, 2);
+  assert.equal(r.linhas[0].catBanco, 'Alimentação');
+  assert.equal(r.linhas[1].catBanco, undefined);
+});

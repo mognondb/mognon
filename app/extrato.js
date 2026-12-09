@@ -301,7 +301,10 @@
         data,
         desc,
         valor: Math.round(v * 100) / 100,
-        id: map.id !== undefined && String(r[map.id] || '').trim() ? String(r[map.id]).trim() : null
+        id: map.id !== undefined && String(r[map.id] || '').trim() ? String(r[map.id]).trim() : null,
+        ...(map.cat !== undefined && String(r[map.cat] || '').trim()
+          ? { catBanco: String(r[map.cat]).replace(/\s+/g, ' ').trim() }
+          : {})
       });
     });
     return out;
