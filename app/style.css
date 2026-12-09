@@ -4257,3 +4257,7 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .gl{display:flex;align-items:center;gap:10px;margin-top:10px;flex-wrap:wrap}
 .acal em{font-style:normal;color:var(--olive-dark);font-weight:600;font-size:.78rem}
 .orc-tools .chipb{white-space:nowrap}
+.orc-ferr{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+.orc-ferr .chipb{display:flex;align-items:center;justify-content:center;gap:6px;padding:11px 8px;border-radius:14px;white-space:nowrap}
+.orc-exp{display:flex;justify-content:space-between;align-items:center;font-size:.78rem;color:var(--muted);margin:0 4px 8px}
+.orc-exp a{color:var(--olive-dark);font-weight:600;cursor:pointer}
