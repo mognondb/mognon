@@ -314,3 +314,23 @@ test('lançamento ligado a uma recorrência existente explica o bloqueio e pode 
   assert.deepEqual(erros, []);
   await c.close();
 });
+
+test('busca filtra a lista sem recriar o campo (o foco e o cursor ficam) e os campos não dão zoom no celular', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.evaluate(() => document.querySelectorAll('#tabs button')[1].click()); await p.waitForTimeout(400);
+  await p.evaluate(() => { const s = document.querySelector('[data-act=search]'); if (s) s.click(); }); await p.waitForTimeout(200);
+  await p.evaluate(() => { window.__q = document.querySelector('#q'); });
+  await p.focus('#q');
+  await p.keyboard.type('mer', { delay: 40 }); await p.waitForTimeout(500);
+  assert.equal(await p.evaluate(() => document.querySelector('#q') === window.__q), true, 'o campo não deve ser recriado');
+  assert.equal(await p.evaluate(() => document.activeElement && document.activeElement.id), 'q');
+  assert.equal(await p.inputValue('#q'), 'mer');
+  assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('#q')).fontSize), '16px');
+  assert.deepEqual(erros, []);
+  await c.close();
+});

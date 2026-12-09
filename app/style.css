@@ -4338,3 +4338,13 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 #view{overflow-x:hidden;overscroll-behavior-x:none}
 
 .linkb{background:none;border:0;padding:2px 0;font:inherit;font-size:.82rem;font-weight:600;color:var(--olive-dark);text-decoration:underline;cursor:pointer}
+
+/* celular: campos com letra de 16px não dão zoom ao tocar (o iPhone dá zoom em letra menor) */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  button, a, [data-act], label { touch-action: manipulation; }
+}

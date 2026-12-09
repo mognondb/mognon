@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 147; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 148; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -1101,7 +1101,10 @@
   let SYNC = null,
     ver = 0;
   let saveFail = 0;
+  let fixCache = null; /* contas fixas detectadas: refeito só quando os dados mudam */
+  let buscaT = 0;
   const save = () => {
+    fixCache = null;
     try {
       LS.setItem(KEY, JSON.stringify(db));
       saveFail = 0;
@@ -2745,11 +2748,20 @@
     if (q)
       q.oninput = e => {
         busca = e.target.value;
-        const p = e.target.selectionStart;
-        render();
-        const n = $('#q');
-        n.focus();
-        n.setSelectionRange(p, p);
+        /* espera a pessoa parar de digitar um instante e troca só a lista: o campo não é recriado, então o teclado e o cursor ficam quietos */
+        clearTimeout(buscaT);
+        buscaT = setTimeout(() => {
+          const vw = $('#view'),
+            hd = vw && vw.querySelector('.txhead');
+          if (tab !== 'tx' || sub || !hd) return render();
+          const tmp = document.createElement('div');
+          tmp.innerHTML = vTx();
+          const nh = tmp.querySelector('.txhead');
+          if (!nh) return render();
+          while (hd.nextSibling) hd.nextSibling.remove();
+          while (nh.nextSibling) vw.appendChild(nh.nextSibling);
+          vw._h = null;
+        }, 140);
       };
     fitCars();
     setTimeout(fitCars, 350);
@@ -4081,6 +4093,13 @@
    *  como recorrentes: entram nos Previstos como estimativa, no dia em que costumam cair. */
   function fixasDetectadas() {
     if (AS) return [];
+    const ck = [db.tx.length, db.recorr.length, db.dividas.length, TODAY].join('|');
+    if (fixCache && fixCache.k === ck) return fixCache.v;
+    const v = fixasDetectadasCalc();
+    fixCache = { k: ck, v };
+    return v;
+  }
+  function fixasDetectadasCalc() {
     const tem = new Set(db.recorr.concat(db.dividas).map(r => Inteligencia.chave(r.nome)));
     const out = [];
     Inteligencia.assinaturas(lancsPadrao()).forEach(a => {
