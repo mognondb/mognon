@@ -101,3 +101,97 @@ test('primeiros passos: guia aparece, leva ao destino e pode ser dispensado; or�
   assert.match(await p.locator('#view').innerText(), /de R\$\s*1\.500,00/);
   assert.deepEqual(erros, []);
 });
+
+test('despesa com vencimento e sem pagamento vira conta a pagar e só baixa o saldo ao pagar', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.evaluate(() => { const d = document.querySelector('[data-act=demo]'); if (d) d.click(); });
+  await p.waitForTimeout(800);
+  await p.click('#fab'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[data-act=quick][data-tipo=out]').click());
+  await p.waitForTimeout(400);
+  const rot = await p.evaluate(() => [...document.querySelectorAll('#sheet label')].map(l => l.innerText).join('|'));
+  assert.match(rot, /DATA DO LANÇAMENTO/i); assert.match(rot, /VENCIMENTO/i); assert.match(rot, /PAGAMENTO/i);
+  const prox = await p.evaluate(() => { const d = new Date(); d.setMonth(d.getMonth() + 1, 10); return d.toISOString().slice(0, 10); });
+  await p.fill('#f-val', '350'); await p.fill('#f-desc', 'IPVA do carro');
+  // o pagamento acompanha a data do lançamento enquanto não for editado à mão
+  await p.fill('#f-lanc', '2026-03-04');
+  assert.equal(await p.inputValue('#f-data'), '2026-03-04');
+  await p.fill('#f-lanc', new Date().toISOString().slice(0, 10));
+  await p.fill('#f-venc', prox);
+  await p.uncheck('#f-pago');
+  assert.equal(await p.locator('#f-data').count(), 0);
+  await p.click('#sheet .btn:not(.ghost):not(.sm)'); await p.waitForTimeout(500);
+  const t1 = await p.evaluate(() => document.querySelector('#toast').innerText);
+  assert.match(t1, /Conta a pagar salva/);
+  // aparece como previsto no mês do vencimento e não vira lançamento real
+  await p.evaluate(() => document.querySelectorAll('#tabs button')[1].click()); await p.waitForTimeout(400);
+  await p.evaluate(() => { const x = [...document.querySelectorAll('#view button')].find(e => /Previstos/.test(e.innerText)); if (x) x.click(); });
+  await p.waitForTimeout(300);
+  assert.ok(await p.evaluate(() => [...document.querySelectorAll('#view .item')].some(e => /IPVA do carro/.test(e.innerText) && /Previsto/.test(e.innerText))));
+  // ao pagar, grava o pagamento com o vencimento original
+  await p.evaluate(() => { const x = [...document.querySelectorAll('#view .item')].find(e => /IPVA/.test(e.innerText)); x.querySelector('button').click(); });
+  await p.waitForTimeout(300);
+  assert.match(await p.evaluate(() => document.querySelector('#sheet').innerText), /Data do pagamento/i);
+  await p.click('#cf-ok'); await p.waitForTimeout(400);
+  assert.match(await p.evaluate(() => document.querySelector('#toast').innerText), /Pagamento registrado/);
+  assert.deepEqual(erros, []);
+  await c.close();
+});
+
+test('lançamento ligado a uma recorrência apagada volta a poder repetir todo mês', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.click('#fab'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[data-act=quick][data-tipo=out]').click()); await p.waitForTimeout(400);
+  await p.fill('#f-val', '90'); await p.fill('#f-desc', 'Seguro do carro');
+  await p.click('#sheet .btn:not(.ghost):not(.sm)'); await p.waitForTimeout(500);
+  const id = await p.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('cm-financas-proto-v4')), t = db.tx.find(x => x.desc === 'Seguro do carro');
+    t.rec = 'r-apagada'; t.recMes = t.data.slice(0, 7); localStorage.setItem('cm-financas-proto-v4', JSON.stringify(db)); return t.id;
+  });
+  await p.reload(); await p.waitForTimeout(900);
+  await p.evaluate(() => document.querySelectorAll('#tabs button')[1].click()); await p.waitForTimeout(300);
+  await p.evaluate(i => { const x = document.querySelector(`[data-act=edit][data-id="${i}"]`); if (x) x.click(); }, id);
+  await p.waitForTimeout(400);
+  assert.ok(await p.locator('#rc-rep').count(), 'a opção Repete todo mês deve aparecer');
+  assert.deepEqual(erros, []);
+  await c.close();
+});
+
+test('conta padrão para despesa e receita é escolhida no formulário e vale nos próximos lançamentos', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  const abre = async tipo => {
+    await p.click('#fab'); await p.waitForTimeout(300);
+    await p.evaluate(t => document.querySelector(`[data-act=quick][data-tipo=${t}]`).click(), tipo);
+    await p.waitForTimeout(400);
+  };
+  await abre('out');
+  const contas = await p.locator('#f-forma option').evaluateAll(l => l.map(o => o.value).filter(v => v.startsWith('a:')));
+  assert.ok(contas.length >= 2);
+  const outra = contas[1];
+  await p.selectOption('#f-forma', outra);
+  await p.click('#f-pad'); await p.waitForTimeout(200);
+  assert.match(await p.evaluate(() => document.querySelector('#sheet').innerText), /Conta padrão para despesas/);
+  await p.evaluate(() => document.querySelector('#sheet [data-act=close]').click()); await p.waitForTimeout(200);
+  await abre('out');
+  assert.equal(await p.inputValue('#f-forma'), outra);
+  // receita tem o seu próprio padrão; sem escolha, volta à primeira conta
+  await p.evaluate(() => document.querySelector('#seg [data-t=in]').click()); await p.waitForTimeout(200);
+  assert.notEqual(await p.inputValue('#f-forma'), '');
+  assert.deepEqual(erros, []);
+  await c.close();
+});
