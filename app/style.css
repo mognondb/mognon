@@ -4130,3 +4130,15 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .gr-v{font-size:.72rem;margin-top:1px}
 #view > .card:last-child{margin-bottom:96px}
 .gr-v em{font-style:normal;font-weight:600}.gr-v em.vg{color:var(--green)}.gr-v em.vb{color:var(--red)}
+
+/* ---- Carrossel do MEI ---- */
+.car{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;gap:12px;-webkit-overflow-scrolling:touch}
+.car::-webkit-scrollbar{display:none}
+.car .slide{flex:0 0 100%;scroll-snap-align:center;min-height:128px;box-sizing:border-box}
+.cdots{display:flex;justify-content:center;gap:6px;margin-top:12px}
+.cdots i{width:6px;height:6px;border-radius:99px;background:rgba(23,32,43,.18);transition:all .2s;cursor:pointer}
+.cdots i.on{width:18px;background:var(--olive-dark)}
+.mcr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(128,128,128,.14);font-size:.9rem}
+.slide > .small + .mcr{border-top:0}
+.mcr span{display:flex;flex-direction:column}
+.mcr em{font-style:normal;font-size:.74rem}
