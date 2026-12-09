@@ -20,7 +20,7 @@
 //   POST   /v1/billing/webhook  (assinado com HMAC)       atualiza o plano
 //
 // Variáveis: DB (D1), ALLOWED_ORIGIN (origens do app, separadas por vírgula),
-//            CM_EMAILS (equipe da CM: pode abrir contas acompanhadas), SIGNUP_EMAILS (e-mails que podem criar conta; ALLOW_SIGNUP="1" abre para todos),
+//            REQUIRE_CM_2FA="1" (a equipe da CM só usa a administração com verificação em duas etapas ativa), CM_EMAILS (equipe da CM: pode abrir contas acompanhadas), SIGNUP_EMAILS (e-mails que podem criar conta; ALLOW_SIGNUP="1" abre para todos),
 //            PRO_EMAILS (e-mails que têm o plano Pro sem cobrança), AUTH_PEPPER (segredo),
 //            PBKDF2_ITER (padrão 100000, o máximo do Workers), RESEND_API_KEY e MAIL_FROM (login por código),
 //            BILLING_WEBHOOK_SECRET, DEV ("1" devolve o código no JSON, só em desenvolvimento)
@@ -83,10 +83,68 @@ const emailOk = e => typeof e === 'string' && e.length <= 254 && /^[^\s@]+@[^\s@
 const audit = (env, userId, action, detail) => env.DB.prepare('INSERT INTO audit_log (user_id, at, action, detail) VALUES (?,?,?,?)').bind(userId, Date.now(), action, detail ? String(detail).slice(0, 500) : null).run();
 
 const isCm = (env, u) => list(env.CM_EMAILS).includes(String(u.email).toLowerCase());
-const meOf = (env, u) => ({ id: u.id, email: u.email, handle: u.handle || null, plan: planOf(env, u), kind: u.kind || 'independente', cm_access: u.cm_access ? 1 : 0, cm: isCm(env, u) });
+const meOf = (env, u) => ({ id: u.id, email: u.email, handle: u.handle || null, plan: planOf(env, u), kind: u.kind || 'independente', cm_access: u.cm_access ? 1 : 0, cm: isCm(env, u), totp: !!u.totp_enabled });
 
-async function openSession(env, user, device) {
+
+// ------------------------------------------------------------------ verificação em duas etapas (TOTP, RFC 6238)
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const b32enc = u8 => { let bits = '', out = ''; for (const b of u8) bits += b.toString(2).padStart(8, '0'); for (let i = 0; i < bits.length; i += 5) out += B32[parseInt(bits.slice(i, i + 5).padEnd(5, '0'), 2)]; return out; };
+const b32dec = str => { let bits = ''; for (const c of String(str).toUpperCase().replace(/[^A-Z2-7]/g, '')) bits += B32.indexOf(c).toString(2).padStart(5, '0'); const o = []; for (let i = 0; i + 8 <= bits.length; i += 8) o.push(parseInt(bits.slice(i, i + 8), 2)); return new Uint8Array(o); };
+async function hotp(secret, counter) {
+  const key = await crypto.subtle.importKey('raw', b32dec(secret), { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']), buf = new ArrayBuffer(8), v = new DataView(buf);
+  v.setUint32(0, Math.floor(counter / 2 ** 32)); v.setUint32(4, counter >>> 0);
+  const h = new Uint8Array(await crypto.subtle.sign('HMAC', key, buf)), o = h[19] & 15, n = ((h[o] & 127) << 24) | (h[o + 1] << 16) | (h[o + 2] << 8) | h[o + 3];
+  return String(n % 1e6).padStart(6, '0');
+}
+/** Confere o código de 6 dígitos (janela de ±1 período de 30 s). Devolve o período aceito ou null. */
+export async function totpConfere(secret, code, agora = Date.now()) {
+  if (!/^\d{6}$/.test(String(code))) return null; const t = Math.floor(agora / 30000);
+  for (const d of [0, -1, 1]) if (await hotp(secret, t + d) === String(code)) return t + d;
+  return null;
+}
+export const totpGera = (secret, agora = Date.now()) => hotp(secret, Math.floor(agora / 30000));
+const novoSegredo = () => b32enc(crypto.getRandomValues(new Uint8Array(20)));
+const novoRecovery = () => Array.from({ length: 8 }, () => [...crypto.getRandomValues(new Uint8Array(5))].map(b => b.toString(16).padStart(2, '0')).join(''));
+/** Exige o segundo fator de quem ativou: código do app (6 dígitos) ou um código de recuperação (uso único). 5 erros em 15 min travam. */
+async function totpGate(env, user, totp) {
+  const em = String(user.email).toLowerCase(), now = Date.now();
+  const falhas = await env.DB.prepare('SELECT COUNT(*) n FROM auth_failures WHERE email = ? AND at > ?').bind(em, now - 15 * 60e3).first('n');
+  if (falhas >= 5) throw new HttpError(429, 'too_many_attempts');
+  const code = String(totp == null ? '' : totp).replace(/[\s-]/g, '').toLowerCase(); if (!code) throw new HttpError(401, 'totp_required');
+  let ok = false;
+  if (/^\d{6}$/.test(code)) { const st = await totpConfere(user.totp_secret, code); if (st !== null && st > (user.totp_last || 0)) { ok = true; await env.DB.prepare('UPDATE users SET totp_last = ? WHERE id = ?').bind(st, user.id).run(); } }
+  else if (/^[0-9a-f]{10}$/.test(code)) {
+    const h = await sha256(code + '|' + user.id), lista = JSON.parse(user.totp_recovery || '[]'), i = lista.indexOf(h);
+    if (i >= 0) { lista.splice(i, 1); ok = true; await env.DB.prepare('UPDATE users SET totp_recovery = ? WHERE id = ?').bind(JSON.stringify(lista), user.id).run(); await audit(env, user.id, 'totp_recovery_used'); }
+  }
+  if (!ok) { await env.DB.prepare('INSERT INTO auth_failures (email, at) VALUES (?,?)').bind(em, now).run(); throw new HttpError(401, 'invalid_totp'); }
+  await env.DB.prepare('DELETE FROM auth_failures WHERE email = ?').bind(em).run();
+}
+const need2fa = async (env, user) => { if (env.REQUIRE_CM_2FA === '1' && !user.totp_enabled) throw forbid('totp_setup_required'); };
+async function totpSetup(env, user) {
+  if (!isCm(env, user)) throw forbid('not_cm');
+  const u = await env.DB.prepare('SELECT totp_enabled FROM users WHERE id = ?').bind(user.id).first(); if (u && u.totp_enabled) throw new HttpError(409, 'totp_already_enabled');
+  const secret = novoSegredo(); await env.DB.prepare('UPDATE users SET totp_secret = ? WHERE id = ?').bind(secret, user.id).run();
+  return json({ secret, uri: `otpauth://totp/Juno%20Admin:${encodeURIComponent(user.email)}?secret=${secret}&issuer=Juno%20Admin&digits=6&period=30` });
+}
+async function totpEnable(env, user, b) {
+  const u = await env.DB.prepare('SELECT totp_secret, totp_enabled FROM users WHERE id = ?').bind(user.id).first(); if (!u || !u.totp_secret) throw bad('totp_not_started'); if (u.totp_enabled) throw new HttpError(409, 'totp_already_enabled');
+  const st = await totpConfere(u.totp_secret, String(b.code || '').replace(/\s/g, '')); if (st === null) throw new HttpError(401, 'invalid_totp');
+  const codes = novoRecovery(), hs = []; for (const c of codes) hs.push(await sha256(c + '|' + user.id));
+  await env.DB.prepare('UPDATE users SET totp_enabled = 1, totp_last = ?, totp_recovery = ? WHERE id = ?').bind(st, JSON.stringify(hs), user.id).run();
+  await audit(env, user.id, 'totp_enabled'); return json({ ok: true, recovery: codes });
+}
+async function totpDisable(env, user, b) {
+  const u = await env.DB.prepare('SELECT * FROM users WHERE id = ?').bind(user.id).first(); if (!u || !u.totp_enabled) throw bad('totp_not_enabled');
+  if (!(await checkPassword(String(b.password || ''), u.password_hash))) throw new HttpError(401, 'invalid_credentials');
+  await totpGate(env, u, b.code);
+  await env.DB.prepare('UPDATE users SET totp_enabled = 0, totp_secret = NULL, totp_recovery = NULL, totp_last = 0 WHERE id = ?').bind(user.id).run();
+  await audit(env, user.id, 'totp_disabled'); return json({ ok: true });
+}
+
+async function openSession(env, user, device, totp) {
   if (user.blocked_at) throw forbid('account_blocked');
+  if (user.totp_enabled) await totpGate(env, user, totp);
   const now = Date.now(), token = b64u(rand(32));
   await env.DB.prepare('INSERT INTO sessions (id, user_id, token_hash, device, created_at, last_seen, expires_at) VALUES (?,?,?,?,?,?,?)').bind(uuid(), user.id, await sha256(token), String(device || '').slice(0, 120), now, now, now + SESSION_MS).run();
   await audit(env, user.id, 'login');
@@ -111,7 +169,7 @@ async function authRegister(env, req) {
 }
 
 async function authSocial(env, req) {
-  const { provider, idToken, kind, device } = await body(req);
+  const { provider, idToken, kind, device, totp } = await body(req);
   let t;
   try {
     t = await verificaToken(env, provider, idToken);
@@ -131,11 +189,11 @@ async function authSocial(env, req) {
     await audit(env, user.id, 'signup_' + provider);
     if (ipk) await audit(env, user.id, 'signup', ipk);
   }
-  return openSession(env, user, device);
+  return openSession(env, user, device, totp);
 }
 
 async function authLogin(env, req) {
-  const { email, password, device } = await body(req); if (!emailOk(email) || typeof password !== 'string' || !password) throw bad('invalid_input');
+  const { email, password, device, totp } = await body(req); if (!emailOk(email) || typeof password !== 'string' || !password) throw bad('invalid_input');
   const em = email.trim().toLowerCase(), now = Date.now();
   const falhas = await env.DB.prepare('SELECT COUNT(*) n FROM auth_failures WHERE email = ? AND at > ?').bind(em, now - 15 * 60e3).first('n');
   if (falhas >= 5) throw new HttpError(429, 'too_many_attempts');
@@ -143,8 +201,9 @@ async function authLogin(env, req) {
   // roda o PBKDF2 mesmo sem usuário, para o tempo de resposta não revelar se o e-mail existe
   const ok = await checkPassword(password, user && !user.deleted_at && user.password_hash ? user.password_hash : 'pbkdf2$1000$AAAAAAAAAAAAAAAAAAAAAA$AAAA');
   if (!user || user.deleted_at || !user.password_hash || !ok) { await env.DB.prepare('INSERT INTO auth_failures (email, at) VALUES (?,?)').bind(em, now).run(); throw new HttpError(401, 'invalid_credentials'); }
+  const sessao = await openSession(env, user, device, totp);   // quem tem 2FA só limpa as falhas depois do segundo fator
   await env.DB.prepare('DELETE FROM auth_failures WHERE email = ?').bind(em).run();
-  return openSession(env, user, device);
+  return sessao;
 }
 
 async function authPassword(env, req, user) {
@@ -183,18 +242,18 @@ async function checkCode(env, em, code) {
 }
 
 async function authVerify(env, req) {
-  const { email, code, device } = await body(req); if (!emailOk(email) || !/^\d{6}$/.test(String(code))) throw bad('invalid_input');
+  const { email, code, device, totp } = await body(req); if (!emailOk(email) || !/^\d{6}$/.test(String(code))) throw bad('invalid_input');
   const now = Date.now(), em = email.trim().toLowerCase();
   await checkCode(env, em, code);
   let user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(em).first();
   if (user && user.deleted_at) throw new HttpError(401, 'invalid_code');
   if (!user) { user = { id: uuid(), email: em, plan: 'free', seq: 0, created_at: now }; await env.DB.prepare('INSERT INTO users (id, email, plan, seq, created_at) VALUES (?,?,?,?,?)').bind(user.id, em, 'free', 0, now).run(); }
-  return openSession(env, user, device);
+  return openSession(env, user, device, totp);
 }
 
 /** Esqueci a senha: com o código recebido por e-mail, define uma senha nova, encerra as outras sessões e entra. */
 async function authReset(env, req) {
-  const { email, code, password, device } = await body(req); if (!emailOk(email) || !/^\d{6}$/.test(String(code))) throw bad('invalid_input');
+  const { email, code, password, device, totp } = await body(req); if (!emailOk(email) || !/^\d{6}$/.test(String(code))) throw bad('invalid_input');
   if (!passwordForte(password, email)) throw bad('weak_password');
   const em = email.trim().toLowerCase();
   await checkCode(env, em, code);
@@ -202,7 +261,7 @@ async function authReset(env, req) {
   if (!user || user.deleted_at) throw new HttpError(401, 'invalid_code');
   await env.DB.batch([env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?').bind(await hashPassword(env, password), user.id), env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').bind(Date.now(), user.id), env.DB.prepare('DELETE FROM auth_failures WHERE email = ?').bind(em)]);
   await audit(env, user.id, 'password_reset');
-  return openSession(env, user, device);
+  return openSession(env, user, device, totp);
 }
 
 /** Limite de cadastros novos por origem: 5 por hora (só quando a Cloudflare informa o IP). */
@@ -217,23 +276,23 @@ async function limiteCadastro(env, req) {
 async function authenticate(env, req) {
   const h = req.headers.get('Authorization') || '', m = /^Bearer (\S+)$/.exec(h); if (!m) throw new HttpError(401, 'unauthorized');
   const now = Date.now(), th = await sha256(m[1]);
-  const s = await env.DB.prepare('SELECT s.id sid, s.last_seen, u.id, u.email, u.plan, u.seq, u.deleted_at, u.kind, u.cm_access, u.handle, u.pro_until, u.blocked_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?').bind(th, now).first();
+  const s = await env.DB.prepare('SELECT s.id sid, s.last_seen, u.id, u.email, u.plan, u.seq, u.deleted_at, u.kind, u.cm_access, u.handle, u.pro_until, u.blocked_at, u.totp_enabled FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?').bind(th, now).first();
   if (!s || s.deleted_at) throw new HttpError(401, 'unauthorized');
   if (s.blocked_at) throw forbid('account_blocked');
   if (now - s.last_seen > 36e5) await env.DB.prepare('UPDATE sessions SET last_seen = ? WHERE id = ?').bind(now, s.sid).run();
-  return { id: s.id, email: s.email, plan: planOf(env, s), sid: s.sid, tokenHash: th, kind: s.kind, cm_access: s.cm_access, handle: s.handle };
+  return { id: s.id, email: s.email, plan: planOf(env, s), sid: s.sid, tokenHash: th, kind: s.kind, cm_access: s.cm_access, handle: s.handle, totp_enabled: s.totp_enabled };
 }
 
 /** Cabeçalho X-Acting-As: a equipe da CM abre os dados de um cliente que compartilhou a conta. Só leitura/escrita de dados. */
 async function dataOwner(env, req, user) {
   const as = req.headers.get('X-Acting-As'); if (!as || as === user.id) return user;
-  if (!isCm(env, user)) throw forbid('not_cm');
+  if (!isCm(env, user)) throw forbid('not_cm'); await need2fa(env, user);
   const o = await env.DB.prepare('SELECT id, email, plan, kind, cm_access, deleted_at FROM users WHERE id = ?').bind(as).first();
   if (!o || o.deleted_at || !o.cm_access) throw forbid('no_access');
   return { id: o.id, email: o.email, plan: planOf(env, o), kind: o.kind, cm_access: 1, acting: user.email };
 }
 async function cmClients(env, user) {
-  if (!isCm(env, user)) throw forbid('not_cm');
+  if (!isCm(env, user)) throw forbid('not_cm'); await need2fa(env, user);
   const r = await env.DB.prepare('SELECT id, email, name, plan, created_at FROM users WHERE cm_access = 1 AND deleted_at IS NULL AND id <> ? ORDER BY email').bind(user.id).all();
   return json({ clients: r.results });
 }
@@ -557,7 +616,7 @@ async function adminAlvo(env, id) {
 const motivoOk = r => { const t = String(r || '').trim(); if (t.length < 3) throw bad('reason_required'); return t.slice(0, 200); };
 async function adminLog(env, admin, alvo, acao, det) { await audit(env, alvo.id, 'admin_' + acao, JSON.stringify({ by: admin.email, ...det })); }
 async function admin(env, user, req, url, path, m) {
-  if (!isCm(env, user)) throw forbid('not_cm');
+  if (!isCm(env, user)) throw forbid('not_cm'); await need2fa(env, user);
   if (path === '/v1/admin/users' && m === 'GET') {
     const q = String(url.searchParams.get('q') || '').trim().toLowerCase().replace(/[%_]/g, ''), lim = Math.min(100, Math.max(1, parseInt(url.searchParams.get('limit') || '50', 10) || 50)), off = Math.max(0, parseInt(url.searchParams.get('offset') || '0', 10) || 0);
     const f = url.searchParams.get('filter'), conds = ['u.deleted_at IS NULL'], bind = [];
@@ -637,6 +696,9 @@ export default {
         else if (path === '/v1/household/leave' && m === 'POST') res = await casaSair(env, user);
         else if (path === '/v1/household/share' && m === 'POST') res = await casaShare(env, user, await body(req));
         else if (path === '/v1/household/feed' && m === 'GET') res = await casaFeed(env, user, url);
+        else if (path === '/v1/auth/2fa/setup' && m === 'POST') res = await totpSetup(env, user);
+        else if (path === '/v1/auth/2fa/enable' && m === 'POST') res = await totpEnable(env, user, await body(req));
+        else if (path === '/v1/auth/2fa/disable' && m === 'POST') res = await totpDisable(env, user, await body(req));
         else if (path === '/v1/biz' && m === 'GET') res = await bizGet(env, user);
         else if (path === '/v1/biz/invite' && m === 'POST') res = await bizInvite(env, user, await body(req));
         else if (path === '/v1/biz/respond' && m === 'POST') res = await bizResponder(env, user, await body(req));

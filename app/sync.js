@@ -262,7 +262,7 @@
     }
 
     // ---------------------------------------------------------------- conta
-    async function enter(kind, email, password, tipo, handle) {
+    async function enter(kind, email, password, tipo, handle, totp) {
       const j = await req(
         'POST',
         '/v1/auth/' + kind,
@@ -270,6 +270,7 @@
           email,
           password,
           device: o.device || '',
+          ...(totp ? { totp } : {}),
           ...(tipo ? { kind: tipo } : {}),
           ...(handle ? { handle } : {})
         },
@@ -379,7 +380,7 @@
       firstLoad,
       uploadAll,
       req,
-      login: (e, p) => enter('login', e, p),
+      login: (e, p, totp) => enter('login', e, p, undefined, undefined, totp),
       register: (e, p, tipo, handle) => enter('register', e, p, tipo, handle),
       loggedIn: () => !!store.getItem(K.tok),
       user: () => user,
