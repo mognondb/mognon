@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 112; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 113; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -1486,7 +1486,7 @@
       html: `<svg viewBox="0 0 320 ${OFF + H + 28}" width="100%" style="stroke:none">${linha}${svg}</svg>
     <div class="small muted" style="display:flex;gap:14px;flex-wrap:wrap;margin-top:2px;align-items:center"><span><span style="color:var(--olive)">●</span> Receitas</span><span><span style="color:var(--gold)">●</span> Despesas</span>${linha ? '<span><span style="color:var(--gold)">┄</span> média</span>' : ''}</div>
     <div class="small" style="margin-top:8px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">${delta}${mel ? `<span class="muted">Melhor: <b>${esc(mel.label)}</b></span>` : ''}</div>
-    <div class="small muted" style="margin-top:4px;font-size:.72rem">O número sobre as barras é a sobra (+) ou falta (−) do período. Toque numa barra para ver os valores.${b[n - 1].parcial ? ' * período em andamento.' : ''}</div>`
+    <div class="small muted" style="margin-top:4px;font-size:.72rem">Sobra (+) ou falta (−) sobre cada barra. Toque para ver os valores.${b[n - 1].parcial ? ' * em andamento.' : ''}</div>`
     };
   }
 
@@ -1526,7 +1526,12 @@
       return hero(
         'Saldo total em contas',
         brl(contasLivres().reduce((s, a) => s + saldo(a), 0)),
-        `${contasLivres().length} contas · faturas a pagar: ${brl(tf)}${valeTxt()}`
+        (() => {
+          const cl = contasLivres(),
+            cor = cl.filter(a => a.tipo === 'corrente' || a.tipo === 'carteira').reduce((x, a) => x + saldo(a), 0),
+            res = cl.filter(a => a.tipo !== 'corrente' && a.tipo !== 'carteira').reduce((x, a) => x + saldo(a), 0);
+          return `${cl.length} contas${res ? ` · ${brl(cor)} no dia a dia · ${brl(res)} em reservas` : ''} · faturas a pagar: ${brl(tf)}${valeTxt()}`;
+        })()
       );
     },
     saldos: () =>
@@ -1549,11 +1554,7 @@
       ),
     resumo: l => {
       const { r, d } = rd(l);
-      return card(
-        'Resumo do mês',
-        MESES[ym.m],
-        `<div class="tiles"><div><span>Receitas</span><b class="pos">${brl(r)}</b></div><div><span>Despesas</span><b>${brl(d)}</b></div><div><span>Resultado</span><b class="${r - d < 0 ? 'neg' : 'pos'}">${brl(r - d)}</b></div></div>`
-      );
+      return `<div class="card reslin"><div><span>Receitas</span><b class="pos">${brl(r)}</b></div><div><span>Despesas</span><b>${brl(d)}</b></div><div><span>Resultado de ${MESES[ym.m].slice(0, 3)}</span><b class="${r - d < 0 ? 'neg' : 'pos'}">${brl(r - d)}</b></div></div>`;
     },
     evolucao: () => {
       const c = bars();
@@ -1760,14 +1761,15 @@
   WR.foco = l => {
     if (!db.accounts.length) return '';
     const it = focoItens(l),
-      topo = it.slice(0, 2),
-      resto = it.slice(2),
-      aberto = !!(db.prefs.cc || {}).foco;
+      topo = it.slice(0, 3),
+      resto = it.slice(3),
+      aberto = !!(db.prefs.cc || {}).foco,
+      nAl = alertas().length;
     const tem = (l && l.length) || mesAnt().length;
     return `<div class="card foco${aberto ? ' open' : ''}"><h3>Seu foco agora<small>${MESES[ym.m]}</small></h3>${
       topo.map(focoRow).join('') ||
       '<div class="small muted">Sem pontos de atenção por enquanto. Registre seus lançamentos para receber orientações.</div>'
-    }<div class="fdet">${resto.map(focoRow).join('')}${tem ? compTabela(l) : ''}</div><button type="button" class="fmore" data-act="focotog"><span class="fm-a">Ver análise completa</span><span class="fm-b">Recolher</span></button></div>`;
+    }<div class="fdet">${resto.map(focoRow).join('')}${tem ? compTabela(l) : ''}</div><button type="button" class="fmore" data-act="focotog"><span class="fm-a">Ver análise completa</span><span class="fm-b">Recolher</span></button>${nAl ? `<div class="fal" data-act="bell" role="button">${nAl} aviso${nAl > 1 ? 's' : ''} no total · <b>ver todos ›</b></div>` : ''}</div>`;
   };
   ACT.barinfo = (b, d) => {
     const x = (periodo() || { b: [] }).b[+d.i];
@@ -1795,7 +1797,9 @@
         .map(id => (WR[id] || (() => ''))(l, raw))
         .join('') ||
       `<div class="empty">Nenhum card ativo no painel.<br><br><button class="btn" data-act="custom">Personalizar painel</button></div>`;
-    return db.accounts.length ? boasVindas() + chipsFiltro() + body : boasVindas();
+    return db.accounts.length
+      ? boasVindas() + chipsFiltro() + body + `<button class="btn ghost sm" data-act="custom" style="width:100%;margin:4px 0 12px">${ICON.sliders} Personalizar painel</button>`
+      : boasVindas();
   }
 
   /* ---------- Lançamentos ---------- */
@@ -2568,7 +2572,7 @@
     const na = tab === 'home' ? alertas().length : 0;
     const eye = `<button class="iconbtn" data-act="eye" aria-label="${HIDE ? 'Mostrar valores' : 'Ocultar valores'}">${HIDE ? ICON.eyeoff : ICON.eye}</button>`;
     $('#top').innerHTML =
-      `<h2>${titles[tab]}</h2><div class="hr">${tab === 'home' || tab === 'acc' ? eye : ''}${tab === 'home' ? `<button class="iconbtn" data-act="bell" aria-label="Alertas" style="position:relative">${ICON.bell}${na ? `<i class="nb">${na}</i>` : ''}</button><button class="iconbtn" data-act="custom" aria-label="Personalizar painel">${ICON.sliders}</button>` : ''}${showM ? `<div class="month"><button data-act="mprev" aria-label="Mês anterior">${ICON.left}</button><span>${MESES[ym.m].slice(0, 3)} ${ym.y}</span><button data-act="mnext" aria-label="Próximo mês">${ICON.right}</button></div>` : ''}</div>`;
+      `<h2>${titles[tab]}</h2><div class="hr">${tab === 'home' || tab === 'acc' ? eye : ''}${tab === 'home' ? `<button class="iconbtn" data-act="bell" aria-label="Alertas" style="position:relative">${ICON.bell}${na ? `<i class="nb">${na}</i>` : ''}</button>` : ''}${showM ? `<div class="month"><button data-act="mprev" aria-label="Mês anterior">${ICON.left}</button><span>${MESES[ym.m].slice(0, 3)} ${ym.y}</span><button data-act="mnext" aria-label="Próximo mês">${ICON.right}</button></div>` : ''}</div>`;
     const T = (k, l, i) =>
       `<button class="${tab === k ? 'on' : ''}" data-act="tab" data-tab="${k}">${ICON[i]}${l}</button>`;
     $('#fab').innerHTML = ICON.plus;
@@ -3479,11 +3483,20 @@
   };
   WR.alertas = () => {
     const al = alertas();
-    if (!al.length) return '';
+    if (!al.length || !db.prefs.hidden.includes('foco')) return '';
     return `<div class="card alerts"><h3>Atenção <small>${link('bell', '', al.length > 3 ? `ver todos (${al.length})` : 'ver')}</small></h3>${al.slice(0, 3).map(alertRow).join('')}</div>`;
   };
-  WR.projecao = () => {
+  WR.projecao = l => {
     if (!db.accounts.length) return '';
+    if (l !== undefined) {
+      const px = projecao(0)
+        .pend.slice()
+        .sort((x, y) => x.data.localeCompare(y.data))
+        .slice(0, 3);
+      return agendaHero(
+        `${px.map(o => `<div class="plprox"><span>${fmtD(o.data)} · ${esc(o.nome)}</span><b>${o.tipo === 'in' ? '+' : '−'}${brl(o.valor)}</b></div>`).join('')}<div class="plver" data-act="plan" data-v="agenda" role="button">Ver agenda completa ›</div>`
+      );
+    }
     const pj = projecao(projH),
       neg = pj.projetado < 0,
       dia = pj.projetado > 0 && projH === 0 ? pj.projetado / pj.diasRest : 0;
@@ -3582,7 +3595,7 @@
     });
     return m;
   }
-  function agendaHero() {
+  function agendaHero(rodape = '') {
     if (!db.accounts.length) return '';
     const ids = contasLiquidas().map(a => a.id),
       ev = compromissos(0)
@@ -3599,7 +3612,7 @@
       if (b < menor) menor = b;
       if (b < 0 && !crit) crit = { data: o.data, b, nome: o.nome };
     });
-    if (serie.length < 2) return plHero('Saldo ao longo do mês', brl(ini), 'Nada a vencer neste mês.', '');
+    if (serie.length < 2) return plHero('Saldo ao longo do mês', brl(ini), 'Nada a vencer neste mês.', '', rodape);
     const rica = contasLiquidas()
       .filter(a => saldo(a) > 0)
       .sort((x, y) => saldo(y) - saldo(x))[0];
@@ -3611,7 +3624,7 @@
         ? `Seu saldo fica negativo em <b>${fmtD(crit.data)}</b> (${esc(crit.nome)}) e chega a <b>${brl(menor)}</b>. Antecipe uma entrada ou mova dinheiro antes.`
         : `Sem dia crítico: o menor saldo previsto é ${brl(menor)}.`,
       crit ? 'over' : 'ok',
-      `<div class="plspark">${spark(serie)}</div>${crit && rica ? `<button class="btn sm plact" data-act="transfer" data-de="${rica.id}">Transferir de ${esc(rica.nome)}</button>` : ''}`
+      `<div class="plspark">${spark(serie)}</div>${crit && rica ? `<button class="btn sm plact" data-act="transfer" data-de="${rica.id}">Transferir de ${esc(rica.nome)}</button>` : ''}${rodape}`
     );
   }
   function vAgenda() {
