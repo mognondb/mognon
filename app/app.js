@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 92; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 93; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -370,6 +370,7 @@
   /* ---------- Personalização ---------- */
   const WIDGETS = [
     { id: 'saldo', nome: 'Saldo total' },
+    { id: 'foco', nome: 'Seu foco agora: o que merece atenção' },
     { id: 'alertas', nome: 'Alertas e avisos' },
     { id: 'projecao', nome: 'Saldo projetado e quanto posso gastar' },
     { id: 'vale', nome: 'Vale alimentação / refeição' },
@@ -420,11 +421,16 @@
         order.splice(k < 0 ? order.length : k + 1, 0, w);
       }
     });
+    if (order.length && !order.includes('foco')) {
+      const k = order.indexOf('saldo');
+      order.splice(k < 0 ? 0 : k + 1, 0, 'foco');
+    }
     ids.forEach(i => {
       if (!order.includes(i)) order.push(i);
     });
     return {
       order,
+      cc: p.cc || {},
       hidden: (p.hidden || DEF_HIDDEN).filter(i => ids.includes(i)),
       temaJuno: true,
       theme: {
@@ -1579,6 +1585,193 @@
     <div class="actions" style="flex-direction:column;gap:8px">${sem ? '<button class="btn" data-act="newacc">Adicionar conta bancária</button><button class="btn ghost" data-act="newcard">Adicionar cartão de crédito</button>' : '<button class="btn" data-act="quick">Lançar receita ou despesa</button>'}
     <button class="btn ghost" data-act="goto" data-to="import">Importar extrato (OFX, CSV ou PDF)</button></div>${sem ? '<p class="small muted" style="margin-top:10px">Ao importar um extrato, a conta é criada para você se ainda não existir.</p>' : ''}</div>`;
   }
+  /* ---------- Painel: foco do mês, comparativo e cards recolhíveis ---------- */
+  const CC_IDS = ['projecao', 'resumo', 'evolucao', 'gastos', 'orcamento', 'cartoes'];
+  const CC_FECHADO = ['evolucao', 'gastos', 'orcamento', 'cartoes'];
+  const ccShut = id => {
+    const c = db.prefs.cc || {};
+    return id in c ? !!c[id] : CC_FECHADO.includes(id);
+  };
+  const mesCur = () => ym.y === today.getFullYear() && ym.m === today.getMonth();
+  /* mês anterior até o mesmo dia, para comparar com o mês em andamento sem distorcer */
+  function mesAnt() {
+    const z = addM(ym.y, ym.m, -1),
+      k = ymKey(z.y, z.m),
+      lim = mesCur() ? pad(today.getDate()) : '99';
+    return scope().filter(t => t.data.slice(0, 7) === k && t.data.slice(8, 10) <= lim && isFlux(t));
+  }
+  const varPct = (a, b) => (b > 0.004 ? Math.round(((a - b) / b) * 100) : null);
+  const setaVar = (v, bomSobe) =>
+    v === null || v === 0
+      ? '<em class="vz">•</em>'
+      : `<em class="${v > 0 === bomSobe ? 'vg' : 'vb'}">${v > 0 ? '▲' : '▼'} ${Math.abs(v)}%</em>`;
+  function focoItens(l) {
+    const it = [],
+      cur = mesCur();
+    if (cur) {
+      const pj = projecao(0);
+      if (pj.projetado < 0)
+        it.push({
+          s: 'bad',
+          t: `Sem ajuste, o mês fecha em <b>${brl(pj.projetado)}</b>. Para evitar, reduza cerca de <b>${brl(-pj.projetado / Math.max(1, pj.diasRest))} por dia</b> até o fim do mês.`
+        });
+      else if (pj.projetado > 0)
+        it.push({
+          s: 'ok',
+          t: `Dá para gastar até <b>${brl(pj.projetado / Math.max(1, pj.diasRest))} por dia</b> e ainda fechar o mês no azul (sobra projetada de <b>${brl(pj.projetado)}</b>).`
+        });
+    }
+    if (!db.prefs.orcOff) {
+      const rows = orcAnalise(ym.y, ym.m).rows,
+        over = rows.filter(r => r.g > r.L + 0.004).sort((a, b) => b.g - b.L - (a.g - a.L)),
+        near = rows.filter(r => r.g <= r.L + 0.004 && r.g >= r.L * 0.85);
+      over.slice(0, 2).forEach(r =>
+        it.push({
+          s: 'bad',
+          t: `<b>${esc(r.c.nome)}</b> passou do limite em <b>${brl(r.g - r.L)}</b>. Toque para ver onde foi o dinheiro.`,
+          act: 'catdet',
+          id: r.c.id
+        })
+      );
+      near.slice(0, 1).forEach(r =>
+        it.push({
+          s: 'warn',
+          t: `<b>${esc(r.c.nome)}</b> já usou ${Math.round((r.g / r.L) * 100)}% do limite; restam <b>${brl(r.L - r.g)}</b>.`,
+          act: 'catdet',
+          id: r.c.id
+        })
+      );
+      if (rows.length && !over.length && !near.length)
+        it.push({ s: 'ok', t: `Orçamento sob controle: as ${rows.length} categorias com limite estão dentro do planejado.` });
+    }
+    const g1 = gastosPorCat(l),
+      g0 = gastosPorCat(mesAnt()),
+      difs = Object.keys(g1)
+        .map(id => ({ id, d: g1[id] - (g0[id] || 0), p: varPct(g1[id], g0[id] || 0) }))
+        .filter(x => x.d >= 50 && (x.p === null || x.p >= 20))
+        .sort((a, b) => b.d - a.d);
+    if (difs[0]) {
+      const x = difs[0];
+      it.push({
+        s: 'warn',
+        t: `<b>${esc(catOf(x.id).nome)}</b> subiu${x.p !== null ? ' ' + x.p + '%' : ''} (<b>+${brl(x.d)}</b>) em relação ao mesmo período do mês passado.`,
+        act: 'catdet',
+        id: x.id
+      });
+    }
+    const queda = Object.keys(g0)
+      .map(id => ({ id, d: (g1[id] || 0) - g0[id] }))
+      .filter(x => x.d <= -50)
+      .sort((a, b) => a.d - b.d)[0];
+    if (queda)
+      it.push({
+        s: 'ok',
+        t: `Boa: <b>${esc(catOf(queda.id).nome)}</b> está <b>${brl(-queda.d)}</b> abaixo do mesmo período do mês passado.`,
+        act: 'catdet',
+        id: queda.id
+      });
+    const ord = { bad: 0, warn: 1, ok: 2 };
+    it.sort((a, b) => ord[a.s] - ord[b.s]);
+    return it;
+  }
+  const focoRow = x =>
+    `<div class="fi ${x.s}" ${x.act ? `data-act="${x.act}" data-id="${x.id}"` : ''}><i></i><span>${x.t}</span>${x.act ? '<em>›</em>' : ''}</div>`;
+  function compTabela(l) {
+    const a = rd(l),
+      b = rd(mesAnt()),
+      lin = (n, x, y, bom) =>
+        `<div class="cmp-r"><span>${n}</span><b>${brl(x)}</b><b class="ant">${brl(y)}</b>${setaVar(varPct(x, y), bom)}</div>`;
+    return `<div class="cmp"><div class="cmp-r cmp-h"><span></span><b>${mesCur() ? 'Este mês' : MESES[ym.m]}</b><b>Mês anterior${mesCur() ? ' (até hoje)' : ''}</b><em></em></div>${lin('Receitas', a.r, b.r, true)}${lin('Despesas', a.d, b.d, false)}${lin('Resultado', a.r - a.d, b.r - b.d, true)}</div>`;
+  }
+  WR.foco = l => {
+    if (!db.accounts.length) return '';
+    const it = focoItens(l),
+      topo = it.slice(0, 2),
+      resto = it.slice(2),
+      aberto = !!(db.prefs.cc || {}).foco;
+    const tem = (l && l.length) || mesAnt().length;
+    return `<div class="card foco${aberto ? ' open' : ''}"><h3>Seu foco agora<small>${MESES[ym.m]}</small></h3>${
+      topo.map(focoRow).join('') ||
+      '<div class="small muted">Sem pontos de atenção por enquanto. Registre seus lançamentos para receber orientações.</div>'
+    }<div class="fdet">${resto.map(focoRow).join('')}${tem ? compTabela(l) : ''}</div><button type="button" class="fmore" data-act="focotog"><span class="fm-a">Ver análise completa</span><span class="fm-b">Recolher</span></button></div>`;
+  };
+  ACT.focotog = b => {
+    const el = b.closest('.foco');
+    el.classList.toggle('open');
+    db.prefs.cc = db.prefs.cc || {};
+    db.prefs.cc.foco = el.classList.contains('open') ? 1 : 0;
+    save();
+    skipRender = true;
+  };
+  const RES = {
+    projecao: () => {
+      if (!db.accounts.length) return '';
+      const pj = projecao(projH);
+      return `Fecha ${projH ? 'o período' : 'o mês'} em <b class="${pj.projetado < 0 ? 'neg' : 'pos'}">${brl(pj.projetado)}</b>`;
+    },
+    resumo: l => {
+      const { r, d } = rd(l);
+      return `Receitas <b>${brl(r)}</b> · Despesas <b>${brl(d)}</b> · ${r - d < 0 ? 'faltam' : 'sobram'} <b class="${r - d < 0 ? 'neg' : 'pos'}">${brl(Math.abs(r - d))}</b>`;
+    },
+    evolucao: l => {
+      const a = rd(l).d,
+        p = varPct(a, rd(mesAnt()).d);
+      return p === null
+        ? 'Receitas × despesas dos últimos meses'
+        : `Despesas ${setaVar(p, false)} ${mesCur() ? 'vs. mesmo período do mês passado' : 'vs. mês anterior'}`;
+    },
+    gastos: l => {
+      const g = Object.entries(gastosPorCat(l))
+          .filter(x => x[1] > 0.004)
+          .sort((a, b) => b[1] - a[1]),
+        tot = g.reduce((s, x) => s + x[1], 0);
+      return g.length
+        ? `Maior gasto: <b>${esc(catOf(g[0][0]).nome)}</b> ${brl(g[0][1])} (${Math.round((g[0][1] / tot) * 100)}% das despesas)`
+        : '';
+    },
+    orcamento: () => {
+      if (db.prefs.orcOff) return '';
+      const rows = orcAnalise(ym.y, ym.m).rows;
+      if (!rows.length) return '';
+      const over = rows.filter(r => r.g > r.L + 0.004).length;
+      return over
+        ? `<b class="neg">${over} categoria${over > 1 ? 's' : ''} acima do limite</b> de ${rows.length}`
+        : `<b class="pos">Tudo dentro do limite</b> (${rows.length} categorias)`;
+    },
+    cartoes: () => {
+      if (!db.cards.length) return '';
+      const sts = db.cards.map(c => ({ c, st: cardStats(c) })),
+        usado = sts.reduce((s, x) => s + x.st.usado, 0),
+        lim = sts.reduce((s, x) => s + x.c.limite, 0);
+      return lim
+        ? `Usado <b>${brl(usado)}</b> de ${brl(lim)} (${Math.round((usado / lim) * 100)}%)`
+        : `Usado <b>${brl(usado)}</b>`;
+    }
+  };
+  function ccWrap(id, html, l, raw) {
+    if (!html || !CC_IDS.includes(id) || !/^<div class="card/.test(html) || !html.includes('<h3>')) return html;
+    let sm = '';
+    try {
+      sm = RES[id](l, raw) || '';
+    } catch (e) {
+      sm = '';
+    }
+    if (!sm) return html;
+    const shut = ccShut(id);
+    return html
+      .replace(/^<div class="card([^"]*)"/, (m, c) => `<div class="card${c} cc${shut ? ' shut' : ''}" data-cc="${id}"`)
+      .replace('<h3>', () => `<h3 data-act="cc" data-id="${id}">`)
+      .replace('</h3>', () => `</h3><div class="ccs">${sm}</div>`);
+  }
+  ACT.cc = (b, d) => {
+    const el = b.closest('.cc');
+    if (!el) return;
+    el.classList.toggle('shut');
+    db.prefs.cc = db.prefs.cc || {};
+    db.prefs.cc[d.id] = el.classList.contains('shut') ? 1 : 0;
+    save();
+    skipRender = true;
+  };
   function vHome() {
     const raw = scope().filter(monthOf),
       l = raw.filter(isFlux),
@@ -1586,7 +1779,7 @@
     const body =
       P.order
         .filter(id => !P.hidden.includes(id))
-        .map(id => (WR[id] || (() => ''))(l, raw))
+        .map(id => ccWrap(id, (WR[id] || (() => ''))(l, raw), l, raw))
         .join('') ||
       `<div class="empty">Nenhum card ativo no painel.<br><br><button class="btn" data-act="custom">Personalizar painel</button></div>`;
     return db.accounts.length ? boasVindas() + chipsFiltro() + body : boasVindas();
