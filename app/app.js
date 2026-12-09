@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 103; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 104; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -147,7 +147,7 @@
     { id: 'mei_rec', nome: 'MEI · Receita de serviços', cor: '#2f6f8f', tipo: 'in', mei: true },
     { id: 'mei_venda', nome: 'MEI · Venda de produtos', cor: '#3f8a9a', tipo: 'in', mei: true },
     { id: 'mei_outrar', nome: 'MEI · Outras receitas do negócio', cor: '#6aa3b0', tipo: 'in', mei: true },
-    { id: 'mei_ret', nome: 'MEI · Retirada (pró-labore)', cor: '#5b8a9a', tipo: 'in', mei: true },
+    { id: 'mei_ret', nome: 'MEI · Retirada de lucro', cor: '#5b8a9a', tipo: 'in', mei: true },
     { id: 'mei_insumos', nome: 'MEI · Materiais e insumos', cor: '#8a7a5b', tipo: 'out', mei: true, g: 'Operação' },
     { id: 'mei_merc', nome: 'MEI · Mercadorias para revenda', cor: '#a08a5b', tipo: 'out', mei: true, g: 'Operação' },
     { id: 'mei_terc', nome: 'MEI · Terceiros e freelancers', cor: '#7a6b8a', tipo: 'out', mei: true, g: 'Operação' },
@@ -7761,7 +7761,7 @@
     'Relatórios e exportação: relatório mensal, ficha do Imposto de Renda e exportação para Excel (CSV)',
     'Orçamento avançado: ritmo do mês, previsão de estouro, limites por mês, sobra acumulada, renda 50-30-20, projetos e fechamento',
     'Cartão avançado: teto por fatura, conferência da fatura com o extrato e comparação entre pagar o mínimo e parcelar',
-    'Módulo MEI: faturamento contra o limite, DAS, cobranças, clientes, pró-labore e relatório de receitas'
+    'Módulo MEI: faturamento contra o limite, DAS, cobranças, clientes, retirada de lucro e relatório de receitas'
   ];
   /* telas do Mais que são do plano Pro */
   const PRO_SUBS = {
@@ -7804,7 +7804,7 @@
   };
   function meiIntro() {
     return `<h3 style="margin-bottom:10px">Meu MEI</h3><div class="card"><h3>Controle do seu negócio, separado da vida pessoal</h3><p class="small muted">Para quem presta serviço como autônomo e tem CNPJ de MEI. Seus recebimentos e gastos do negócio ficam fora das contas pessoais, e o app acompanha:</p>
-  <ul class="small" style="padding-left:18px;line-height:1.7;margin:8px 0 12px"><li>faturamento do ano contra o limite do MEI</li><li>DAS mensal, com vencimento e pagamento</li><li>cobranças a receber e clientes</li><li>despesas, lucro e retirada (pró-labore)</li><li>relatório de receitas e lembrete da declaração anual</li></ul>
+  <ul class="small" style="padding-left:18px;line-height:1.7;margin:8px 0 12px"><li>faturamento do ano contra o limite do MEI</li><li>DAS mensal, com vencimento e pagamento</li><li>cobranças a receber e clientes</li><li>despesas, lucro e retirada de lucro</li><li>relatório de receitas e lembrete da declaração anual</li></ul>
   <div class="actions"><button class="btn gold" data-act="meisetup">Ativar meu MEI</button><button class="btn ghost" data-act="meiexemplo">Ver com exemplo</button></div></div>
   <p class="small muted">Os valores e prazos seguem as regras gerais do MEI e servem de apoio. Confirme o valor do DAS e as regras vigentes no Portal do Empreendedor.</p>`;
   }
@@ -8336,7 +8336,7 @@
     const mc = meiContas(),
       pf = db.accounts.filter(a => !a.mei);
     if (!mc.length || !pf.length) return toast('É preciso ter uma conta do MEI e uma conta pessoal');
-    sheet(`<h3>Retirada para a conta pessoal<button data-act="close">×</button></h3><p class="small muted">A retirada (pró-labore ou distribuição de lucro) sai do MEI e entra como renda na sua vida pessoal. Não conta como despesa do negócio.</p><div class="field"><label>Valor</label><input class="amount" id="t-v" inputmode="decimal" placeholder="0,00"></div>
+    sheet(`<h3>Retirada para a conta pessoal<button data-act="close">×</button></h3><p class="small muted">O MEI não tem pró-labore: o que você leva para a conta pessoal é retirada de lucro. Ela sai do MEI e entra como renda na sua vida pessoal, sem contar como despesa do negócio. A parte isenta de imposto depende da atividade; confirme com seu contador.</p><div class="field"><label>Valor</label><input class="amount" id="t-v" inputmode="decimal" placeholder="0,00"></div>
     <div class="two"><div class="field"><label>Sai de</label><select id="t-de">${opts(
       mc.map(a => [a.id, a.nome]),
       mc[0].id
@@ -8363,7 +8363,7 @@
         {
           id: 't' + g + 'b',
           data,
-          desc: 'Retirada do MEI (pró-labore)',
+          desc: 'Retirada de lucro do MEI',
           valor: v,
           cat: 'mei_ret',
           conta: $('#t-pa').value,
@@ -8594,7 +8594,7 @@
             {
               id: id(),
               data: iso(y, m, 25),
-              desc: 'Retirada do MEI (pró-labore)',
+              desc: 'Retirada de lucro do MEI',
               valor: 3500,
               cat: 'mei_ret',
               conta: pf.id,
