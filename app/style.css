@@ -4336,3 +4336,5 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .seg.wrap{display:grid;grid-template-columns:repeat(3,1fr);gap:3px}
 .seg.wrap button{padding:9px 4px}
 #view{overflow-x:hidden;overscroll-behavior-x:none}
+
+.linkb{background:none;border:0;padding:2px 0;font:inherit;font-size:.82rem;font-weight:600;color:var(--olive-dark);text-decoration:underline;cursor:pointer}

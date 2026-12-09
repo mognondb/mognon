@@ -166,3 +166,32 @@ test('lançamento ligado a uma recorrência apagada volta a poder repetir todo m
   assert.deepEqual(erros, []);
   await c.close();
 });
+
+test('conta padrão para despesa e receita é escolhida no formulário e vale nos próximos lançamentos', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  const abre = async tipo => {
+    await p.click('#fab'); await p.waitForTimeout(300);
+    await p.evaluate(t => document.querySelector(`[data-act=quick][data-tipo=${t}]`).click(), tipo);
+    await p.waitForTimeout(400);
+  };
+  await abre('out');
+  const contas = await p.locator('#f-forma option').evaluateAll(l => l.map(o => o.value).filter(v => v.startsWith('a:')));
+  assert.ok(contas.length >= 2);
+  const outra = contas[1];
+  await p.selectOption('#f-forma', outra);
+  await p.click('#f-pad'); await p.waitForTimeout(200);
+  assert.match(await p.evaluate(() => document.querySelector('#sheet').innerText), /Conta padrão para despesas/);
+  await p.evaluate(() => document.querySelector('#sheet [data-act=close]').click()); await p.waitForTimeout(200);
+  await abre('out');
+  assert.equal(await p.inputValue('#f-forma'), outra);
+  // receita tem o seu próprio padrão; sem escolha, volta à primeira conta
+  await p.evaluate(() => document.querySelector('#seg [data-t=in]').click()); await p.waitForTimeout(200);
+  assert.notEqual(await p.inputValue('#f-forma'), '');
+  assert.deepEqual(erros, []);
+  await c.close();
+});

@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 142; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 143; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -505,7 +505,8 @@
       orcOff: !!p.orcOff,
       alertIgn: p.alertIgn || {},
       orcx: p.orcx || {},
-      txCen: p.txCen === 'mei' ? 'mei' : 'pessoal'
+      txCen: p.txCen === 'mei' ? 'mei' : 'pessoal',
+      contaPad: { out: (p.contaPad && p.contaPad.out) || '', in: (p.contaPad && p.contaPad.in) || '' }
     };
   }
   function applyTheme() {
@@ -3215,6 +3216,13 @@
 
   /* ---------- Importação ---------- */
 
+  /** Conta (ou cartão, só para despesa) escolhida como padrão para lançar; vazio se ela não existe mais. */
+  const formaPadrao = tipo => {
+    const f = (db.prefs.contaPad || {})[tipo === 'in' ? 'in' : 'out'] || '';
+    if (f.startsWith('a:') && accOf(f.slice(2))) return f;
+    if (f.startsWith('c:') && tipo !== 'in' && cardOf(f.slice(2))) return f;
+    return '';
+  };
   ACT.quick = (b, d) => {
     if (!db.accounts.length && !db.cards.length) {
       toast('Adicione uma conta para começar');
@@ -4156,7 +4164,8 @@
       val: t ? br(Math.abs(t.valor)) : cp ? br(cp.total) : '',
       desc: src ? src.desc : '',
       cat: src ? src.cat : null,
-      forma: cp ? 'c:' + cp.cartao : t ? 'a:' + t.conta : o.forma || 'a:' + a0,
+      forma: cp ? 'c:' + cp.cartao : t ? 'a:' + t.conta : o.forma || formaPadrao(o.tipo || 'out') || 'a:' + a0,
+      ftocou: !!(o.forma || editing),
       n: cp ? cp.n : 1,
       data: src ? src.data : TODAY,
       venc: t && t.venc ? t.venc : '',
@@ -4325,7 +4334,7 @@
             : '';
         body = `${valor}<div class="field"><label>Descrição</label><input id="f-desc" placeholder="Ex.: Uber, Mercado, Salário" value="${esc(S.desc)}"></div>
       <div class="field"><label>Categoria${S.modo === 'parts' ? ' principal' : ''}</label><button type="button" class="catb" id="f-catb"><span></span><i>▾</i></button><select id="f-cat" style="display:none">${catOpts(want, S.cat, ctxCat)}<option value="__nova" disabled>──────────</option>${want === 'out' ? '<option value="__sub">+ Nova subcategoria…</option>' : ''}<option value="__cat">+ ${want === 'out' ? 'Nova categoria (grupo)' : 'Nova categoria'}…</option></select></div>${S.nova ? novaCatPanel(S, want) : ''}
-      <div class="field"><label>${S.tipo === 'in' ? 'Conta de destino' : 'Pago com'}</label><select id="f-forma">${formaOpts}</select></div>${ctSel}
+      <div class="field"><label>${S.tipo === 'in' ? 'Conta de destino' : 'Pago com'}</label><select id="f-forma">${formaOpts}</select>${S.tipo === 'in' || S.tipo === 'out' ? (formaPadrao(S.tipo) === S.forma ? `<div class="small muted" style="margin-top:4px">✓ Conta padrão para ${S.tipo === 'in' ? 'receitas' : 'despesas'}</div>` : `<button type="button" class="linkb" id="f-pad" style="margin-top:4px">Usar como padrão para ${S.tipo === 'in' ? 'receitas' : 'despesas'}</button>`) : ''}</div>${ctSel}
       ${isCard ? `<div class="field"><label>Parcelas</label><select id="f-n">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${+S.n === i + 1 ? 'selected' : ''}>${i ? i + 1 + 'x' : 'À vista (1x)'}</option>`).join('')}</select></div>` : ''}
       ${isCard && card && card.adicionais && card.adicionais.length ? `<div class="field"><label>Quem usou o cartão</label><select id="f-portador">${opts([['', 'Titular'], ...card.adicionais.map(a => [a.id, 'Adicional — ' + a.nome])], S.portador)}</select></div>` : ''}
       ${!fam && casaOn() && manuais().length ? `<div class="field"><label>Quem ${S.tipo === 'in' ? 'recebeu' : 'gastou'}</label><select id="f-quem">${opts([['', 'Eu'], ...manuais().map(p => [p.id, p.nome + ' (sem o app)'])], S.quem)}</select></div>` : ''}
@@ -4491,6 +4500,7 @@
           if (!b) return;
           capture();
           S.tipo = b.dataset.t;
+          if (!editing && !S.ftocou && (S.tipo === 'in' || S.tipo === 'out')) S.forma = formaPadrao(S.tipo) || (S.forma.startsWith('c:') && S.tipo === 'in' ? 'a:' + a0 : S.forma);
           draw();
         };
       ['f-forma', 'f-de', 'f-modo'].forEach(i => {
@@ -4498,6 +4508,7 @@
         if (e)
           e.onchange = () => {
             capture();
+            if (i === 'f-forma') S.ftocou = true;
             if (i === 'f-modo' && S.modo === 'parts' && S.parts.length < 2)
               S.parts = [
                 { cat: S.cat, valor: S.val },
@@ -4506,6 +4517,15 @@
             draw();
           };
       });
+      const fpad = $('#f-pad');
+      if (fpad)
+        fpad.onclick = () => {
+          capture();
+          db.prefs.contaPad = { ...(db.prefs.contaPad || {}), [S.tipo === 'in' ? 'in' : 'out']: S.forma };
+          save();
+          toast(`Padrão para ${S.tipo === 'in' ? 'receitas' : 'despesas'} definido`);
+          draw();
+        };
       const fct = $('#f-ct');
       if (fct)
         fct.onchange = () => {
