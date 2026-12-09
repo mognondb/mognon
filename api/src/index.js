@@ -67,7 +67,8 @@ async function checkPassword(password, stored) {
   const [alg, iter, salt, hash] = String(stored || '').split('$'); if (alg !== 'pbkdf2') return false;
   return eq(b64u(await pbkdf2(password, unb64u(salt), parseInt(iter, 10))), hash);
 }
-const planOf = (env, u) => (u.plan === 'pro' || list(env.PRO_EMAILS).includes(String(u.email).toLowerCase())) ? 'pro' : 'free';
+const proAtivo = u => u.plan === 'pro' && !(u.pro_until && u.pro_until < Date.now());
+const planOf = (env, u) => (proAtivo(u) || list(env.PRO_EMAILS).includes(String(u.email).toLowerCase())) ? 'pro' : 'free';
 const COMUNS = new Set(['12345678', '123456789', '1234567890', '12341234', '11111111', '00000000', 'password', 'password1', 'senha123', 'senha1234', 'senhasenha', 'qwerty123', 'abc12345', 'abcd1234', 'brasil123', 'mudar123', 'juno1234', 'admin123', 'iloveyou1', 'senha@123', 'q1w2e3r4']);
 /** Senha nova (cadastro e troca): 8+ caracteres, com letra e número, fora da lista de senhas comuns e sem o começo do e-mail. */
 const passwordForte = (p, email) => {
@@ -85,6 +86,7 @@ const isCm = (env, u) => list(env.CM_EMAILS).includes(String(u.email).toLowerCas
 const meOf = (env, u) => ({ id: u.id, email: u.email, handle: u.handle || null, plan: planOf(env, u), kind: u.kind || 'independente', cm_access: u.cm_access ? 1 : 0, cm: isCm(env, u) });
 
 async function openSession(env, user, device) {
+  if (user.blocked_at) throw forbid('account_blocked');
   const now = Date.now(), token = b64u(rand(32));
   await env.DB.prepare('INSERT INTO sessions (id, user_id, token_hash, device, created_at, last_seen, expires_at) VALUES (?,?,?,?,?,?,?)').bind(uuid(), user.id, await sha256(token), String(device || '').slice(0, 120), now, now, now + SESSION_MS).run();
   await audit(env, user.id, 'login');
@@ -215,8 +217,9 @@ async function limiteCadastro(env, req) {
 async function authenticate(env, req) {
   const h = req.headers.get('Authorization') || '', m = /^Bearer (\S+)$/.exec(h); if (!m) throw new HttpError(401, 'unauthorized');
   const now = Date.now(), th = await sha256(m[1]);
-  const s = await env.DB.prepare('SELECT s.id sid, s.last_seen, u.id, u.email, u.plan, u.seq, u.deleted_at, u.kind, u.cm_access, u.handle FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?').bind(th, now).first();
+  const s = await env.DB.prepare('SELECT s.id sid, s.last_seen, u.id, u.email, u.plan, u.seq, u.deleted_at, u.kind, u.cm_access, u.handle, u.pro_until, u.blocked_at FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > ?').bind(th, now).first();
   if (!s || s.deleted_at) throw new HttpError(401, 'unauthorized');
+  if (s.blocked_at) throw forbid('account_blocked');
   if (now - s.last_seen > 36e5) await env.DB.prepare('UPDATE sessions SET last_seen = ? WHERE id = ?').bind(now, s.sid).run();
   return { id: s.id, email: s.email, plan: planOf(env, s), sid: s.sid, tokenHash: th, kind: s.kind, cm_access: s.cm_access, handle: s.handle };
 }
@@ -469,6 +472,70 @@ async function billingWebhook(env, req) {
   return json({ ok: true, plan });
 }
 
+// ------------------------------------------------------------------ administração (equipe da CM)
+// Só dados da CONTA (e-mail, plano, situação, sessões, auditoria). Nunca lançamentos, saldos ou contas bancárias:
+// o acesso aos dados financeiros continua dependendo do compartilhamento que o próprio cliente autoriza.
+const adminOut = (env, r) => ({ id: r.id, email: r.email, name: r.name, plan: planOf(env, r), plan_source: list(env.PRO_EMAILS).includes(String(r.email).toLowerCase()) ? 'env' : r.plan === 'pro' ? 'admin' : 'free',
+  pro_until: r.pro_until || null, pro_note: r.pro_note || null, kind: r.kind, cm_access: r.cm_access ? 1 : 0, blocked_at: r.blocked_at || null, blocked_reason: r.blocked_reason || null,
+  created_at: r.created_at, last_seen: r.last_seen || null, is_cm: isCm(env, r) });
+const ADMIN_COLS = 'u.id, u.email, u.name, u.plan, u.pro_until, u.pro_note, u.kind, u.cm_access, u.blocked_at, u.blocked_reason, u.created_at, (SELECT MAX(last_seen) FROM sessions WHERE user_id = u.id) last_seen';
+async function adminAlvo(env, id) {
+  const r = await env.DB.prepare(`SELECT ${ADMIN_COLS} FROM users u WHERE u.id = ? AND u.deleted_at IS NULL`).bind(id).first();
+  if (!r) throw new HttpError(404, 'not_found'); return r;
+}
+const motivoOk = r => { const t = String(r || '').trim(); if (t.length < 3) throw bad('reason_required'); return t.slice(0, 200); };
+async function adminLog(env, admin, alvo, acao, det) { await audit(env, alvo.id, 'admin_' + acao, JSON.stringify({ by: admin.email, ...det })); }
+async function admin(env, user, req, url, path, m) {
+  if (!isCm(env, user)) throw forbid('not_cm');
+  if (path === '/v1/admin/users' && m === 'GET') {
+    const q = String(url.searchParams.get('q') || '').trim().toLowerCase().replace(/[%_]/g, ''), lim = Math.min(100, Math.max(1, parseInt(url.searchParams.get('limit') || '50', 10) || 50)), off = Math.max(0, parseInt(url.searchParams.get('offset') || '0', 10) || 0);
+    const f = url.searchParams.get('filter'), conds = ['u.deleted_at IS NULL'], bind = [];
+    if (q) { conds.push('(u.email LIKE ? OR LOWER(COALESCE(u.name, \'\')) LIKE ?)'); bind.push(`%${q}%`, `%${q}%`); }
+    if (f === 'pro') conds.push("u.plan = 'pro'"); if (f === 'blocked') conds.push('u.blocked_at IS NOT NULL'); if (f === 'free') conds.push("u.plan = 'free'");
+    const where = conds.join(' AND '), total = await env.DB.prepare(`SELECT COUNT(*) n FROM users u WHERE ${where}`).bind(...bind).first('n');
+    const rows = await env.DB.prepare(`SELECT ${ADMIN_COLS} FROM users u WHERE ${where} ORDER BY u.created_at DESC LIMIT ? OFFSET ?`).bind(...bind, lim, off).all();
+    return json({ total, users: rows.results.map(r => adminOut(env, r)) });
+  }
+  if (path === '/v1/admin/audit' && m === 'GET') {
+    const uid = url.searchParams.get('user'), lim = Math.min(200, Math.max(1, parseInt(url.searchParams.get('limit') || '100', 10) || 100));
+    const r = uid ? await env.DB.prepare("SELECT a.id, a.user_id, u.email, a.at, a.action, a.detail FROM audit_log a LEFT JOIN users u ON u.id = a.user_id WHERE a.action LIKE 'admin_%' AND a.user_id = ? ORDER BY a.id DESC LIMIT ?").bind(uid, lim).all()
+      : await env.DB.prepare("SELECT a.id, a.user_id, u.email, a.at, a.action, a.detail FROM audit_log a LEFT JOIN users u ON u.id = a.user_id WHERE a.action LIKE 'admin_%' ORDER BY a.id DESC LIMIT ?").bind(lim).all();
+    return json({ events: r.results });
+  }
+  const mt = /^\/v1\/admin\/users\/([\w-]{1,64})(?:\/(plan|block|sessions|delete))?$/.exec(path); if (!mt) throw new HttpError(404, 'not_found');
+  const alvo = await adminAlvo(env, mt[1]), acao = mt[2];
+  if (!acao && m === 'GET') {
+    const sess = await env.DB.prepare('SELECT COUNT(*) n FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?').bind(alvo.id, Date.now()).first('n');
+    const ev = await env.DB.prepare("SELECT id, at, action, detail FROM audit_log WHERE user_id = ? ORDER BY id DESC LIMIT 30").bind(alvo.id).all();
+    return json({ user: adminOut(env, alvo), sessions: sess, events: ev.results });
+  }
+  if (m !== 'POST') throw new HttpError(404, 'not_found');
+  const b = await body(req), eu = String(alvo.email).toLowerCase() === String(user.email).toLowerCase(), staff = isCm(env, alvo);
+  if (acao === 'plan') {
+    const plano = b.plan === 'pro' ? 'pro' : b.plan === 'free' ? 'free' : null; if (!plano) throw bad('invalid_plan');
+    const motivo = motivoOk(b.reason); let ate = null;
+    if (plano === 'pro' && b.until) { ate = Date.parse(b.until + 'T23:59:59Z'); if (!(ate > Date.now())) throw bad('invalid_until'); }
+    if (plano === 'free' && list(env.PRO_EMAILS).includes(String(alvo.email).toLowerCase())) throw bad('plan_by_env', 'Este e-mail tem Pro fixo na configuração do servidor.');
+    await env.DB.prepare('UPDATE users SET plan = ?, pro_until = ?, pro_note = ? WHERE id = ?').bind(plano, plano === 'pro' ? ate : null, plano === 'pro' ? motivo : null, alvo.id).run();
+    await adminLog(env, user, alvo, plano === 'pro' ? 'pro_on' : 'pro_off', { reason: motivo, until: ate ? b.until : null });
+  } else if (acao === 'block') {
+    if (eu || staff) throw forbid('cannot_block_staff');
+    if (b.blocked) {
+      const motivo = motivoOk(b.reason);
+      await env.DB.batch([env.DB.prepare('UPDATE users SET blocked_at = ?, blocked_reason = ? WHERE id = ?').bind(Date.now(), motivo, alvo.id), env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').bind(Date.now(), alvo.id)]);
+      await adminLog(env, user, alvo, 'block', { reason: motivo });
+    } else { await env.DB.prepare('UPDATE users SET blocked_at = NULL, blocked_reason = NULL WHERE id = ?').bind(alvo.id).run(); await adminLog(env, user, alvo, 'unblock', {}); }
+  } else if (acao === 'sessions') {
+    await env.DB.prepare('UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL').bind(Date.now(), alvo.id).run(); await adminLog(env, user, alvo, 'sessions_revoked', {});
+  } else if (acao === 'delete') {
+    if (eu || staff) throw forbid('cannot_delete_staff');
+    if (String(b.confirm || '').toLowerCase() !== String(alvo.email).toLowerCase()) throw bad('confirmation_required');
+    const motivo = motivoOk(b.reason); await adminLog(env, user, alvo, 'delete', { reason: motivo }); await wipeAccount(env, alvo);
+    return json({ ok: true });
+  } else throw new HttpError(404, 'not_found');
+  return json({ ok: true, user: adminOut(env, await adminAlvo(env, alvo.id)) });
+}
+
 // ------------------------------------------------------------------ roteador
 export default {
   async fetch(req, env) {
@@ -489,6 +556,7 @@ export default {
         const user = await authenticate(env, req);
         if (path === '/v1/me' && m === 'GET') res = json(meOf(env, user));
         else if (path === '/v1/cm/clients' && m === 'GET') res = await cmClients(env, user);
+        else if (path.startsWith('/v1/admin/')) res = await admin(env, user, req, url, path, m);
         else if (path === '/v1/cm/open' && m === 'POST') res = await cmOpen(env, user, await body(req));
         else if (path === '/v1/account/share' && m === 'POST') res = await setShare(env, user, await body(req));
         else if (path === '/v1/me/handle' && m === 'POST') res = await setHandle(env, user, await body(req));

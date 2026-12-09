@@ -67,3 +67,8 @@ Teste local sem Cloudflare: `node dev-server.mjs` (API em :8788, e-mail `dev@loc
 
 Persona fictícia para desenvolvimento (Marina Souza, salário líquido de R$ 3.000, 6 meses de histórico, cartão, empréstimo, metas e investimentos pequenos): o `dev-server.mjs` já cria a conta `desenvedor@local.com` (plano Pro), senha `Juno@dev2026`. Para o app falar com a API local, sirva um `app/config.js` com `window.CM_CONFIG = { api: 'http://localhost:8788' }`. Os dados vêm de `fixtures/persona-marina.mjs` (datas relativas a hoje) e são recriados a cada vez que o servidor sobe.
 Depois de mudar `src/model.js`, rode `node build-client.mjs` para regenerar `app/model.js`.
+
+## Administração das contas (equipe da CM)
+
+`/admin/contas.html` (entra com o usuário do app; só e-mails de `CM_EMAILS`). Endpoints `GET /v1/admin/users`, `GET /v1/admin/users/:id`, `POST /v1/admin/users/:id/{plan,block,sessions,delete}` e `GET /v1/admin/audit`.
+O painel mostra só dados da conta (nunca lançamentos, saldos ou contas bancárias). Pro liberado pela equipe aceita validade (`pro_until`) e exige motivo; bloqueio derruba as sessões; exclusão exige digitar o e-mail e motivo. Toda ação grava `admin_*` em `audit_log` (quem, o quê, motivo) e não guarda o e-mail do titular excluído. Aplicar a migração `0005_admin.sql` antes do deploy: `npx wrangler@3 d1 migrations apply cm-financas --remote`. No servidor local: `cm@local.com` / `Juno@dev2026`.

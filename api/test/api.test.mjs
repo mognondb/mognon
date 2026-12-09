@@ -5,7 +5,7 @@ import worker from '../src/index.js';
 import { createD1 } from '../src/d1shim.js';
 import { toRows, fromRows } from '../src/model.js';
 
-const sql = ['0001_init', '0002_account_kind', '0003_household', '0004_household_lists'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
+const sql = ['0001_init', '0002_account_kind', '0003_household', '0004_household_lists', '0005_admin'].map(n => readFileSync(new URL(`../migrations/${n}.sql`, import.meta.url), 'utf8')).join('\n');
 const app = JSON.parse(readFileSync(new URL('../fixtures/app-db.json', import.meta.url), 'utf8'));
 const mk = () => ({ DB: createD1([sql]), DEV: '1', AUTH_PEPPER: 'p', ALLOWED_ORIGIN: 'https://app.exemplo.com', BILLING_WEBHOOK_SECRET: 'segredo' });
 const call = async (env, method, path, { token, body, headers } = {}) => {
@@ -354,4 +354,42 @@ test('cadastro: no máximo 5 contas novas por hora por origem', async () => {
   assert.equal((await reg(5)).status, 429);
   const outro = await call(env, 'POST', '/v1/auth/register', { headers: { 'CF-Connecting-IP': '203.0.113.10' }, body: { email: 'v@exemplo.com', password: 'Senhaboa123' } });
   assert.equal(outro.status, 200);
+});
+
+test('administração da CM: lista, Pro com validade, bloqueio, exclusão e auditoria; sem acesso a dados financeiros', async () => {
+  const env = { ...mk(), CM_EMAILS: 'cm@x.com' };
+  const cm = await login(env, 'cm@x.com'), t = await login(env, 'cli@x.com'), outro = await login(env, 'outro@x.com');
+  const ad = (m, p, o = {}) => call(env, m, '/v1/admin' + p, { token: cm, ...o });
+  // quem não é da CM não entra
+  assert.equal((await call(env, 'GET', '/v1/admin/users', { token: t })).status, 403);
+  const l = await ad('GET', '/users?q=cli'); assert.equal(l.status, 200); assert.equal(l.body.users.length, 1);
+  const id = l.body.users[0].id; assert.equal(l.body.users[0].plan, 'free');
+  // Pro exige motivo; com validade vencida/ inválida é recusado
+  assert.equal((await ad('POST', `/users/${id}/plan`, { body: { plan: 'pro' } })).status, 400);
+  assert.equal((await ad('POST', `/users/${id}/plan`, { body: { plan: 'pro', reason: 'teste', until: '2020-01-01' } })).status, 400);
+  const on = await ad('POST', `/users/${id}/plan`, { body: { plan: 'pro', reason: 'parceria', until: '2999-12-31' } });
+  assert.equal(on.status, 200); assert.equal(on.body.user.plan, 'pro');
+  assert.equal((await call(env, 'GET', '/v1/me', { token: t })).body.plan, 'pro');
+  // validade vencida volta para o gratuito sem ninguém mexer
+  env.DB.raw.prepare('UPDATE users SET pro_until = 1000 WHERE id = ?').run(id);
+  assert.equal((await call(env, 'GET', '/v1/me', { token: t })).body.plan, 'free');
+  // bloqueio derruba as sessões e impede novo login; a equipe não bloqueia a si nem a outros da equipe
+  const me = (await call(env, 'GET', '/v1/me', { token: cm })).body;
+  assert.equal((await ad('POST', `/users/${me.id}/block`, { body: { blocked: true, reason: 'teste' } })).status, 403);
+  assert.equal((await ad('POST', `/users/${id}/block`, { body: { blocked: true } })).status, 400);
+  assert.equal((await ad('POST', `/users/${id}/block`, { body: { blocked: true, reason: 'fraude' } })).status, 200);
+  assert.equal((await call(env, 'GET', '/v1/me', { token: t })).status, 401);
+  const r = await call(env, 'POST', '/v1/auth/request', { body: { email: 'cli@x.com' } });
+  assert.equal((await call(env, 'POST', '/v1/auth/verify', { body: { email: 'cli@x.com', code: r.body.dev_code } })).status, 403);
+  assert.equal((await ad('POST', `/users/${id}/block`, { body: { blocked: false } })).status, 200);
+  // dados financeiros continuam inacessíveis pelo painel
+  assert.equal((await ad('GET', `/users/${id}/sync`)).status, 404);
+  // exclusão exige confirmar o e-mail e motivo; a auditoria registra e não guarda o e-mail
+  const oid = (await ad('GET', '/users?q=outro')).body.users[0].id;
+  assert.equal((await ad('POST', `/users/${oid}/delete`, { body: { confirm: 'errado@x.com', reason: 'pedido do titular' } })).status, 400);
+  assert.equal((await ad('POST', `/users/${oid}/delete`, { body: { confirm: 'outro@x.com', reason: 'pedido do titular' } })).status, 200);
+  assert.equal((await call(env, 'GET', '/v1/me', { token: outro })).status, 401);
+  const ev = (await ad('GET', '/audit')).body.events.map(e => e.action);
+  for (const a of ['admin_pro_on', 'admin_block', 'admin_unblock', 'admin_delete']) assert.ok(ev.includes(a), a);
+  assert.ok(!JSON.stringify((await ad('GET', '/audit')).body).includes('outro@x.com'));
 });
