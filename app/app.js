@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 123; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 124; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -7145,7 +7145,7 @@
     return `<h3 style="margin-bottom:6px">Acerto de contas</h3>${
       db.prefs.familia
         ? `<p class="small muted" style="margin:0 0 10px">Despesas marcadas como “Compartilhado” em “Quem gastou” são divididas por igual entre as ${db.pessoas.length} pessoas. Quem pagou de uma conta própria recebe a diferença.</p>
-  <div class="card"><h3>Entre a casa</h3>${sug.length ? sug.map((s, i) => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(pessoaNome(s.de))} deve ${brl(s.valor)} a ${esc(pessoaNome(s.para))}</b></div><button class="btn sm" data-act="acertar" data-i="${i}">Registrar acerto</button></div>`).join('') : '<div class="empty">Tudo certo: ninguém deve nada.</div>'}
+  <div class="card"><h3>Entre a casa</h3>${sug.length ? sug.map((s, i) => `<div class="item" data-act="acdet" data-i="${i}"><div class="mid"><b>${esc(pessoaNome(s.de))} deve ${brl(s.valor)} a ${esc(pessoaNome(s.para))}</b></div><button class="btn sm" data-act="acertar" data-i="${i}">Registrar acerto</button></div>`).join('') : '<div class="empty">Tudo certo: ninguém deve nada.</div>'}
     ${
       (db.acertos || []).length
         ? `<div class="small muted" style="margin-top:8px">Acertos já registrados: ${(db.acertos || [])
@@ -7832,8 +7832,8 @@
     const ag = db.agenda.slice().sort((a, b) => a.data.localeCompare(b.data)),
       cons = db.consent.filter(c => c.status === 'ativo');
     return `<h3 style="margin-bottom:10px">Fale com a CM</h3><div class="card cm"><h3>CM Soluções Financeiras</h3><p>Transforme os seus números em um plano de ação com quem entende.</p><div class="actions" style="margin:0"><button class="btn gold" data-act="diag">Diagnóstico com meus dados</button><button class="btn ghost" style="border-color:#fff;color:#fff" data-act="agendar">Agendar consultoria</button></div></div>
-    <div class="card"><h3>Meus agendamentos</h3>${ag.map(a => `<div class="item" style="cursor:default"><div class="dot" style="background:var(--olive-dark)">${pad(+a.data.slice(8))}</div><div class="mid"><b>${esc(a.tipo)}</b><span>${fmtD(a.data)} às ${esc(a.hora)} · ${esc(a.contato)} · ${a.status}</span></div><button class="btn sm danger" data-act="agdel" data-id="${a.id}">Cancelar</button></div>`).join('') || '<div class="empty">Nenhum agendamento ainda.</div>'}</div>
-    <div class="card"><h3>Dados compartilhados <small>${cons.length} ativo(s)</small></h3>${db.consent.map(c => `<div class="item" style="cursor:default"><div class="mid"><b>${fmtD(c.data)} · ${c.itens.length} bloco(s) de dados</b><span>${c.itens.map(i => (CM_ITENS.find(x => x[0] === i) || [0, i])[1]).join(', ')}</span></div>${c.status === 'ativo' ? `<button class="btn sm danger" data-act="revogar" data-id="${c.id}">Revogar</button>` : '<span class="small muted">revogado</span>'}</div>`).join('') || '<div class="small muted">Você ainda não compartilhou dados com a CM.</div>'}</div>
+    <div class="card"><h3>Meus agendamentos</h3>${ag.map(a => `<div class="item" data-act="agdet" data-id="${a.id}"><div class="dot" style="background:var(--olive-dark)">${pad(+a.data.slice(8))}</div><div class="mid"><b>${esc(a.tipo)}</b><span>${fmtD(a.data)} às ${esc(a.hora)} · ${esc(a.contato)} · ${a.status}</span></div><button class="btn sm danger" data-act="agdel" data-id="${a.id}">Cancelar</button></div>`).join('') || '<div class="empty">Nenhum agendamento ainda.</div>'}</div>
+    <div class="card"><h3>Dados compartilhados <small>${cons.length} ativo(s)</small></h3>${db.consent.map(c => `<div class="item" data-act="consdet" data-id="${c.id}"><div class="mid"><b>${fmtD(c.data)} · ${c.itens.length} bloco(s) de dados</b><span>${c.itens.map(i => (CM_ITENS.find(x => x[0] === i) || [0, i])[1]).join(', ')}</span></div>${c.status === 'ativo' ? `<button class="btn sm danger" data-act="revogar" data-id="${c.id}">Revogar</button>` : '<span class="small muted">revogado</span>'}</div>`).join('') || '<div class="small muted">Você ainda não compartilhou dados com a CM.</div>'}</div>
     <div class="card"><h3>Conteúdos da CM</h3>${conteudos && conteudos.length ? conteudos.map(c => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(c.nome)}</b><span>${esc(c.descricao || '')}</span></div><a class="btn sm ghost" href="${/^https?:/.test(c.link) ? esc(c.link) : '../' + esc(c.link)}" target="_blank" rel="noopener" style="text-decoration:none">${esc(c.precoLabel || 'Abrir')}</a></div>`).join('') : '<div class="small muted">Planilhas gratuitas e e-books da CM ficam disponíveis no site da CM. Nesta pré-visualização o catálogo não está conectado.</div>'}</div>
     <div class="card"><h3>Contato</h3><div class="small">E-mail: <b>contato@cmsolucoesfinanceiras.com.br</b><br>Instagram: <b>@cm.financeiro</b></div></div>`;
   };
@@ -8907,7 +8907,7 @@
     const row = c => {
       const late = c.status === 'aberta' && c.venc < TODAY,
         dd = diffDays(TODAY, c.venc);
-      return `<div class="item" style="cursor:default"><div class="mid"><b>${esc(c.desc)}</b><span>${esc(cliNome(c.cliente) || 'Sem cliente')} · ${c.status === 'recebida' ? 'recebida' : late ? `<b class="pv late">atrasada ${-dd} dia${-dd > 1 ? 's' : ''}</b>` : dd === 0 ? 'vence hoje' : `vence em ${fmtD(c.venc)}`}${c.nf ? ' · NF ' + esc(c.nf) : ''}</span></div><div style="text-align:right"><b>${brl(c.valor)}</b>${c.status === 'aberta' ? `<div style="margin-top:4px"><button class="btn sm" data-act="meireceber" data-id="${c.id}">Receber</button> <button class="btn sm ghost" data-act="meicobedit" data-id="${c.id}">Editar</button></div>` : ''}</div></div>`;
+      return `<div class="item" data-act="meicobdet" data-id="${c.id}"><div class="mid"><b>${esc(c.desc)}</b><span>${esc(cliNome(c.cliente) || 'Sem cliente')} · ${c.status === 'recebida' ? 'recebida' : late ? `<b class="pv late">atrasada ${-dd} dia${-dd > 1 ? 's' : ''}</b>` : dd === 0 ? 'vence hoje' : `vence em ${fmtD(c.venc)}`}${c.nf ? ' · NF ' + esc(c.nf) : ''}</span></div><div style="text-align:right"><b>${brl(c.valor)}</b>${c.status === 'aberta' ? `<div style="margin-top:4px"><button class="btn sm" data-act="meireceber" data-id="${c.id}">Receber</button> <button class="btn sm ghost" data-act="meicobedit" data-id="${c.id}">Editar</button></div>` : ''}</div></div>`;
     };
     return `<div class="card">${meiTiles([
       ['A receber', brl(tot)],
@@ -8941,8 +8941,8 @@
       sem = by[''];
     return `${top && top.v / tot > 0.5 && cl.length > 1 ? `<div class="card alerts"><div class="alert warn" style="cursor:default"><i></i><span><b>Concentração de renda:</b> ${esc(top.c.nome)} responde por ${Math.round((top.v / tot) * 100)}% do faturamento. Depender de um só cliente é um risco para quem é autônomo.</span></div></div>` : ''}
   <button class="btn" style="width:100%;margin-bottom:10px" data-act="meiclinew">Novo cliente</button><div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Clientes em ${y} <small>por faturamento</small></h3>
-  ${cl.map(x => `<div class="item" data-act="meiclied" data-id="${x.c.id}"><div class="dot" style="background:var(--olive-dark)">${ini(x.c.nome)}</div><div class="mid"><b>${esc(x.c.nome)}</b><span>${x.n} recebimento${x.n === 1 ? '' : 's'} · ${Math.round((x.v / tot) * 100)}% do total${x.ab ? ' · a receber ' + brl(x.ab) : ''}</span></div><b>${brl(x.v)}</b></div>`).join('') || '<div class="empty">Cadastre seus clientes para saber quem mais gera receita.</div>'}
-  ${sem ? `<div class="item" style="cursor:default"><div class="mid"><b>Sem cliente informado</b><span>${sem.n} recebimento(s)</span></div><b>${brl(sem.v)}</b></div>` : ''}</div>`;
+  ${cl.map(x => `<div class="item" data-act="meiclitx" data-id="${x.c.id}"><div class="dot" style="background:var(--olive-dark)">${ini(x.c.nome)}</div><div class="mid"><b>${esc(x.c.nome)}</b><span>${x.n} recebimento${x.n === 1 ? '' : 's'} · ${Math.round((x.v / tot) * 100)}% do total${x.ab ? ' · a receber ' + brl(x.ab) : ''}</span></div><b>${brl(x.v)}</b></div>`).join('') || '<div class="empty">Cadastre seus clientes para saber quem mais gera receita.</div>'}
+  ${sem ? `<div class="item" data-act="meiclitx" data-id=""><div class="mid"><b>Sem cliente informado</b><span>${sem.n} recebimento(s)</span></div><b>${brl(sem.v)}</b></div>` : ''}</div>`;
   }
   function meiDas() {
     const y = meiAno,
@@ -8955,7 +8955,7 @@
       .map(k => {
         const st = dasSt(k),
           p = db.mei.dasPago[k];
-        return `<div class="item" style="cursor:default"><div class="mid"><b>${mesAno(k)}</b><span>vence ${fmtD(dasVenc(k))} · <b class="${st === 'vencido' ? 'neg' : st === 'pago' ? 'pos' : ''}">${st === 'pago' ? 'pago em ' + fmtD(p.em) : lab[st]}</b></span></div>${st === 'pago' ? `<button class="btn sm ghost" data-act="dasdesf" data-k="${k}">Desfazer</button>` : `<button class="btn sm" data-act="daspagar" data-k="${k}">Marcar pago</button>`}</div>`;
+        return `<div class="item" data-act="dasdet" data-k="${k}"><div class="mid"><b>${mesAno(k)}</b><span>vence ${fmtD(dasVenc(k))} · <b class="${st === 'vencido' ? 'neg' : st === 'pago' ? 'pos' : ''}">${st === 'pago' ? 'pago em ' + fmtD(p.em) : lab[st]}</b></span></div>${st === 'pago' ? `<button class="btn sm ghost" data-act="dasdesf" data-k="${k}">Desfazer</button>` : `<button class="btn sm" data-act="daspagar" data-k="${k}">Marcar pago</button>`}</div>`;
       })
       .join('') || '<div class="empty">Sem competências neste ano.</div>'
   }</div>
@@ -10105,7 +10105,7 @@
     <details class="card" style="padding:12px 16px"><summary style="cursor:pointer;font-weight:600">Ou cole o conteúdo do extrato</summary><textarea id="imp-paste" style="margin-top:8px;min-height:110px" placeholder="Cole aqui o texto do CSV ou do OFX"></textarea><button class="btn ghost" style="width:100%;margin-top:8px" data-act="imppaste">Analisar texto</button></details>
     <button class="btn ghost" style="width:100%" data-act="demo">Usar extrato de exemplo</button>
     <p class="muted small" style="margin-top:14px">Formatos: OFX (conta e cartão), PDF do extrato ou da fatura (com texto, não escaneado) e CSV com colunas de data, descrição e valor (ou crédito e débito), em qualquer separador. Nada sai do seu aparelho.</p>
-    ${log.length ? `<div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Importações anteriores</h3><p class="muted small" style="margin:4px 0 0">Excluir remove todos os lançamentos que vieram dessa importação.</p>${log.map(b => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(b.nome)}</b><span>${fmtD(b.em)} · ${b.n} lançamento${b.n === 1 ? '' : 's'} · ${esc(b.alvoNome)}</span></div><button class="btn sm danger" data-act="impundo" data-id="${b.id}">Excluir</button></div>`).join('')}</div>` : ''}`;
+    ${log.length ? `<div class="card" style="padding:4px 16px"><h3 style="padding-top:14px">Importações anteriores</h3><p class="muted small" style="margin:4px 0 0">Excluir remove todos os lançamentos que vieram dessa importação.</p>${log.map(b => `<div class="item" data-act="impdet" data-id="${b.id}"><div class="mid"><b>${esc(b.nome)}</b><span>${fmtD(b.em)} · ${b.n} lançamento${b.n === 1 ? '' : 's'} · ${esc(b.alvoNome)}</span></div><button class="btn sm danger" data-act="impundo" data-id="${b.id}">Excluir</button></div>`).join('')}</div>` : ''}`;
   }
   SUBS.import = () => (imp ? impPreview() : impPick());
 
@@ -12838,6 +12838,69 @@
     const l = txs.slice().sort((a, b) => b.data.localeCompare(a.data) || String(b.id).localeCompare(String(a.id)));
     sheet(`<h3>${esc(titulo)}<button data-act="close">×</button></h3>${resumo ? `<p class="small muted" style="margin:0 0 8px">${resumo}</p>` : ''}${antes}${l.length ? `<div class="mlist" style="max-height:48vh;overflow:auto">${l.map(txItem).join('')}</div>` : '<div class="empty">Nenhum lançamento.</div>'}${extra}`);
   }
+  function detSheet(titulo, linhas, extra = '') {
+    sheet(`<h3>${esc(titulo)}<button data-act="close">×</button></h3><div class="mlist">${linhas.filter(x => x && x[1] != null && x[1] !== '').map(x => `<div class="item" style="cursor:default"><div class="mid"><span>${esc(x[0])}</span><b>${esc(String(x[1]))}</b></div></div>`).join('')}</div>${extra}`);
+    skipRender = true;
+  }
+  ACT.meicobdet = (b, d) => {
+    const c = db.mei.cobr.find(x => x.id === d.id);
+    if (!c) return;
+    if (c.status === 'aberta') return cobSheet(c.id);
+    detSheet(c.desc, [['Cliente', cliNome(c.cliente) || 'Sem cliente'], ['Valor', brl(c.valor)], ['Vencimento', fmtD(c.venc)], ['Situação', 'Recebida'], ['Nota fiscal', c.nf]],
+      c.txId && db.tx.some(t => t.id === c.txId) ? `<button class="btn" style="width:100%;margin-top:10px" data-act="edit" data-id="${c.txId}">Ver o lançamento do recebimento</button>` : '');
+  };
+  ACT.meiclitx = (b, d) => {
+    const id = d.id || '',
+      c = id ? db.mei.clientes.find(x => x.id === id) : null,
+      l = allTx().filter(t => (t.cliente || '') === id && meiRev(t) && t.data.startsWith(meiAno + '-')),
+      ab = db.mei.cobr.filter(x => (x.cliente || '') === id && x.status === 'aberta');
+    listaSheet(c ? c.nome : 'Sem cliente informado', `${l.length} recebimento${l.length === 1 ? '' : 's'} em ${meiAno} · ${brl(l.reduce((s, t) => s + t.valor, 0))}${ab.length ? ` · ${ab.length} cobrança(s) em aberto (${brl(ab.reduce((s, x) => s + x.valor, 0))})` : ''}. Toque em um para editar.`, l,
+      c ? `<button class="btn ghost" style="width:100%;margin-top:10px" data-act="meiclied" data-id="${c.id}">Editar cliente</button>` : '');
+    skipRender = true;
+  };
+  ACT.dasdet = (b, d) => {
+    const p = db.mei.dasPago[d.k];
+    if (p && p.txId && db.tx.some(t => t.id === p.txId)) return txSheet({ id: p.txId });
+    dasPagarSheet(d.k);
+  };
+  ACT.casacat = (b, d) => {
+    const key = casaKey || curKey(), l = casaResumo(key).it.filter(t => t.cat === d.id).sort((a, c) => c.data.localeCompare(a.data));
+    sheet(`<h3>${esc(casaCatNome(d.id).nome)} · ${mesAno(key)}<button data-act="close">×</button></h3><div class="mlist">${l.map(t => `<div class="item" style="cursor:default"><div class="mid"><b>${esc(t.desc || casaCatNome(t.cat).nome)}</b><span>${fmtD(t.data)} · ${esc(t.quem)}</span></div><div class="val">${brl(-t.valor)}</div></div>`).join('')}</div>`);
+    skipRender = true;
+  };
+  ACT.casadet = (b, d) => {
+    const t = casaResumo(d.m).it.sort((a, c) => c.data.localeCompare(a.data)).slice(0, 60)[+d.i];
+    if (!t) return;
+    detSheet(t.desc || casaCatNome(t.cat).nome, [['Valor', brl(-t.valor)], ['Data', fmtD(t.data)], ['Categoria', casaCatNome(t.cat).nome], ['Quem gastou', t.quem], ['Lançado por', t.quem !== t.por ? t.por : '']],
+      t.meu && t.id && db.tx.some(x => x.id === t.id) ? `<button class="btn" style="width:100%;margin-top:10px" data-act="edit" data-id="${t.id}">Abrir no meu extrato</button>` : '');
+  };
+  ACT.acdet = (b, d) => {
+    const s = acertoCalc().sug[+d.i];
+    if (!s) return;
+    const l = allTx().filter(t => !t.previsto && isFlux(t) && t.valor < 0 && t.quem === 'comum');
+    listaSheet(`${pessoaNome(s.de)} deve ${brl(s.valor)} a ${pessoaNome(s.para)}`, `Soma das despesas da casa (${l.length}), divididas igualmente, menos os acertos já registrados. Toque em um lançamento para editar.`, l,
+      `<button class="btn" style="width:100%;margin-top:10px" data-act="acertar" data-i="${d.i}">Registrar acerto</button>`);
+    skipRender = true;
+  };
+  ACT.impdet = (b, d) => {
+    const x = (db.importacoes || []).find(i => i.id === d.id),
+      l = db.tx.filter(t => t.imp === d.id);
+    listaSheet(x ? x.nome : 'Importação', `${fmtD(x ? x.em : TODAY)} · ${l.length} lançamento${l.length === 1 ? '' : 's'}. Toque em um para editar.`, l,
+      `<button class="btn danger" style="width:100%;margin-top:10px" data-act="impundo" data-id="${d.id}">Excluir importação</button>`);
+    skipRender = true;
+  };
+  ACT.agdet = (b, d) => {
+    const a = db.agenda.find(x => x.id === d.id);
+    if (!a) return;
+    detSheet(a.tipo, [['Data', fmtD(a.data)], ['Horário', a.hora], ['Contato', a.contato], ['Situação', a.status], ['Observação', a.obs || a.nota]],
+      `<button class="btn danger" style="width:100%;margin-top:10px" data-act="agdel" data-id="${a.id}">Cancelar agendamento</button>`);
+  };
+  ACT.consdet = (b, d) => {
+    const c = db.consent.find(x => x.id === d.id);
+    if (!c) return;
+    detSheet('Dados compartilhados', [['Data', fmtD(c.data)], ['Situação', c.status === 'ativo' ? 'Ativo' : 'Revogado'], ...c.itens.map(i => ['Bloco', (CM_ITENS.find(x => x[0] === i) || [0, i])[1]])],
+      c.status === 'ativo' ? `<button class="btn danger" style="width:100%;margin-top:10px" data-act="revogar" data-id="${c.id}">Revogar</button>` : '');
+  };
   ACT.sddia = (b, d) => {
     const ids = new Set(contasLivres().concat(db.accounts.filter(a => a.tipo === 'beneficio')).map(a => a.id)),
       l = db.tx.filter(t => t.data === d.d && ids.has(t.conta) && (sdBanco === 'all' || (accOf(t.conta) && bancoDe(accOf(t.conta)) === sdBanco)));
@@ -13761,15 +13824,15 @@
           .slice(0, 10)
           .map(([id, v]) => {
             const c = casaCatNome(id);
-            return `<div class="gr" style="cursor:default"><i class="gdot" style="background:${c.cor}"></i><div class="gr-m"><div class="gr-t"><b>${esc(c.nome)}</b><span>${brl(v)}</span></div><div class="gr-b"><i style="width:${Math.max(3, (v / mx) * 100)}%;background:${c.cor}"></i></div></div></div>`;
+            return `<div class="gr" data-act="casacat" data-id="${esc(id)}" style="cursor:pointer"><i class="gdot" style="background:${c.cor}"></i><div class="gr-m"><div class="gr-t"><b>${esc(c.nome)}</b><span>${brl(v)}</span></div><div class="gr-b"><i style="width:${Math.max(3, (v / mx) * 100)}%;background:${c.cor}"></i></div></div></div>`;
           })
           .join('')}</div>
   <div class="card"><h3>Lançamentos</h3>${r.it
     .sort((a, b) => b.data.localeCompare(a.data))
     .slice(0, 60)
     .map(
-      t =>
-        `<div class="item" style="cursor:default"><div class="mid"><b>${esc(t.desc || casaCatNome(t.cat).nome)}</b><span>${fmtD(t.data)} · ${esc(t.quem)}${t.meu && t.quem === t.por ? ' (você)' : t.quem !== t.por ? ' · lançado por ' + esc(t.por) : ''}</span></div><div class="val">${brl(-t.valor)}</div></div>`
+      (t, i) =>
+        `<div class="item" data-act="casadet" data-i="${i}" data-m="${key}"><div class="mid"><b>${esc(t.desc || casaCatNome(t.cat).nome)}</b><span>${fmtD(t.data)} · ${esc(t.quem)}${t.meu && t.quem === t.por ? ' (você)' : t.quem !== t.por ? ' · lançado por ' + esc(t.por) : ''}</span></div><div class="val">${brl(-t.valor)}</div></div>`
     )
     .join('')}</div>`
       : ''
