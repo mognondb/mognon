@@ -65,5 +65,5 @@ concluídas.
 
 Teste local sem Cloudflare: `node dev-server.mjs` (API em :8788, e-mail `dev@local.com`) + qualquer servidor estático na raiz do repositório.
 
-Persona fictícia para desenvolvimento (Marina Souza, salário líquido de R$ 3.000, 6 meses de histórico, cartão, empréstimo, metas e investimentos pequenos): o `dev-server.mjs` já cria as contas `marina@local.com` (plano gratuito) e `marina.pro@local.com` (Pro), senha `Juno@dev2026`. Para o app falar com a API local, sirva um `app/config.js` com `window.CM_CONFIG = { api: 'http://localhost:8788' }`. Os dados vêm de `fixtures/persona-marina.mjs` (datas relativas a hoje) e são recriados a cada vez que o servidor sobe.
+Persona fictícia para desenvolvimento (Marina Souza, salário líquido de R$ 3.000, 6 meses de histórico, cartão, empréstimo, metas e investimentos pequenos): o `dev-server.mjs` já cria a conta `desenvedor@local.com` (plano Pro), senha `Juno@dev2026`. Para o app falar com a API local, sirva um `app/config.js` com `window.CM_CONFIG = { api: 'http://localhost:8788' }`. Os dados vêm de `fixtures/persona-marina.mjs` (datas relativas a hoje) e são recriados a cada vez que o servidor sobe.
 Depois de mudar `src/model.js`, rode `node build-client.mjs` para regenerar `app/model.js`.
