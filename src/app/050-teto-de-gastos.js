@@ -274,5 +274,7 @@
     <div class="actions orc-acts"><button class="btn ghost" data-act="goto" data-to="cats">Escolher categorias</button><button class="btn" data-act="catnew" data-t="out">+ Nova categoria</button></div>
     ${orcPesCard()}
     ${proBloco}
-    <button class="btn ghost sm" data-act="orcoff" style="width:100%;margin-top:10px">Desligar orçamento (não vou usar agora)</button>`;
+    <button class="btn ghost sm" data-act="orcoff" style="width:100%;margin-top:10px">Desligar orçamento (não vou usar agora)</button>
+    <button class="btn ghost sm danger" data-act="orcapagar" style="width:100%;margin-top:8px">Apagar orçamento e refazer do zero</button>`;
   }
+

@@ -135,6 +135,20 @@
     save();
     toast('Orçamento desligado. Seus limites ficam guardados.');
   };
+  /** Apaga todos os limites (padrão, por mês, por pessoa, de projetos e a renda), mantendo o histórico de fechamentos. */
+  ACT.orcapagar = () => {
+    if (!confirm('Apagar todo o orçamento? Os limites por categoria, por mês e por pessoa serão removidos e você começa do zero. Os lançamentos não mudam.')) return;
+    db.budgets = {};
+    const x = orcx();
+    delete x.mes;
+    delete x.roll;
+    delete x.proj;
+    delete x.renda;
+    db.prefs.orcPes = {};
+    db.prefs.orcOff = false;
+    save();
+    toast('Orçamento apagado. Defina os novos limites.');
+  };
   ACT.orcon = () => {
     db.prefs.orcOff = false;
     save();

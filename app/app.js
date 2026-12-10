@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 149; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 150; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -12059,6 +12059,20 @@
     save();
     toast('Orçamento desligado. Seus limites ficam guardados.');
   };
+  /** Apaga todos os limites (padrão, por mês, por pessoa, de projetos e a renda), mantendo o histórico de fechamentos. */
+  ACT.orcapagar = () => {
+    if (!confirm('Apagar todo o orçamento? Os limites por categoria, por mês e por pessoa serão removidos e você começa do zero. Os lançamentos não mudam.')) return;
+    db.budgets = {};
+    const x = orcx();
+    delete x.mes;
+    delete x.roll;
+    delete x.proj;
+    delete x.renda;
+    db.prefs.orcPes = {};
+    db.prefs.orcOff = false;
+    save();
+    toast('Orçamento apagado. Defina os novos limites.');
+  };
   ACT.orcon = () => {
     db.prefs.orcOff = false;
     save();
@@ -12547,8 +12561,10 @@
     <div class="actions orc-acts"><button class="btn ghost" data-act="goto" data-to="cats">Escolher categorias</button><button class="btn" data-act="catnew" data-t="out">+ Nova categoria</button></div>
     ${orcPesCard()}
     ${proBloco}
-    <button class="btn ghost sm" data-act="orcoff" style="width:100%;margin-top:10px">Desligar orçamento (não vou usar agora)</button>`;
+    <button class="btn ghost sm" data-act="orcoff" style="width:100%;margin-top:10px">Desligar orçamento (não vou usar agora)</button>
+    <button class="btn ghost sm danger" data-act="orcapagar" style="width:100%;margin-top:8px">Apagar orçamento e refazer do zero</button>`;
   }
+
   /* ---------- Orçamento por pessoa: um limite mensal para cada pessoa da casa (com ou sem o app) ---------- */
   const orcPes = () => (db.prefs.orcPes = db.prefs.orcPes || {});
   function orcPesLinhas(key) {
