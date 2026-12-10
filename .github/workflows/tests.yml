@@ -14,6 +14,8 @@ jobs:
         run: cd app && node --test test/*.test.js
       - name: Testes da API (banco, sincronização, contas)
         run: cd api && npm test
+      - name: app.js está em dia com os arquivos de src/app
+        run: node tools/build-app.mjs && git diff --exit-code app/app.js
       - name: model.js do app está em dia com o do servidor
         run: cd api && node build-client.mjs && git diff --exit-code ../app/model.js
 
