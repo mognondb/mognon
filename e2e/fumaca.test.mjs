@@ -348,6 +348,8 @@ test('checagem de dados acha vínculos quebrados e solta os que podem ser corrig
   await p.click('#sheet .btn:not(.ghost):not(.sm)'); await p.waitForTimeout(500);
   await p.evaluate(() => {
     const db = JSON.parse(localStorage.getItem('cm-financas-proto-v4')), hoje = new Date().toISOString().slice(0, 10);
+    const rr = { nome: 'Aluguel repetido', tipo: 'out', valor: 1214, dia: 5, cat: 'moradia', conta: db.accounts[0].id, inicio: hoje.slice(0, 7), fim: null, variavel: false };
+    db.recorr.push({ id: 'dup1', ...rr }, { id: 'dup2', ...rr });
     db.tx.push({ id: 'orf1', data: hoje, desc: 'Lançamento órfão', valor: -50, cat: 'lazer', conta: db.accounts[0].id, rec: 'nao-existe', recMes: hoje.slice(0, 7) });
     localStorage.setItem('cm-financas-proto-v4', JSON.stringify(db));
   });
@@ -355,9 +357,11 @@ test('checagem de dados acha vínculos quebrados e solta os que podem ser corrig
   await p.locator('#tabs button').last().click(); await p.waitForTimeout(400);
   await p.evaluate(() => document.querySelector('[data-to=checagem]').click()); await p.waitForTimeout(400);
   assert.match(await p.evaluate(() => document.body.innerText), /Lançamento órfão/);
+  assert.match(await p.evaluate(() => document.body.innerText), /Conta fixa repetida/);
   await p.evaluate(() => document.querySelector('[data-act=checafix]').click()); await p.waitForTimeout(400);
   const t = await p.evaluate(() => JSON.parse(localStorage.getItem('cm-financas-proto-v4')).tx.find(x => x.id === 'orf1'));
   assert.equal(t.rec, undefined); assert.equal(t.recMes, undefined);
+  assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('cm-financas-proto-v4')).recorr.filter(r => r.nome === 'Aluguel repetido').length), 1);
   assert.deepEqual(erros, []);
   await c.close();
 });
