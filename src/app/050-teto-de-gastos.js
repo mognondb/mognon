@@ -240,6 +240,14 @@
     };
     grupos.sort((x, y) => riscoG(y) - riscoG(x));
     const total = outs.length;
+    /** barra da categoria: com parcelas/contas fixas, separa o fixo já pago, o variável gasto e o fixo a vencer */
+    const barraCat = (r, est, cls, pc) => {
+      if (!(r.fx > 0)) return `<div class="bar thin"><i class="${cls}" style="width:${Math.min(100, pc)}%"></i></div>`;
+      const vv = Math.max(0, r.g - r.fp),
+        esc2 = Math.max(r.L, r.g + r.ap),
+        w = x => `${Math.min(100, (x / esc2) * 100).toFixed(2)}%`;
+      return `<div class="bar thin stk" title="Fixas e parcelas, gasto variável e o que ainda vai vencer"><i class="fixo" style="width:${w(r.fp)}"></i><i class="${est ? 'over' : cls}" style="width:${w(vv)}"></i>${r.ap > 0 ? `<i class="cm" style="width:${w(r.ap)}"></i>` : ''}</div>`;
+    };
     const linhaCat = c => {
       const r = LM[c.id],
         v = r.g,
@@ -249,7 +257,7 @@
         est = v > L,
         cls = est ? 'over' : pc > 85 ? 'warn' : '',
         prev = r.pr && r.pr.estoura;
-      return `<div class="orc-r" data-act="catdet" data-id="${c.id}"><div class="orc-t"><span class="orc-n">${catIc(cc, 26)}${esc(c.nome)}</span><em class="${est ? 'neg' : v ? '' : 'muted'}">${brl(v)} <small>/ ${brl(L)}</small></em></div><div class="bar thin"><i class="${cls}" style="width:${Math.min(100, pc)}%"></i></div><div class="orc-s ${est || prev ? 'neg' : ''}">${r.fx > 0 ? `<span class="orc-badge" title="Parcelas e contas fixas deste mês">${brl(r.fx)} comprometido</span> ` : ''}${est ? `Passou ${brl(v - L)}` : prev ? `Previsão de fechar em ${brl(r.pr.projFim)}` : `Restam ${brl(L - v)}`}${r.cmp > 0 && !est && an.cur ? ` <span class="muted">· ${brl(r.cmp)} a vencer</span>` : ''}${r.fx > 0 ? ' <span class="muted">· toque para ver as parcelas</span>' : ''}${r.carry > 0 ? ` <span class="muted">· inclui ${brl(r.carry)} de sobra</span>` : ''}</div></div>`;
+      return `<div class="orc-r" data-act="catdet" data-id="${c.id}"><div class="orc-t"><span class="orc-n">${catIc(cc, 26)}${esc(c.nome)}</span><em class="${est ? 'neg' : v ? '' : 'muted'}">${brl(v)} <small>/ ${brl(L)}</small></em></div>${barraCat(r, est, cls, pc)}<div class="orc-s ${est || prev ? 'neg' : ''}">${r.fx > 0 ? `<span class="orc-badge" title="Parcelas e contas fixas deste mês">${brl(r.fx)} comprometido</span> ` : ''}${est ? `Passou ${brl(v - L)}` : prev ? `Previsão de fechar em ${brl(r.pr.projFim)}` : `Restam ${brl(L - v)}`}${r.cmp > 0 && !est && an.cur ? ` <span class="muted">· ${brl(r.cmp)} a vencer</span>` : ''}${r.fx > 0 ? ' <span class="muted">· toque para ver as parcelas</span>' : ''}${r.carry > 0 ? ` <span class="muted">· inclui ${brl(r.carry)} de sobra</span>` : ''}</div></div>`;
     };
     const bloco = o => {
       const aberto = grupoAberto(o.g, total),
@@ -270,7 +278,25 @@
     const proBloco = pro
       ? `<h4 class="orc-sec">Planejamento avançado</h4>${orcx().renda > 0 ? cardRenda(an) : ferr('orcrenda', 'Orçamento pela renda', 'Compare seus limites com a regra 50-30-20')}${pj().length ? cardProj() : ferr('projnew', 'Projetos com teto', 'Reforma, viagem, festa: um teto para cada tag')}${ferr('orcfech', 'Fechamento do mês', 'O que passou, o que sobrou e o ajuste do mês seguinte')}${ferr('orchist', 'Histórico e tendência', 'Seis meses de orçamento contra gasto')}`
       : `<div class="card cm" style="margin-top:18px"><h3>Orçamento avançado <small class="pro">PRO</small></h3><ul class="small" style="padding-left:18px;line-height:1.7;margin:6px 0 10px"><li>Ritmo do mês pelo seu padrão de gastos e previsão de estouro</li><li>Quanto está livre depois das contas a vencer</li><li>Limites por mês, sobra acumulada e mover limite entre categorias</li><li>Teto de gastos com plano de corte, orçamento pela renda, projetos, fechamento e histórico</li></ul><button class="btn gold" data-act="proplano">Conhecer o plano Pro</button></div>`;
-    return `${topo}${alerta}
+    const fixoPago = rows.reduce((t, r) => t + r.fp, 0),
+      aVencer = rows.reduce((t, r) => t + r.ap, 0),
+      varGasto = rows.reduce((t, r) => t + Math.max(0, r.g - r.fp), 0),
+      livreVar = lim - gas - aVencer,
+      escP = Math.max(lim, gas + aVencer),
+      wp = x => `${Math.max(0, Math.min(100, (x / (escP || 1)) * 100)).toFixed(2)}%`,
+      painel =
+        rows.length && fixoPago + aVencer > 0
+          ? `<div class="card orc-pn"><h4 style="margin:0 0 8px">Para onde vai o orçamento</h4>
+      <div class="bar stk" style="height:12px"><i class="fixo" style="width:${wp(fixoPago)}"></i><i class="${estourou ? 'over' : ''}" style="width:${wp(varGasto)}"></i>${aVencer > 0 ? `<i class="cm" style="width:${wp(aVencer)}"></i>` : ''}</div>
+      <div class="orc-lgd">
+        <div><span class="orc-lg fixo"></span>Fixas e parcelas já pagas<b>${brl(fixoPago)}</b></div>
+        <div><span class="orc-lg vari"></span>Gasto variável<b>${brl(varGasto)}</b></div>
+        ${aVencer > 0 ? `<div><span class="orc-lg cm"></span>Fixas e parcelas a vencer<b>${brl(aVencer)}</b></div>` : ''}
+        <div class="orc-lgl"><span class="orc-lg liv"></span>${livreVar >= 0 ? 'Livre para gastar' : 'Acima do limite'}<b class="${livreVar < 0 ? 'neg' : ''}">${brl(Math.abs(livreVar))}</b></div>
+      </div>
+      <div class="small muted" style="margin-top:8px">As fixas e parcelas somam <b>${brl(fixoPago + aVencer)}</b>${lim ? `, ${Math.round(((fixoPago + aVencer) / lim) * 100)}% do orçamento de ${brl(lim)}` : ''}.${livreVar < 0 && fixoPago + aVencer > lim ? ' Só elas já passam do limite: vale rever os limites ou essas contas.' : ''}</div></div>`
+          : '';
+    return `${topo}${painel}${alerta}
     <div class="orc-ferr"><button class="chipb" data-act="orcteto">Teto de gastos${pro ? '' : ' <small class="pro">PRO</small>'}</button><button class="chipb" data-act="sugorc">Sugerir orçamento${pro ? '' : ' <small class="pro">PRO</small>'}</button></div>
     ${grupos.length > 1 ? `<div class="orc-exp"><span>${grupos.length} grupos</span><span><a data-act="orcall" data-v="1" role="button">Expandir tudo</a> · <a data-act="orcall" data-v="0" role="button">Recolher tudo</a></span></div>` : ''}
     ${grupos.map(bloco).join('') || '<div class="empty">Nenhuma categoria de despesa ativa.</div>'}

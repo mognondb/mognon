@@ -112,6 +112,7 @@
       fut = key > curKey(),
       cm = pro && (cur || fut) ? comprometidoMes(key) : {},
       fxm = cur || fut ? fixoMes(key) : {},
+      ap0 = cur || fut ? comprometidoMes(key) : {},
       cvs = pro && cur ? curvasTodas(diasMes) : {};
     gp = gp || gastoMes(key);
     const rows = catsAtivas('out')
@@ -125,6 +126,8 @@
           g,
           cmp,
           fx: fxm[r.c.id] || 0,
+          ap: ap0[r.c.id] || 0,
+          fp: Math.max(0, (fxm[r.c.id] || 0) - (ap0[r.c.id] || 0)),
           carry: orcCarry(r.c.id, key),
           esp: r.L * Orcamento.frac(cvs[r.c.id], dia, diasMes),
           pr:
