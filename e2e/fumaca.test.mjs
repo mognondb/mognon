@@ -520,6 +520,10 @@ test('limite "fixas + variável": o total acompanha as contas fixas e parcelas d
   await p.reload(); await p.waitForTimeout(900);
   await p.evaluate(() => document.querySelector('[data-act=tab][data-tab=plan]').click()); await p.waitForTimeout(400);
   assert.equal(await limTxt(), lim0 + 300);
+  // painel geral: separa fixas/parcelas, variável e o livre
+  const pn = await p.evaluate(() => (document.querySelector('.orc-pn') || {}).innerText || '');
+  assert.match(pn, /Para onde vai o orçamento/); assert.match(pn, /Fixas e parcelas já pagas/); assert.match(pn, /Livre para gastar|Acima do limite/);
+  assert.ok(await p.locator('.orc-r[data-id=moradia] .bar.stk .fixo').count() >= 1, 'a barra da categoria separa o fixo');
   assert.deepEqual(erros, []);
   await c.close();
 });

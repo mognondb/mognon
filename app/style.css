@@ -4349,3 +4349,16 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
   }
   button, a, [data-act], label { touch-action: manipulation; }
 }
+
+/* painel do orçamento: fixo × variável */
+.bar.stk i.fixo{background:#35727a}
+.orc-lgd{display:grid;gap:6px;margin-top:10px;font-size:.85rem}
+.orc-lgd>div{display:flex;align-items:center;gap:8px}
+.orc-lgd b{margin-left:auto;font-weight:600}
+.orc-lgd .orc-lgl{border-top:1px solid var(--border);padding-top:6px}
+.orc-lg{flex:none;border-radius:3px}
+.orc-lg.fixo{background:#35727a}
+.orc-lg.vari{background:var(--olive)}
+.orc-lg.cm{background:repeating-linear-gradient(45deg,var(--gold) 0 3px,transparent 3px 6px);opacity:.7}
+.orc-lg.liv{background:var(--bg-alt);border:1px solid var(--border)}
+.orc-pn{margin:12px 0}
