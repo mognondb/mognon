@@ -141,6 +141,7 @@
     db.budgets = {};
     const x = orcx();
     delete x.mes;
+    delete x.vig;
     delete x.roll;
     delete x.proj;
     delete x.renda;

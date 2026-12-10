@@ -10,7 +10,46 @@
   /** limite definido para o mês (o específico do mês, no Pro, ou o padrão) */
   function orcBase(id, key) {
     const o = isPro() && orcx().mes && orcx().mes[key];
-    return o && id in o ? o[id] : db.budgets[id] || 0;
+    if (o && id in o) return o[id];
+    const e = isPro() ? vigAt(id, key) : null;
+    return e ? (e.modo === 'var' ? (e.v || 0) + (fixoMes(key)[id] || 0) : e.v || 0) : db.budgets[id] || 0;
+  }
+  /* vigência: períodos de limite por categoria, { de: 'AAAA-MM', ate: 'AAAA-MM' | null (sem fim), v }; o mais recente que cobre o mês vale */
+  const ORC_FIM = '9999-12';
+  const vigDe = id => (orcx().vig && orcx().vig[id]) || [];
+  function vigAt(id, key) {
+    let b = null;
+    vigDe(id).forEach(e => {
+      if (e.de <= key && key <= (e.ate || ORC_FIM) && (!b || e.de >= b.de)) b = e;
+    });
+    return b;
+  }
+  /** grava um período e recorta os que se sobrepõem a ele (também limpa ajustes avulsos antigos dentro do período) */
+  function vigSet(id, n) {
+    const x = orcx(),
+      fim = n.ate || ORC_FIM,
+      out = [];
+    x.vig = x.vig || {};
+    (x.vig[id] || []).forEach(e => {
+      const ef = e.ate || ORC_FIM;
+      if (ef < n.de || e.de > fim) return out.push(e);
+      if (e.de < n.de) out.push({ ...e, ate: keyAdd(n.de, -1) });
+      if (ef > fim) out.push({ ...e, de: keyAdd(fim, 1) });
+    });
+    out.push({ de: n.de, ate: n.ate || null, v: n.v, modo: n.modo || 'total' });
+    x.vig[id] = out.sort((a, b) => a.de.localeCompare(b.de));
+    if (x.mes)
+      Object.keys(x.mes).forEach(k => {
+        if (k < n.de || k > fim || !x.mes[k]) return;
+        delete x.mes[k][id];
+        if (!Object.keys(x.mes[k]).length) delete x.mes[k];
+      });
+  }
+  function vigRemove(id, e) {
+    const x = orcx();
+    if (!x.vig || !x.vig[id]) return;
+    x.vig[id] = x.vig[id].filter(y => y !== e && !(y.de === e.de && y.ate === e.ate));
+    if (!x.vig[id].length) delete x.vig[id];
   }
   /** sobra do que não foi gasto nos meses anteriores (só categorias com "acumular sobra" ligado, no Pro) */
   function orcCarry(id, key) {

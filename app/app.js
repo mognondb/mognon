@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 155; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 157; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -11814,7 +11814,46 @@
   /** limite definido para o mês (o específico do mês, no Pro, ou o padrão) */
   function orcBase(id, key) {
     const o = isPro() && orcx().mes && orcx().mes[key];
-    return o && id in o ? o[id] : db.budgets[id] || 0;
+    if (o && id in o) return o[id];
+    const e = isPro() ? vigAt(id, key) : null;
+    return e ? (e.modo === 'var' ? (e.v || 0) + (fixoMes(key)[id] || 0) : e.v || 0) : db.budgets[id] || 0;
+  }
+  /* vigência: períodos de limite por categoria, { de: 'AAAA-MM', ate: 'AAAA-MM' | null (sem fim), v }; o mais recente que cobre o mês vale */
+  const ORC_FIM = '9999-12';
+  const vigDe = id => (orcx().vig && orcx().vig[id]) || [];
+  function vigAt(id, key) {
+    let b = null;
+    vigDe(id).forEach(e => {
+      if (e.de <= key && key <= (e.ate || ORC_FIM) && (!b || e.de >= b.de)) b = e;
+    });
+    return b;
+  }
+  /** grava um período e recorta os que se sobrepõem a ele (também limpa ajustes avulsos antigos dentro do período) */
+  function vigSet(id, n) {
+    const x = orcx(),
+      fim = n.ate || ORC_FIM,
+      out = [];
+    x.vig = x.vig || {};
+    (x.vig[id] || []).forEach(e => {
+      const ef = e.ate || ORC_FIM;
+      if (ef < n.de || e.de > fim) return out.push(e);
+      if (e.de < n.de) out.push({ ...e, ate: keyAdd(n.de, -1) });
+      if (ef > fim) out.push({ ...e, de: keyAdd(fim, 1) });
+    });
+    out.push({ de: n.de, ate: n.ate || null, v: n.v, modo: n.modo || 'total' });
+    x.vig[id] = out.sort((a, b) => a.de.localeCompare(b.de));
+    if (x.mes)
+      Object.keys(x.mes).forEach(k => {
+        if (k < n.de || k > fim || !x.mes[k]) return;
+        delete x.mes[k][id];
+        if (!Object.keys(x.mes[k]).length) delete x.mes[k];
+      });
+  }
+  function vigRemove(id, e) {
+    const x = orcx();
+    if (!x.vig || !x.vig[id]) return;
+    x.vig[id] = x.vig[id].filter(y => y !== e && !(y.de === e.de && y.ate === e.ate));
+    if (!x.vig[id].length) delete x.vig[id];
   }
   /** sobra do que não foi gasto nos meses anteriores (só categorias com "acumular sobra" ligado, no Pro) */
   function orcCarry(id, key) {
@@ -12065,6 +12104,7 @@
     db.budgets = {};
     const x = orcx();
     delete x.mes;
+    delete x.vig;
     delete x.roll;
     delete x.proj;
     delete x.renda;
@@ -12288,7 +12328,10 @@
   /* ---------- Teto de gastos: quanto cortar, onde e em quantos meses ---------- */
   /** o que já está comprometido no mês por categoria: contas fixas, parcelas de dívida, de cartão e de compras parceladas */
   const ehFixo = t => !!(t.rec || t.divida || t.parc || t.recq || (t.parcela && t.n > 1 && !t.sintetico));
+  let _fxm = { v: -1, m: {} };
   function fixoMes(key) {
+    if (_fxm.v !== ver) _fxm = { v: ver, m: {} };
+    if (_fxm.m[key]) return _fxm.m[key];
     const o = {};
     allTx().forEach(t => {
       if (!isFlux(t) || t.valor >= 0 || t.data.slice(0, 7) !== key) return;
@@ -12298,7 +12341,7 @@
     });
     const cm = comprometidoMes(key);
     Object.keys(cm).forEach(c => (o[c] = (o[c] || 0) + cm[c]));
-    return o;
+    return (_fxm.m[key] = o);
   }
   function tetoPlano(T, N, trava) {
     const c0 = curKey(),
@@ -12670,47 +12713,120 @@
       v0 = gastoMes(key)[id] || 0,
       sug = (sugOrc() || { linhas: [] }).linhas.find(l => l.c.id === id),
       ov = pro && orcx().mes && orcx().mes[key] && id in orcx().mes[key];
-    let escopo = ov ? 'mes' : 'base',
+    const vig0 = pro && !ov ? vigAt(id, key) : null;
+    const TODOS = '0000-01';
+    let modo = vig0 && vig0.modo === 'var' ? 'var' : 'total',
+      escopo = ov ? 'mes' : vig0 ? (vig0.de === TODOS ? 'base' : vig0.de === vig0.ate ? 'mes' : 'desde') : 'base',
+      vDe = vig0 && vig0.de !== vig0.ate && vig0.de !== TODOS ? vig0.de : key,
+      vAte = vig0 && vig0.de !== vig0.ate && vig0.de !== TODOS ? vig0.ate || '' : '',
       L = orcBase(id, key);
+    const mesesOpc = sel => {
+      const ini = keyAdd(curKey(), -6),
+        ks = [];
+      for (let i = 0; i < 43; i++) ks.push(keyAdd(ini, i));
+      [vDe, vAte].forEach(k => k && !ks.includes(k) && ks.push(k));
+      return ks.sort().map(k => `<option value="${k}" ${k === sel ? 'selected' : ''}>${mesAno(k)}</option>`).join('');
+    };
     const carry = orcCarry(id, key),
-      atalhos = [
-        sug && sug.a3 > 0 ? ['Média', Math.ceil(sug.a3 / 10) * 10] : null,
-        sug && sug.v1 > 0 ? ['Mês passado', Math.ceil(sug.v1 / 10) * 10] : null,
-        v0 > 0 ? ['Atual', Math.ceil(v0 / 10) * 10] : null
-      ]
-        .filter(Boolean)
-        .filter((a, i, l) => l.findIndex(b => b[1] === a[1]) === i),
+      fxK = k => fixoMes(k)[id] || 0,
+      varK = k => Math.max(0, (gastoMes(k)[id] || 0) - (fxK(k) - (comprometidoMes(k)[id] || 0))),
+      fd = firstDate().slice(0, 7),
+      ant = [1, 2, 3].map(n => keyAdd(key, -n)).filter(k => k >= fd),
+      mediaVar = ant.length ? ant.reduce((t, k) => t + varK(k), 0) / ant.length : 0,
+      fixos = fxK(key),
+      r10 = x => Math.ceil(x / 10) * 10,
+      atalhosDe = m =>
+        (m === 'var'
+          ? [
+              mediaVar > 0 ? ['Realista', r10(mediaVar)] : null,
+              varK(keyAdd(key, -1)) > 0 ? ['Mês passado', r10(varK(keyAdd(key, -1)))] : null,
+              varK(key) > 0 ? ['Atual', r10(varK(key))] : null
+            ]
+          : [
+              fixos > 0 && mediaVar > 0 ? ['Realista', r10(fixos + mediaVar)] : null,
+              sug && sug.a3 > 0 ? ['Média', r10(sug.a3)] : null,
+              sug && sug.v1 > 0 ? ['Mês passado', r10(sug.v1)] : null,
+              v0 > 0 ? ['Atual', r10(v0)] : null
+            ]
+        )
+          .filter(Boolean)
+          .filter((x, i, l) => l.findIndex(y => y[1] === x[1]) === i),
+      chipsAt = m =>
+        atalhosDe(m)
+          .map(([n, v]) => `<button type="button" class="chip" data-lv="${v}">${n} ${brl(v).replace(',00', '')}</button>`)
+          .join(''),
+      temFixo = pro && (fixos > 0 || modo === 'var'),
       abre = ov || !!(orcx().roll && orcx().roll[id]);
     sheet(`<h3>${esc(c.nome)}<button data-act="close">×</button></h3>
-    <p class="small muted" style="margin:0 0 10px">Gasto em ${mn}: <b>${brl(v0)}</b>${L ? ` · limite ${brl(L)}${carry ? ` + ${brl(carry)} de sobra` : ''}` : ' · sem limite'}</p>
-    <div class="field"><label>Limite mensal</label><div class="lim-r"><button type="button" class="lim-b" id="lm-m" aria-label="Diminuir">−</button><input class="amount" id="lm-v" inputmode="decimal" placeholder="Sem limite" value="${L ? String(L).replace('.', ',') : ''}"><button type="button" class="lim-b" id="lm-p" aria-label="Aumentar">+</button></div></div>
-    ${atalhos.length ? `<div class="chips" style="flex-wrap:wrap;margin-bottom:12px">${atalhos.map(([n, v]) => `<button type="button" class="chip" data-lv="${v}">${n} ${brl(v).replace(',00', '')}</button>`).join('')}</div>` : ''}
+    <p class="small muted" style="margin:0 0 10px">Gasto em ${mn}: <b>${brl(v0)}</b>${L ? ` · limite ${brl(L)}${carry ? ` + ${brl(carry)} de sobra` : ''}` : ' · sem limite'}${vig0 && vig0.de !== '0000-01' ? ` · vale ${vig0.de === vig0.ate ? 'só em ' + mesAno(vig0.de) : 'desde ' + mesAno(vig0.de) + (vig0.ate ? ' até ' + mesAno(vig0.ate) : '')}` : ''}</p>
+    ${temFixo ? `<div class="chips" style="margin-bottom:10px"><button type="button" class="chip ${modo === 'total' ? 'on' : ''}" data-modo="total">Limite total</button><button type="button" class="chip ${modo === 'var' ? 'on' : ''}" data-modo="var">Fixas + variável</button></div>` : ''}
+    <div class="field"><label id="lm-lb">${modo === 'var' ? 'Parte variável (além das fixas e parcelas)' : 'Limite mensal'}</label><div class="lim-r"><button type="button" class="lim-b" id="lm-m" aria-label="Diminuir">−</button><input class="amount" id="lm-v" inputmode="decimal" placeholder="Sem limite" value="${modo === 'var' ? String(vig0.v || 0).replace('.', ',') : L ? String(L).replace('.', ',') : ''}"><button type="button" class="lim-b" id="lm-p" aria-label="Aumentar">+</button></div></div>
+    <div id="lm-fx" class="small" style="margin:-4px 0 10px"></div>
+    <div id="lm-at" class="chips" style="flex-wrap:wrap;margin-bottom:12px">${chipsAt(modo)}</div>
+    ${
+      pro
+        ? `<div class="field" style="margin-bottom:10px"><label>Vale para</label><div class="chips" style="flex-wrap:wrap"><button type="button" class="chip ${escopo === 'base' ? 'on' : ''}" data-esc="base">Todos os meses</button><button type="button" class="chip ${escopo === 'desde' ? 'on' : ''}" data-esc="desde">A partir de…</button><button type="button" class="chip ${escopo === 'mes' ? 'on' : ''}" data-esc="mes">Só em ${mn}</button></div>
+    <div id="lm-per" style="display:${escopo === 'desde' ? 'flex' : 'none'};gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px"><label class="small">De <select id="lm-de">${mesesOpc(vDe)}</select></label><label class="small">até <select id="lm-ate"><option value="">sem data final</option>${mesesOpc(vAte)}</select></label></div></div>`
+        : ''
+    }
     <details class="lm-mais" ${abre ? 'open' : ''} style="margin:0 0 12px"><summary class="small" style="cursor:pointer;color:var(--teal,#0f7c86);padding:6px 0">Mais opções</summary>
     ${
       pro
-        ? `<div class="chips" style="margin:6px 0 10px"><button type="button" class="chip ${escopo === 'base' ? 'on' : ''}" data-esc="base">Todos os meses</button><button type="button" class="chip ${escopo === 'mes' ? 'on' : ''}" data-esc="mes">Só em ${mn}</button></div>
-    <label class="check" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="lm-roll" ${orcx().roll && orcx().roll[id] ? 'checked' : ''}><span class="small">Acumular a sobra para o mês seguinte</span></label>
+        ? `    <label class="check" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="lm-roll" ${orcx().roll && orcx().roll[id] ? 'checked' : ''}><span class="small">Acumular a sobra para o mês seguinte</span></label>
     <button type="button" class="btn ghost sm" id="lm-mv" style="width:100%;margin-bottom:8px">Mover limite de outra categoria</button>`
         : `<button type="button" class="btn ghost sm" data-act="orcpro" style="width:100%;margin:6px 0 8px">Limite só de um mês, sobra acumulada e mais <small class="pro">PRO</small></button>`
     }
     <button class="btn ghost sm" data-act="limitx" data-id="${id}" style="width:100%">Editar categoria (nome, ícone, grupo)</button></details>
     <div class="actions"><button class="btn" id="lm-ok" style="width:100%">Salvar</button></div>
-    ${db.budgets[id] || ov ? `<div style="text-align:center;margin-top:8px"><a class="small" id="lm-x" role="button" style="cursor:pointer">${ov ? 'Voltar ao limite padrão' : 'Remover limite'}</a></div>` : ''}`);
+    ${db.budgets[id] || ov || vig0 ? `<div style="text-align:center;margin-top:8px"><a class="small" id="lm-x" role="button" style="cursor:pointer">${ov || vig0 ? 'Remover este período' : 'Remover limite'}</a></div>` : ''}`);
     const inp = $('#lm-v'),
       lido = () => {
         const x = num(inp.value);
         return isNaN(x) ? 0 : x;
       },
       passo = () => (lido() >= 1000 ? 100 : 50),
-      poe = x => (inp.value = x > 0 ? String(Math.round(x * 100) / 100).replace('.', ',') : '');
+      poe = x => {
+        inp.value = x > 0 ? String(Math.round(x * 100) / 100).replace('.', ',') : '';
+        desenha();
+      },
+      desenha = () => {
+        const x = lido(),
+          el = $('#lm-fx');
+        if (modo === 'var')
+          el.innerHTML = `Fixas e parcelas de ${mn}: <b>${brl(fixos)}</b> + variável <b>${brl(x)}</b> = limite de <b>${brl(fixos + x)}</b>. As fixas se ajustam sozinhas a cada mês.`;
+        else if (fixos > 0)
+          el.innerHTML =
+            x >= fixos
+              ? `Já comprometido em fixas e parcelas: <b>${brl(fixos)}</b>. Sobram <b>${brl(x - fixos)}</b> para o variável.`
+              : `<span class="neg">O limite é menor que as fixas e parcelas de ${mn} (${brl(fixos)}): já nasce estourado.</span>`;
+        else el.textContent = '';
+      },
+      bindAt = () => document.querySelectorAll('[data-lv]').forEach(b => (b.onclick = () => poe(+b.dataset.lv)));
     $('#lm-m').onclick = () => poe(Math.max(0, lido() - passo()));
     $('#lm-p').onclick = () => poe(lido() + passo());
-    document.querySelectorAll('[data-lv]').forEach(b => (b.onclick = () => poe(+b.dataset.lv)));
+    bindAt();
+    inp.addEventListener('input', desenha);
+    document.querySelectorAll('[data-modo]').forEach(
+      b =>
+        (b.onclick = () => {
+          if (b.dataset.modo === modo) return;
+          const x = lido();
+          modo = b.dataset.modo;
+          document.querySelectorAll('[data-modo]').forEach(o => o.classList.toggle('on', o === b));
+          $('#lm-lb').textContent = modo === 'var' ? 'Parte variável (além das fixas e parcelas)' : 'Limite mensal';
+          $('#lm-at').innerHTML = chipsAt(modo);
+          bindAt();
+          poe(modo === 'var' ? Math.max(0, x - fixos) : x + fixos);
+        })
+    );
+    desenha();
     document.querySelectorAll('[data-esc]').forEach(
       b =>
         (b.onclick = () => {
           escopo = b.dataset.esc;
           document.querySelectorAll('[data-esc]').forEach(o => o.classList.toggle('on', o === b));
+          const per = $('#lm-per');
+          if (per) per.style.display = escopo === 'desde' ? 'flex' : 'none';
         })
     );
     const fim = () => {
@@ -12738,22 +12854,35 @@
         if ($('#lm-roll').checked) o.roll[id] = true;
         else delete o.roll[id];
       }
-      if (pro && escopo === 'mes') mesOv()[id] = x > 0 ? x : 0;
-      else {
+      let aviso = 'Limite salvo';
+      if (pro && (escopo !== 'base' || modo === 'var')) {
+        const todos = escopo === 'base',
+          de = todos ? TODOS : escopo === 'mes' ? key : $('#lm-de').value,
+          ate = todos ? null : escopo === 'mes' ? key : $('#lm-ate').value || null;
+        if (ate && ate < de) return toast('O mês final precisa ser depois do inicial');
+        vigSet(id, { de, ate, v: x > 0 ? x : 0, modo });
+        aviso = todos
+          ? 'Limite salvo'
+          : escopo === 'mes'
+            ? `Limite de ${mn} salvo`
+            : `Limite salvo a partir de ${mesAno(de)}${ate ? ' até ' + mesAno(ate) : ''}`;
+      } else {
         limpaOv();
+        if (orcx().vig) delete orcx().vig[id];
         if (x > 0) db.budgets[id] = x;
         else delete db.budgets[id];
       }
       fim();
-      toast(x > 0 ? (escopo === 'mes' && pro ? `Limite de ${mn} salvo` : 'Limite salvo') : 'Limite removido');
+      toast(x > 0 ? aviso : 'Limite removido');
     };
     const rx = $('#lm-x');
     if (rx)
       rx.onclick = () => {
         if (ov) limpaOv();
+        else if (vig0) vigRemove(id, vig0);
         else delete db.budgets[id];
         fim();
-        toast(ov ? 'Voltou ao limite padrão' : 'Limite removido');
+        toast(ov || vig0 ? 'Período removido' : 'Limite removido');
       };
     const mv = $('#lm-mv');
     if (mv) mv.onclick = () => moverSheet(id);

@@ -1,7 +1,10 @@
   /* ---------- Teto de gastos: quanto cortar, onde e em quantos meses ---------- */
   /** o que já está comprometido no mês por categoria: contas fixas, parcelas de dívida, de cartão e de compras parceladas */
   const ehFixo = t => !!(t.rec || t.divida || t.parc || t.recq || (t.parcela && t.n > 1 && !t.sintetico));
+  let _fxm = { v: -1, m: {} };
   function fixoMes(key) {
+    if (_fxm.v !== ver) _fxm = { v: ver, m: {} };
+    if (_fxm.m[key]) return _fxm.m[key];
     const o = {};
     allTx().forEach(t => {
       if (!isFlux(t) || t.valor >= 0 || t.data.slice(0, 7) !== key) return;
@@ -11,7 +14,7 @@
     });
     const cm = comprometidoMes(key);
     Object.keys(cm).forEach(c => (o[c] = (o[c] || 0) + cm[c]));
-    return o;
+    return (_fxm.m[key] = o);
   }
   function tetoPlano(T, N, trava) {
     const c0 = curKey(),
