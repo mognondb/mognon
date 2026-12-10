@@ -361,3 +361,30 @@ test('checagem de dados acha vínculos quebrados e solta os que podem ser corrig
   assert.deepEqual(erros, []);
   await c.close();
 });
+
+test('apagar orçamento remove todos os limites para refazer do zero', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  p.on('dialog', d => d.accept());
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.click('#fab'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[data-act=quick][data-tipo=out]').click()); await p.waitForTimeout(400);
+  await p.fill('#f-val', '10'); await p.fill('#f-desc', 'Café');
+  await p.click('#sheet .btn:not(.ghost):not(.sm)'); await p.waitForTimeout(500);
+  await p.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('cm-financas-proto-v4'));
+    db.budgets = { mercado: 800, lazer: 200 }; db.prefs.orcPes = { comum: 100 }; db.prefs.orcOff = false;
+    localStorage.setItem('cm-financas-proto-v4', JSON.stringify(db));
+  });
+  await p.reload(); await p.waitForTimeout(900);
+  await p.evaluate(() => document.querySelector('[data-act=tab][data-tab=plan]').click()); await p.waitForTimeout(500);
+  await p.evaluate(() => document.querySelector('[data-act=orcapagar]').click()); await p.waitForTimeout(500);
+  const r = await p.evaluate(() => { const db = JSON.parse(localStorage.getItem('cm-financas-proto-v4')); return { n: Object.keys(db.budgets).length, pes: Object.keys(db.prefs.orcPes || {}).length }; });
+  assert.equal(r.n, 0); assert.equal(r.pes, 0);
+  assert.match(await p.evaluate(() => document.querySelector('#view').innerText), /Monte seu orçamento/);
+  assert.deepEqual(erros, []);
+  await c.close();
+});
