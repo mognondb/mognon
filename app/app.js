@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 150; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 153; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -12642,15 +12642,17 @@
         .filter(t => t.valor < 0 && t.cat === id)
         .sort((x, y) => x.data.localeCompare(y.data)),
       gasto = gastoMes(key)[id] || 0,
-      totFixo = fixos.reduce((s, t) => s - eff(t), 0) + pend.reduce((s, t) => s - t.valor, 0),
+      jaFixo = fixos.reduce((s, t) => s - eff(t), 0),
+      aVencer = pend.reduce((s, t) => s - t.valor, 0),
       pc = L ? (gasto / L) * 100 : 0;
     const pendRow = t =>
       `<div class="item" style="cursor:default"><div class="mid"><b>${esc(t.desc)}</b><span>Previsto · vence ${fmtD(t.data)}</span></div><b>−${brl(-t.valor)}</b></div>`;
     sheet(`<h3>${esc(c.nome)}<button data-act="close">×</button></h3>
     <div class="card" style="padding:12px 14px"><div class="small muted">${mn}</div><div class="numbig">${brl(gasto)}${L ? ` <span class="small muted">de ${brl(L)}</span>` : ''}</div>
       ${L ? `<div class="bar thin" style="margin-top:8px"><i class="${gasto > L ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div><div class="small ${gasto > L ? 'neg' : ''}" style="margin-top:6px">${gasto > L ? `Passou ${brl(gasto - L)}` : `Restam ${brl(L - gasto)}`}</div>` : '<div class="small muted" style="margin-top:6px">Sem limite neste mês.</div>'}
-      ${totFixo > 0 ? `<div class="small" style="margin-top:6px"><b>${brl(totFixo)}</b> comprometidos em parcelas e contas fixas${L ? ` (${Math.round((totFixo / L) * 100)}% do limite)` : ''}.</div>` : ''}</div>
-    ${fixos.length || pend.length ? `<h4 style="margin:14px 0 4px">Parcelas e contas fixas</h4><div class="mlist">${fixos.map(txItem).join('')}${pend.map(pendRow).join('')}</div>` : ''}
+      ${jaFixo > 0 ? `<div class="small" style="margin-top:6px"><b>${brl(jaFixo)}</b> desse gasto vêm de parcelas e contas fixas${L ? ` (${Math.round((jaFixo / L) * 100)}% do limite)` : ''}.</div>` : ''}
+      ${aVencer > 0 ? `<div class="small muted" style="margin-top:4px">Ainda vão vencer <b>${brl(aVencer)}</b> em parcelas e contas fixas${L ? `: o mês fecharia em ${brl(gasto + aVencer)}` : ''}.</div>` : ''}</div>
+    ${fixos.length || pend.length ? `<h4 style="margin:14px 0 4px">Parcelas e contas fixas${pend.length ? ' (inclui as que ainda vão vencer)' : ''}</h4><div class="mlist">${fixos.map(txItem).join('')}${pend.map(pendRow).join('')}</div>` : ''}
     <h4 style="margin:14px 0 4px">${outros.length ? `Lançamentos (${outros.length})` : 'Lançamentos'}</h4>
     ${outros.length ? `<div class="mlist">${outros.map(txItem).join('')}</div>` : '<div class="empty">Nenhum outro lançamento nesta categoria no mês.</div>'}
     <div class="actions" style="margin-top:12px"><button class="btn" data-act="limit" data-id="${id}">Editar limite</button></div>`);
@@ -12672,23 +12674,28 @@
       L = orcBase(id, key);
     const carry = orcCarry(id, key),
       atalhos = [
-        sug && sug.a3 > 0 ? ['Média de 3 meses', Math.ceil(sug.a3 / 10) * 10] : null,
-        sug && sug.v1 > 0 ? ['Último mês', Math.ceil(sug.v1 / 10) * 10] : null,
-        v0 > 0 ? ['Gasto atual', Math.ceil(v0 / 10) * 10] : null
-      ].filter(Boolean);
+        sug && sug.a3 > 0 ? ['Média', Math.ceil(sug.a3 / 10) * 10] : null,
+        sug && sug.v1 > 0 ? ['Mês passado', Math.ceil(sug.v1 / 10) * 10] : null,
+        v0 > 0 ? ['Atual', Math.ceil(v0 / 10) * 10] : null
+      ]
+        .filter(Boolean)
+        .filter((a, i, l) => l.findIndex(b => b[1] === a[1]) === i),
+      abre = ov || !!(orcx().roll && orcx().roll[id]);
     sheet(`<h3>${esc(c.nome)}<button data-act="close">×</button></h3>
     <p class="small muted" style="margin:0 0 10px">Gasto em ${mn}: <b>${brl(v0)}</b>${L ? ` · limite ${brl(L)}${carry ? ` + ${brl(carry)} de sobra` : ''}` : ' · sem limite'}</p>
     <div class="field"><label>Limite mensal</label><div class="lim-r"><button type="button" class="lim-b" id="lm-m" aria-label="Diminuir">−</button><input class="amount" id="lm-v" inputmode="decimal" placeholder="Sem limite" value="${L ? String(L).replace('.', ',') : ''}"><button type="button" class="lim-b" id="lm-p" aria-label="Aumentar">+</button></div></div>
-    ${atalhos.length ? `<div class="chips" style="flex-wrap:wrap;margin-bottom:12px">${atalhos.map(([n, v]) => `<button type="button" class="chip" data-lv="${v}">${n} · ${brl(v)}</button>`).join('')}</div>` : ''}
+    ${atalhos.length ? `<div class="chips" style="flex-wrap:wrap;margin-bottom:12px">${atalhos.map(([n, v]) => `<button type="button" class="chip" data-lv="${v}">${n} ${brl(v).replace(',00', '')}</button>`).join('')}</div>` : ''}
+    <details class="lm-mais" ${abre ? 'open' : ''} style="margin:0 0 12px"><summary class="small" style="cursor:pointer;color:var(--teal,#0f7c86);padding:6px 0">Mais opções</summary>
     ${
       pro
-        ? `<div class="chips" style="margin-bottom:10px"><button type="button" class="chip ${escopo === 'base' ? 'on' : ''}" data-esc="base">Todos os meses</button><button type="button" class="chip ${escopo === 'mes' ? 'on' : ''}" data-esc="mes">Só em ${mn}</button></div>
+        ? `<div class="chips" style="margin:6px 0 10px"><button type="button" class="chip ${escopo === 'base' ? 'on' : ''}" data-esc="base">Todos os meses</button><button type="button" class="chip ${escopo === 'mes' ? 'on' : ''}" data-esc="mes">Só em ${mn}</button></div>
     <label class="check" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="lm-roll" ${orcx().roll && orcx().roll[id] ? 'checked' : ''}><span class="small">Acumular a sobra para o mês seguinte</span></label>
     <button type="button" class="btn ghost sm" id="lm-mv" style="width:100%;margin-bottom:8px">Mover limite de outra categoria</button>`
-        : `<button type="button" class="btn ghost sm" data-act="orcpro" style="width:100%;margin-bottom:8px">Limite só de um mês, sobra acumulada e mais <small class="pro">PRO</small></button>`
+        : `<button type="button" class="btn ghost sm" data-act="orcpro" style="width:100%;margin:6px 0 8px">Limite só de um mês, sobra acumulada e mais <small class="pro">PRO</small></button>`
     }
-    <div class="actions">${db.budgets[id] || ov ? `<button class="btn ghost" id="lm-x">${ov ? 'Voltar ao padrão' : 'Sem limite'}</button>` : ''}<button class="btn" id="lm-ok">Salvar</button></div>
-    <button class="btn ghost sm" data-act="limitx" data-id="${id}" style="width:100%;margin-top:8px">Editar categoria (nome, ícone, grupo)</button>`);
+    <button class="btn ghost sm" data-act="limitx" data-id="${id}" style="width:100%">Editar categoria (nome, ícone, grupo)</button></details>
+    <div class="actions"><button class="btn" id="lm-ok" style="width:100%">Salvar</button></div>
+    ${db.budgets[id] || ov ? `<div style="text-align:center;margin-top:8px"><a class="small" id="lm-x" role="button" style="cursor:pointer">${ov ? 'Voltar ao limite padrão' : 'Remover limite'}</a></div>` : ''}`);
     const inp = $('#lm-v'),
       lido = () => {
         const x = num(inp.value);
