@@ -5,7 +5,7 @@
   const MORE_GRUPOS = [
     ['Meu dinheiro', ['rel', 'pat', 'saude', 'ir']],
     ['Dia a dia', ['ritmo', 'assin', 'saldia', 'acerto', 'lista']],
-    ['Organizar', ['cats', 'regras', 'notif', 'import']],
+    ['Organizar', ['cats', 'regras', 'notif', 'import', 'checagem']],
     ['Casa e família', ['pessoas', 'casa']],
     ['Meu negócio', ['mei', 'biz']],
     ['Com a CM', ['cm', 'plano', 'clientes']],
@@ -14,7 +14,7 @@
   const MORE_DEMO = ['histsim', 'reset'];
   const MORE_IC = {
     ritmo: 'cal', rel: 'chart', pat: 'wallet', saude: 'heart', ir: 'ir', assin: 'repeat', saldia: 'cal', acerto: 'swap', lista: 'cart',
-    cats: 'tag', regras: 'sliders', notif: 'bell', import: 'upload', pessoas: 'people', casa: 'home', mei: 'brief', biz: 'link',
+    checagem: 'heart', cats: 'tag', regras: 'sliders', notif: 'bell', import: 'upload', pessoas: 'people', casa: 'home', mei: 'brief', biz: 'link',
     cm: 'chat', plano: 'star', clientes: 'people', conta: 'user', updcheck: 'refresh', seg: 'lock', install: 'phone'
   };
   const MORE_SUB = {
