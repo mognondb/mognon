@@ -424,3 +424,102 @@ test('no detalhe da categoria, uma conta prevista pode ser aberta e excluída', 
   assert.deepEqual(erros, []);
   await c.close();
 });
+
+test('limite pode valer a partir de um mês (com fim opcional) e os períodos se recortam', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.click('#fab'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[data-act=quick][data-tipo=out]').click()); await p.waitForTimeout(400);
+  await p.fill('#f-val', '10'); await p.fill('#f-desc', 'Café');
+  await p.click('#sheet .btn:not(.ghost):not(.sm)'); await p.waitForTimeout(500);
+  await p.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('cm-financas-proto-v4'));
+    db.budgets.moradia = 1000; db.prefs.orcOff = false;
+    localStorage.setItem('cm-financas-proto-v4', JSON.stringify(db));
+  });
+  await p.reload(); await p.waitForTimeout(900);
+  const abre = async () => {
+    await p.evaluate(() => document.querySelector('[data-act=tab][data-tab=plan]').click()); await p.waitForTimeout(400);
+    await p.evaluate(() => document.querySelector('.orc-r[data-id=moradia]').click()); await p.waitForTimeout(400);
+    await p.evaluate(() => document.querySelector('#sheet [data-act=limit]').click()); await p.waitForTimeout(400);
+  };
+  const ks = await p.evaluate(() => { const d = new Date(), f = x => x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0'); const n = new Date(d.getFullYear(), d.getMonth() + 1, 1); return [f(d), f(n)]; });
+  // 1) a partir do mês que vem, 1500
+  await abre();
+  await p.evaluate(() => document.querySelector('[data-esc=desde]').click());
+  await p.selectOption('#lm-de', ks[1]);
+  await p.fill('#lm-v', '1500');
+  await p.evaluate(() => document.querySelector('#lm-ok').click()); await p.waitForTimeout(500);
+  let vig = await p.evaluate(() => JSON.parse(localStorage.getItem('cm-financas-proto-v4')).prefs.orcx.vig.moradia);
+  assert.deepEqual(vig.map(e => [e.de, e.ate, e.v]), [[ks[1], null, 1500]]);
+  // o mês atual continua com o padrão (1000)
+  await abre();
+  assert.equal(await p.inputValue('#lm-v'), '1000');
+  // 2) só neste mês, 900: convive com o período futuro
+  await p.evaluate(() => document.querySelector('[data-esc=mes]').click());
+  await p.fill('#lm-v', '900');
+  await p.evaluate(() => document.querySelector('#lm-ok').click()); await p.waitForTimeout(500);
+  vig = await p.evaluate(() => JSON.parse(localStorage.getItem('cm-financas-proto-v4')).prefs.orcx.vig.moradia);
+  assert.deepEqual(vig.map(e => [e.de, e.ate, e.v]), [[ks[0], ks[0], 900], [ks[1], null, 1500]]);
+  // 3) com fim: de mês que vem até o mesmo mês recorta o período aberto
+  await abre();
+  await p.evaluate(() => document.querySelector('[data-esc=desde]').click());
+  await p.selectOption('#lm-de', ks[1]); await p.selectOption('#lm-ate', ks[1]);
+  await p.fill('#lm-v', '1200');
+  await p.evaluate(() => document.querySelector('#lm-ok').click()); await p.waitForTimeout(500);
+  vig = await p.evaluate(() => JSON.parse(localStorage.getItem('cm-financas-proto-v4')).prefs.orcx.vig.moradia);
+  assert.deepEqual(vig.map(e => [e.de, e.ate, e.v]).filter(x => x[0] >= ks[1]), [[ks[1], ks[1], 1200]].concat(vig.length > 2 ? [[vig[2].de, null, 1500]] : []));
+  assert.deepEqual(erros, []);
+  await c.close();
+});
+
+test('limite "fixas + variável": o total acompanha as contas fixas e parcelas do mês', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.click('#fab'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[data-act=quick][data-tipo=out]').click()); await p.waitForTimeout(400);
+  await p.fill('#f-val', '10'); await p.fill('#f-desc', 'Café');
+  await p.click('#sheet .btn:not(.ghost):not(.sm)'); await p.waitForTimeout(500);
+  const semear = extra => p.evaluate(extra => {
+    const db = JSON.parse(localStorage.getItem('cm-financas-proto-v4')), hoje = new Date().toISOString().slice(0, 10);
+    if (!db.recorr.some(r => r.id === 'fx1')) {
+      db.recorr = db.recorr.filter(r => r.cat !== 'moradia');
+      db.recorr.push({ id: 'fx1', nome: 'Aluguel fx', tipo: 'out', valor: 1214, dia: 28, cat: 'moradia', conta: db.accounts[0].id, inicio: hoje.slice(0, 7), fim: null, variavel: false });
+      db.budgets.moradia = 1000; db.prefs.orcOff = false;
+    }
+    if (extra) db.recorr.push({ id: 'fx2', nome: 'Condomínio fx', tipo: 'out', valor: 300, dia: 20, cat: 'moradia', conta: db.accounts[0].id, inicio: hoje.slice(0, 7), fim: null, variavel: false });
+    localStorage.setItem('cm-financas-proto-v4', JSON.stringify(db));
+  }, extra);
+  await semear(false);
+  await p.reload(); await p.waitForTimeout(900);
+  await p.evaluate(() => document.querySelector('[data-act=tab][data-tab=plan]').click()); await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelector('.orc-r[data-id=moradia]').click()); await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelector('#sheet [data-act=limit]').click()); await p.waitForTimeout(400);
+  // limite total abaixo das fixas: avisa
+  assert.match(await p.evaluate(() => document.querySelector('#lm-fx').innerText), /menor que as fixas/);
+  await p.evaluate(() => document.querySelector('[data-modo=var]').click());
+  await p.fill('#lm-v', '500');
+  await p.evaluate(() => document.querySelector('#lm-v').dispatchEvent(new Event('input')));
+  const fxTxt = await p.evaluate(() => document.querySelector('#lm-fx').innerText);
+  assert.match(fxTxt, /Fixas e parcelas de .*\+ variável R\$\s*500,00 = limite de/);
+  const brn = t => +t.replace(/\./g, '').replace(',', '.');
+  const limTxt = async () => brn((await p.evaluate(() => document.querySelector('.orc-r[data-id=moradia]').innerText)).match(/\/\s*R\$\s*([\d.]+,\d\d)/)[1]);
+  const lim0 = brn(fxTxt.match(/limite de R\$\s*([\d.]+,\d\d)/)[1]);
+  await p.evaluate(() => document.querySelector('#lm-ok').click()); await p.waitForTimeout(500);
+  assert.equal(await limTxt(), lim0);
+  // entra outra conta fixa na categoria: o limite acompanha sozinho
+  await semear(true);
+  await p.reload(); await p.waitForTimeout(900);
+  await p.evaluate(() => document.querySelector('[data-act=tab][data-tab=plan]').click()); await p.waitForTimeout(400);
+  assert.equal(await limTxt(), lim0 + 300);
+  assert.deepEqual(erros, []);
+  await c.close();
+});
