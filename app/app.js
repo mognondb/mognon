@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 152; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 153; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -12642,15 +12642,17 @@
         .filter(t => t.valor < 0 && t.cat === id)
         .sort((x, y) => x.data.localeCompare(y.data)),
       gasto = gastoMes(key)[id] || 0,
-      totFixo = fixos.reduce((s, t) => s - eff(t), 0) + pend.reduce((s, t) => s - t.valor, 0),
+      jaFixo = fixos.reduce((s, t) => s - eff(t), 0),
+      aVencer = pend.reduce((s, t) => s - t.valor, 0),
       pc = L ? (gasto / L) * 100 : 0;
     const pendRow = t =>
       `<div class="item" style="cursor:default"><div class="mid"><b>${esc(t.desc)}</b><span>Previsto · vence ${fmtD(t.data)}</span></div><b>−${brl(-t.valor)}</b></div>`;
     sheet(`<h3>${esc(c.nome)}<button data-act="close">×</button></h3>
     <div class="card" style="padding:12px 14px"><div class="small muted">${mn}</div><div class="numbig">${brl(gasto)}${L ? ` <span class="small muted">de ${brl(L)}</span>` : ''}</div>
       ${L ? `<div class="bar thin" style="margin-top:8px"><i class="${gasto > L ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div><div class="small ${gasto > L ? 'neg' : ''}" style="margin-top:6px">${gasto > L ? `Passou ${brl(gasto - L)}` : `Restam ${brl(L - gasto)}`}</div>` : '<div class="small muted" style="margin-top:6px">Sem limite neste mês.</div>'}
-      ${totFixo > 0 ? `<div class="small" style="margin-top:6px"><b>${brl(totFixo)}</b> comprometidos em parcelas e contas fixas${L ? ` (${Math.round((totFixo / L) * 100)}% do limite)` : ''}.</div>` : ''}</div>
-    ${fixos.length || pend.length ? `<h4 style="margin:14px 0 4px">Parcelas e contas fixas</h4><div class="mlist">${fixos.map(txItem).join('')}${pend.map(pendRow).join('')}</div>` : ''}
+      ${jaFixo > 0 ? `<div class="small" style="margin-top:6px"><b>${brl(jaFixo)}</b> desse gasto vêm de parcelas e contas fixas${L ? ` (${Math.round((jaFixo / L) * 100)}% do limite)` : ''}.</div>` : ''}
+      ${aVencer > 0 ? `<div class="small muted" style="margin-top:4px">Ainda vão vencer <b>${brl(aVencer)}</b> em parcelas e contas fixas${L ? `: o mês fecharia em ${brl(gasto + aVencer)}` : ''}.</div>` : ''}</div>
+    ${fixos.length || pend.length ? `<h4 style="margin:14px 0 4px">Parcelas e contas fixas${pend.length ? ' (inclui as que ainda vão vencer)' : ''}</h4><div class="mlist">${fixos.map(txItem).join('')}${pend.map(pendRow).join('')}</div>` : ''}
     <h4 style="margin:14px 0 4px">${outros.length ? `Lançamentos (${outros.length})` : 'Lançamentos'}</h4>
     ${outros.length ? `<div class="mlist">${outros.map(txItem).join('')}</div>` : '<div class="empty">Nenhum outro lançamento nesta categoria no mês.</div>'}
     <div class="actions" style="margin-top:12px"><button class="btn" data-act="limit" data-id="${id}">Editar limite</button></div>`);
