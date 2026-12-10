@@ -392,3 +392,35 @@ test('apagar orçamento remove todos os limites para refazer do zero', async () 
   assert.deepEqual(erros, []);
   await c.close();
 });
+
+test('no detalhe da categoria, uma conta prevista pode ser aberta e excluída', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  p.on('dialog', d => d.accept());
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.click('#fab'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[data-act=quick][data-tipo=out]').click()); await p.waitForTimeout(400);
+  await p.fill('#f-val', '10'); await p.fill('#f-desc', 'Café');
+  await p.click('#sheet .btn:not(.ghost):not(.sm)'); await p.waitForTimeout(500);
+  await p.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('cm-financas-proto-v4')), hoje = new Date().toISOString().slice(0, 10);
+    db.recorr = db.recorr.filter(r => r.cat !== 'moradia');
+    const rr = { nome: 'Aluguel teste', tipo: 'out', valor: 1214, dia: 28, cat: 'moradia', conta: db.accounts[0].id, inicio: hoje.slice(0, 7), fim: null, variavel: false };
+    db.recorr.push({ id: 'al1', ...rr }, { id: 'al2', ...rr });
+    db.budgets.moradia = 2430;
+    localStorage.setItem('cm-financas-proto-v4', JSON.stringify(db));
+  });
+  await p.reload(); await p.waitForTimeout(900);
+  await p.evaluate(() => document.querySelector('[data-act=tab][data-tab=plan]').click()); await p.waitForTimeout(500);
+  await p.evaluate(() => document.querySelector('.orc-r[data-id=moradia]').click()); await p.waitForTimeout(500);
+  assert.equal(await p.locator('#sheet [data-act=editrec]').count(), 2);
+  await p.evaluate(() => document.querySelector('#sheet [data-act=editrec]').click()); await p.waitForTimeout(500);
+  await p.evaluate(() => document.querySelector('#r-del').click()); await p.waitForTimeout(500);
+  const n = await p.evaluate(() => JSON.parse(localStorage.getItem('cm-financas-proto-v4')).recorr.filter(r => r.nome === 'Aluguel teste').length);
+  assert.equal(n, 1);
+  assert.deepEqual(erros, []);
+  await c.close();
+});

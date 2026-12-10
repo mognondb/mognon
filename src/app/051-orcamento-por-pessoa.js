@@ -71,7 +71,7 @@
       outros = reais.filter(t => !ehFixo(t)),
       pend = occsValidas(key)
         .filter(o => !o.real)
-        .map(occPseudo)
+        .map(o => ({ ...occPseudo(o), orig: o.r ? o.r.id : null, div: o.d ? o.d.id : null }))
         .filter(t => t.valor < 0 && t.cat === id)
         .sort((x, y) => x.data.localeCompare(y.data)),
       gasto = gastoMes(key)[id] || 0,
@@ -79,7 +79,7 @@
       aVencer = pend.reduce((s, t) => s - t.valor, 0),
       pc = L ? (gasto / L) * 100 : 0;
     const pendRow = t =>
-      `<div class="item" style="cursor:default"><div class="mid"><b>${esc(t.desc)}</b><span>Previsto · vence ${fmtD(t.data)}</span></div><b>−${brl(-t.valor)}</b></div>`;
+      `<div class="item" data-act="${t.div ? 'editdiv' : 'editrec'}" data-id="${t.div || t.orig}" role="button" tabindex="0"><div class="mid"><b>${esc(t.desc)}</b><span>Previsto · vence ${fmtD(t.data)} · toque para editar ou excluir</span></div><b>−${brl(-t.valor)}</b></div>`;
     sheet(`<h3>${esc(c.nome)}<button data-act="close">×</button></h3>
     <div class="card" style="padding:12px 14px"><div class="small muted">${mn}</div><div class="numbig">${brl(gasto)}${L ? ` <span class="small muted">de ${brl(L)}</span>` : ''}</div>
       ${L ? `<div class="bar thin" style="margin-top:8px"><i class="${gasto > L ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div><div class="small ${gasto > L ? 'neg' : ''}" style="margin-top:6px">${gasto > L ? `Passou ${brl(gasto - L)}` : `Restam ${brl(L - gasto)}`}</div>` : '<div class="small muted" style="margin-top:6px">Sem limite neste mês.</div>'}
