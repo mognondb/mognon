@@ -334,3 +334,30 @@ test('busca filtra a lista sem recriar o campo (o foco e o cursor ficam) e os ca
   assert.deepEqual(erros, []);
   await c.close();
 });
+
+test('checagem de dados acha vínculos quebrados e solta os que podem ser corrigidos', async () => {
+  const c = await b.newContext({ ...devices['iPhone 13'] });
+  await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+  await c.addInitScript(() => localStorage.setItem('cm-financas-plano', 'pro'));
+  const p = await c.newPage(), erros = [];
+  p.on('pageerror', e => erros.push(e.message));
+  await p.goto(URL); await p.waitForTimeout(1000);
+  await p.click('#fab'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.querySelector('[data-act=quick][data-tipo=out]').click()); await p.waitForTimeout(400);
+  await p.fill('#f-val', '10'); await p.fill('#f-desc', 'Café');
+  await p.click('#sheet .btn:not(.ghost):not(.sm)'); await p.waitForTimeout(500);
+  await p.evaluate(() => {
+    const db = JSON.parse(localStorage.getItem('cm-financas-proto-v4')), hoje = new Date().toISOString().slice(0, 10);
+    db.tx.push({ id: 'orf1', data: hoje, desc: 'Lançamento órfão', valor: -50, cat: 'lazer', conta: db.accounts[0].id, rec: 'nao-existe', recMes: hoje.slice(0, 7) });
+    localStorage.setItem('cm-financas-proto-v4', JSON.stringify(db));
+  });
+  await p.reload(); await p.waitForTimeout(900);
+  await p.locator('#tabs button').last().click(); await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelector('[data-to=checagem]').click()); await p.waitForTimeout(400);
+  assert.match(await p.evaluate(() => document.body.innerText), /Lançamento órfão/);
+  await p.evaluate(() => document.querySelector('[data-act=checafix]').click()); await p.waitForTimeout(400);
+  const t = await p.evaluate(() => JSON.parse(localStorage.getItem('cm-financas-proto-v4')).tx.find(x => x.id === 'orf1'));
+  assert.equal(t.rec, undefined); assert.equal(t.recMes, undefined);
+  assert.deepEqual(erros, []);
+  await c.close();
+});

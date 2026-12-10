@@ -13,6 +13,6 @@ O CI recusa a mudança se `app/app.js` estiver fora de sincronia (`node tools/bu
 ## Como as partes se encaixam
 
 - Os arquivos são juntados **em ordem alfabética** (por isso o prefixo numérico). O resultado é uma função única `(() => { ... })()`, então todas as partes compartilham o mesmo escopo: uma função definida num arquivo pode ser usada em outro.
-- Cada arquivo corresponde a uma seção do app, que começa com um comentário `/* ---------- Título ---------- */`. O primeiro (`000-nucleo.js`) abre a função e o último (`062-acessibilidade.js`) a fecha.
+- Cada arquivo corresponde a uma seção do app, que começa com um comentário `/* ---------- Título ---------- */`. O primeiro (`000-nucleo.js`) abre a função e o último (`062-acessibilidade.js`) a fecha. Seções novas entram antes dele (por exemplo `061b-...`).
 - Para criar uma seção nova, crie um arquivo com o número que dá a ordem desejada. Uma seção que usa `const` de outra precisa vir depois dela quando o uso acontece na hora do carregamento (e não só dentro de funções chamadas depois).
 - A versão (`APP_V`) fica em `000-nucleo.js` e precisa ser igual ao `cmf-vN` do `app/sw.js`.
