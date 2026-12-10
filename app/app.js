@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 153; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 155; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -12638,7 +12638,7 @@
       outros = reais.filter(t => !ehFixo(t)),
       pend = occsValidas(key)
         .filter(o => !o.real)
-        .map(occPseudo)
+        .map(o => ({ ...occPseudo(o), orig: o.r ? o.r.id : null, div: o.d ? o.d.id : null }))
         .filter(t => t.valor < 0 && t.cat === id)
         .sort((x, y) => x.data.localeCompare(y.data)),
       gasto = gastoMes(key)[id] || 0,
@@ -12646,7 +12646,7 @@
       aVencer = pend.reduce((s, t) => s - t.valor, 0),
       pc = L ? (gasto / L) * 100 : 0;
     const pendRow = t =>
-      `<div class="item" style="cursor:default"><div class="mid"><b>${esc(t.desc)}</b><span>Previsto · vence ${fmtD(t.data)}</span></div><b>−${brl(-t.valor)}</b></div>`;
+      `<div class="item" data-act="${t.div ? 'editdiv' : 'editrec'}" data-id="${t.div || t.orig}" role="button" tabindex="0"><div class="mid"><b>${esc(t.desc)}</b><span>Previsto · vence ${fmtD(t.data)} · toque para editar ou excluir</span></div><b>−${brl(-t.valor)}</b></div>`;
     sheet(`<h3>${esc(c.nome)}<button data-act="close">×</button></h3>
     <div class="card" style="padding:12px 14px"><div class="small muted">${mn}</div><div class="numbig">${brl(gasto)}${L ? ` <span class="small muted">de ${brl(L)}</span>` : ''}</div>
       ${L ? `<div class="bar thin" style="margin-top:8px"><i class="${gasto > L ? 'over' : pc > 85 ? 'warn' : ''}" style="width:${Math.min(100, pc)}%"></i></div><div class="small ${gasto > L ? 'neg' : ''}" style="margin-top:6px">${gasto > L ? `Passou ${brl(gasto - L)}` : `Restam ${brl(L - gasto)}`}</div>` : '<div class="small muted" style="margin-top:6px">Sem limite neste mês.</div>'}
@@ -15005,26 +15005,48 @@
         visto[k] = 1;
       }
     });
+    const grupos = {};
+    db.recorr.forEach(r => {
+      const k = [r.tipo, (r.nome || '').trim().toLowerCase(), r.valor, r.dia, r.cat, r.conta, r.inicio, r.fim].join('|');
+      (grupos[k] = grupos[k] || []).push(r);
+    });
+    const usos = r => db.tx.filter(t => t.rec === r.id).length;
+    Object.values(grupos).forEach(g => {
+      if (g.length < 2) return;
+      const [fica, ...sobra] = g.slice().sort((a, b) => usos(b) - usos(a));
+      sobra.forEach(r => out.push({ r, fica, motivo: 'Conta fixa repetida: existe outra igual, e as duas contam nos Previstos e no orçamento', corrigivel: true }));
+    });
     return out;
   };
   SUBS.checagem = () => {
     const ps = checagemDados();
     const fix = ps.filter(p => p.corrigivel).length;
-    return `<h3 style="margin-bottom:6px">Checagem de dados</h3><p class="small muted" style="margin:0 0 10px">Procura lançamentos ligados por engano a contas fixas ou parcelamentos, o que pode esconder contas dos Previstos.</p>
+    return `<h3 style="margin-bottom:6px">Checagem de dados</h3><p class="small muted" style="margin:0 0 10px">Procura lançamentos ligados por engano a contas fixas ou parcelamentos e contas fixas repetidas, que podem esconder ou dobrar valores nos Previstos.</p>
     <div class="card">${
       ps.length
         ? ps
             .map(
-              p => `<div class="rg"><div class="rg-k"><b>${esc(p.t.desc)}</b> · ${fmtD(p.t.data)} · ${brl(Math.abs(p.t.valor))}<div class="small muted">${esc(p.motivo)}</div></div></div>`
+              p =>
+                p.r
+                  ? `<div class="rg"><div class="rg-k"><b>${esc(p.r.nome)}</b> · ${brl(p.r.valor)} · dia ${p.r.dia}<div class="small muted">${esc(p.motivo)}</div></div></div>`
+                  : `<div class="rg"><div class="rg-k"><b>${esc(p.t.desc)}</b> · ${fmtD(p.t.data)} · ${brl(Math.abs(p.t.valor))}<div class="small muted">${esc(p.motivo)}</div></div></div>`
             )
             .join('')
         : '<div class="empty">Tudo certo: nenhum vínculo incoerente encontrado.</div>'
-    }</div>${fix ? `<div class="actions"><button class="btn" data-act="checafix">Corrigir ${fix} ${fix > 1 ? 'itens' : 'item'}</button></div><p class="small muted">Corrigir solta o vínculo; os lançamentos continuam existindo e contando no saldo.</p>` : ''}`;
+    }</div>${fix ? `<div class="actions"><button class="btn" data-act="checafix">Corrigir ${fix} ${fix > 1 ? 'itens' : 'item'}</button></div><p class="small muted">Corrigir solta o vínculo ou remove a conta fixa repetida; os lançamentos continuam existindo e contando no saldo.</p>` : ''}`;
   };
   ACT.checafix = () => {
     let n = 0;
     checagemDados().forEach(p => {
       if (!p.corrigivel) return;
+      if (p.r) {
+        db.tx.forEach(t => {
+          if (t.rec === p.r.id) t.rec = p.fica.id;
+        });
+        db.recorr = db.recorr.filter(x => x !== p.r);
+        n++;
+        return;
+      }
       delete p.t.rec;
       delete p.t.divida;
       delete p.t.recMes;
