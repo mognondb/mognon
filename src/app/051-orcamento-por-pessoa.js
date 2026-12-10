@@ -105,23 +105,28 @@
       L = orcBase(id, key);
     const carry = orcCarry(id, key),
       atalhos = [
-        sug && sug.a3 > 0 ? ['Média de 3 meses', Math.ceil(sug.a3 / 10) * 10] : null,
-        sug && sug.v1 > 0 ? ['Último mês', Math.ceil(sug.v1 / 10) * 10] : null,
-        v0 > 0 ? ['Gasto atual', Math.ceil(v0 / 10) * 10] : null
-      ].filter(Boolean);
+        sug && sug.a3 > 0 ? ['Média', Math.ceil(sug.a3 / 10) * 10] : null,
+        sug && sug.v1 > 0 ? ['Mês passado', Math.ceil(sug.v1 / 10) * 10] : null,
+        v0 > 0 ? ['Atual', Math.ceil(v0 / 10) * 10] : null
+      ]
+        .filter(Boolean)
+        .filter((a, i, l) => l.findIndex(b => b[1] === a[1]) === i),
+      abre = ov || !!(orcx().roll && orcx().roll[id]);
     sheet(`<h3>${esc(c.nome)}<button data-act="close">×</button></h3>
     <p class="small muted" style="margin:0 0 10px">Gasto em ${mn}: <b>${brl(v0)}</b>${L ? ` · limite ${brl(L)}${carry ? ` + ${brl(carry)} de sobra` : ''}` : ' · sem limite'}</p>
     <div class="field"><label>Limite mensal</label><div class="lim-r"><button type="button" class="lim-b" id="lm-m" aria-label="Diminuir">−</button><input class="amount" id="lm-v" inputmode="decimal" placeholder="Sem limite" value="${L ? String(L).replace('.', ',') : ''}"><button type="button" class="lim-b" id="lm-p" aria-label="Aumentar">+</button></div></div>
-    ${atalhos.length ? `<div class="chips" style="flex-wrap:wrap;margin-bottom:12px">${atalhos.map(([n, v]) => `<button type="button" class="chip" data-lv="${v}">${n} · ${brl(v)}</button>`).join('')}</div>` : ''}
+    ${atalhos.length ? `<div class="chips" style="flex-wrap:wrap;margin-bottom:12px">${atalhos.map(([n, v]) => `<button type="button" class="chip" data-lv="${v}">${n} ${brl(v).replace(',00', '')}</button>`).join('')}</div>` : ''}
+    <details class="lm-mais" ${abre ? 'open' : ''} style="margin:0 0 12px"><summary class="small" style="cursor:pointer;color:var(--teal,#0f7c86);padding:6px 0">Mais opções</summary>
     ${
       pro
-        ? `<div class="chips" style="margin-bottom:10px"><button type="button" class="chip ${escopo === 'base' ? 'on' : ''}" data-esc="base">Todos os meses</button><button type="button" class="chip ${escopo === 'mes' ? 'on' : ''}" data-esc="mes">Só em ${mn}</button></div>
+        ? `<div class="chips" style="margin:6px 0 10px"><button type="button" class="chip ${escopo === 'base' ? 'on' : ''}" data-esc="base">Todos os meses</button><button type="button" class="chip ${escopo === 'mes' ? 'on' : ''}" data-esc="mes">Só em ${mn}</button></div>
     <label class="check" style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="checkbox" id="lm-roll" ${orcx().roll && orcx().roll[id] ? 'checked' : ''}><span class="small">Acumular a sobra para o mês seguinte</span></label>
     <button type="button" class="btn ghost sm" id="lm-mv" style="width:100%;margin-bottom:8px">Mover limite de outra categoria</button>`
-        : `<button type="button" class="btn ghost sm" data-act="orcpro" style="width:100%;margin-bottom:8px">Limite só de um mês, sobra acumulada e mais <small class="pro">PRO</small></button>`
+        : `<button type="button" class="btn ghost sm" data-act="orcpro" style="width:100%;margin:6px 0 8px">Limite só de um mês, sobra acumulada e mais <small class="pro">PRO</small></button>`
     }
-    <div class="actions">${db.budgets[id] || ov ? `<button class="btn ghost" id="lm-x">${ov ? 'Voltar ao padrão' : 'Sem limite'}</button>` : ''}<button class="btn" id="lm-ok">Salvar</button></div>
-    <button class="btn ghost sm" data-act="limitx" data-id="${id}" style="width:100%;margin-top:8px">Editar categoria (nome, ícone, grupo)</button>`);
+    <button class="btn ghost sm" data-act="limitx" data-id="${id}" style="width:100%">Editar categoria (nome, ícone, grupo)</button></details>
+    <div class="actions"><button class="btn" id="lm-ok" style="width:100%">Salvar</button></div>
+    ${db.budgets[id] || ov ? `<div style="text-align:center;margin-top:8px"><a class="small" id="lm-x" role="button" style="cursor:pointer">${ov ? 'Voltar ao limite padrão' : 'Remover limite'}</a></div>` : ''}`);
     const inp = $('#lm-v'),
       lido = () => {
         const x = num(inp.value);
