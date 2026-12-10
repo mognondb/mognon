@@ -2878,6 +2878,7 @@ body {
 .dia .day em.pos {
   color: var(--green);
 }
+.mlist .item,
 .dia .mlist .item {
   padding: 11px 14px;
 }
