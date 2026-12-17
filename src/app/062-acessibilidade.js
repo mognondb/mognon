@@ -54,5 +54,6 @@
     else if (db.prefs.pin && !AS) showLock();
     if (REMOTE) startSync();
     drenaNotif();
+    if (db.onboarded && !ob && !db.prefs.pin) setTimeout(avisoInstalar, 1200);
   }
 })();

@@ -56,6 +56,7 @@
         ob = null;
         render();
         toast('Dados de exemplo carregados');
+        setTimeout(avisoInstalar, 900);
       };
       return;
     }
@@ -77,6 +78,7 @@
         render();
         if (mei && isPro()) meiSetup();
         else if (!mei) toast('Tudo pronto!');
+        if (!(mei && isPro())) setTimeout(avisoInstalar, 900);
       };
       q('o-pin').onchange = e => {
         if (e.target.checked) {
