@@ -54,7 +54,7 @@ JSON), integração real com o provedor de cobrança, limite de requisições (r
 ## Login por senha e colocar no ar (uso pessoal)
 
 O app entra com **e-mail + senha**. Só e-mails listados em `SIGNUP_EMAILS` conseguem criar conta (tela “Criar conta”);
-`PRO_EMAILS` libera o plano Pro (MEI) sem cobrança. Senhas ficam como PBKDF2-SHA256 com sal; 5 erros bloqueiam o
+`PRO_EMAILS` libera o plano Pro (MEI) sem cobrança. `PROMO_CODES` (segredo do Worker, lista separada por vírgula) são códigos que, informados no cadastro, ativam o Pro para parceiros, clientes e amigos. Senhas ficam como PBKDF2-SHA256 com sal; 5 erros bloqueiam o
 e-mail por 15 minutos; trocar a senha encerra as outras sessões. Dados: tudo é gravado no D1; o app guarda só uma cópia
 local para funcionar offline e envia as alterações quando há internet. Importações (OFX/CSV) são enviadas assim que
 concluídas.

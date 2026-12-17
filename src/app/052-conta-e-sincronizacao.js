@@ -87,6 +87,7 @@
   }
   const AUTH_ERR = {
     invalid_credentials: 'E-mail ou senha incorretos.',
+    invalid_promo: 'Código inválido. Confira com quem te indicou.',
     totp_required: 'Digite o código do app autenticador.',
     invalid_totp: 'Código incorreto ou já usado. Espere o próximo código.',
     signup_closed: 'Este e-mail não está autorizado a criar conta.',
@@ -107,6 +108,7 @@
     too_many_requests: 'Muitos pedidos de código. Aguarde alguns minutos.'
   };
   let authTipo = 'independente',
+    authPromo = false,
     authProv = null;
   const G_SVG =
     '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
@@ -271,6 +273,7 @@
     <div class="au-tabs" role="tablist"><button type="button" role="tab" aria-selected="${!reg}" class="${reg ? '' : 'on'}" ${reg ? 'id="au-sw"' : ''}>Entrar</button><button type="button" role="tab" aria-selected="${reg}" class="${reg ? 'on' : ''}" ${reg ? '' : 'id="au-sw"'}>Criar conta</button></div>
     <p class="muted small au-sub">${reg ? 'Leva menos de um minuto.' : 'Seus dados ficam guardados com segurança e aparecem em qualquer aparelho.'}</p>
     ${reg ? `<label class="au-cm"><input type="checkbox" id="au-cm" ${authTipo === 'acompanhada' ? 'checked' : ''}><span><b>Conta assessorada</b><small>Para clientes da CM</small></span></label>` : ''}
+    ${reg ? `<label class="au-cm"><input type="checkbox" id="au-promo" ${authPromo ? 'checked' : ''}><span><b>Sou parceiro, cliente ou tenho um código</b><small>Libera os recursos do plano Pro</small></span></label><div class="field" id="au-promo-f" ${authPromo ? '' : 'hidden'}><label>Código</label><input id="au-code" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="Digite o código recebido"></div>` : ''}
     <div id="au-social" class="au-social"></div>
     <form id="au-f" novalidate>
     <div class="field"><label>E-mail</label><input id="au-e" type="email" autocomplete="username" inputmode="email" autocapitalize="none" placeholder="voce@email.com" required></div>${reg ? '<div class="field"><label>Nome de usuário <em>(opcional)</em></label><input id="au-u" autocapitalize="none" autocomplete="off" placeholder="ana.silva" maxlength="24"><div class="small muted" style="margin-top:2px">Letras, números, ponto e _. Serve para outra pessoa te encontrar e vincular a casa.</div></div>' : ''}
@@ -287,6 +290,12 @@
     if (reg)
       $('#au-cm').onchange = () => {
         authTipo = $('#au-cm').checked ? 'acompanhada' : 'independente';
+      };
+    if (reg)
+      $('#au-promo').onchange = () => {
+        authPromo = $('#au-promo').checked;
+        $('#au-promo-f').hidden = !authPromo;
+        if (authPromo) $('#au-code').focus();
       };
     $('#au-sw').onclick = e => {
       e.preventDefault();
@@ -359,13 +368,15 @@
       if (!em || !pw) return err(AUTH_ERR.invalid_input);
       if (reg && !confere())
         return err($('#au-p2').value !== pw ? 'As senhas não são iguais.' : AUTH_ERR.weak_password);
+      const code = reg && $('#au-promo') && $('#au-promo').checked ? $('#au-code').value.trim() : '';
+      if (reg && $('#au-promo') && $('#au-promo').checked && !code) return err('Digite o código ou desmarque a opção.');
       const b = $('#au-ok');
       b.disabled = true;
       b.textContent = reg ? 'Criando…' : 'Entrando…';
       err('');
       try {
         const u = await (reg
-          ? SYNC.register(em, pw, authTipo, ($('#au-u') || {}).value)
+          ? SYNC.register(em, pw, authTipo, ($('#au-u') || {}).value, code)
           : SYNC.login(em, pw, ($('#au-t') || {}).value));
         await depoisDoLogin(u);
       } catch (x) {

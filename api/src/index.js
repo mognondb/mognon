@@ -1,7 +1,7 @@
 // CM Finanças · API (Cloudflare Worker + D1)
 //
 // Rotas
-//   POST   /v1/auth/register    { email, password }       cria conta (só e-mails autorizados) e já entra
+//   POST   /v1/auth/register    { email, password, promo? } cria conta (só e-mails autorizados) e já entra; 'promo' válido (PROMO_CODES) ativa o Pro
 //   POST   /v1/auth/social      { provider: 'google'|'apple', idToken, kind? }   entra (ou cria a conta) com o token do provedor
 //   GET    /v1/auth/providers   quais botões de entrada estão configurados
 //   POST   /v1/auth/login       { email, password }       devolve { token, user }
@@ -152,11 +152,13 @@ async function openSession(env, user, device, totp) {
 }
 
 async function authRegister(env, req) {
-  const { email, password, device, kind, handle } = await body(req); if (!emailOk(email)) throw bad('invalid_email'); if (!passwordForte(password, email)) throw bad('weak_password');
+  const { email, password, device, kind, handle, promo } = await body(req); if (!emailOk(email)) throw bad('invalid_email'); if (!passwordForte(password, email)) throw bad('weak_password');
   const tipo = kind === 'acompanhada' ? 'acompanhada' : 'independente', acesso = tipo === 'acompanhada' ? 1 : 0;
   const em = email.trim().toLowerCase();
   if (!(list(env.SIGNUP_EMAILS).includes(em) || env.ALLOW_SIGNUP === '1')) throw forbid('signup_closed');
   const ipk = await limiteCadastro(env, req);
+  // código promocional (parceiros, clientes e amigos): vem de PROMO_CODES (segredo do Worker); código errado não cria a conta
+  const comPro = promo != null && String(promo).trim() !== ''; if (comPro && !list(env.PROMO_CODES).includes(String(promo).trim().toLowerCase())) throw bad('invalid_promo');
   const hd = handle ? await handleCheck(env, handle, null) : null;
   const now = Date.now(); let user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(em).first();
   if (user && user.deleted_at) throw forbid('signup_closed');
@@ -164,6 +166,7 @@ async function authRegister(env, req) {
   const ph = await hashPassword(env, password);
   if (user) await env.DB.prepare('UPDATE users SET password_hash = ?, kind = ?, cm_access = ?, handle = ? WHERE id = ?').bind(ph, tipo, acesso, hd, user.id).run();
   else { user = { id: uuid(), email: em, plan: 'free', seq: 0, kind: tipo, cm_access: acesso, handle: hd }; await env.DB.prepare('INSERT INTO users (id, email, plan, password_hash, seq, created_at, kind, cm_access, handle) VALUES (?,?,?,?,?,?,?,?,?)').bind(user.id, em, 'free', ph, 0, now, tipo, acesso, hd).run(); }
+  if (comPro) { await env.DB.prepare("UPDATE users SET plan = 'pro', pro_until = NULL, pro_note = ? WHERE id = ?").bind('código promocional', user.id).run(); user.plan = 'pro'; user.pro_until = null; await audit(env, user.id, 'promo_pro'); }
   if (ipk) await audit(env, user.id, 'signup', ipk);
   return openSession(env, user, device);
 }
