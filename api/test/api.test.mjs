@@ -488,3 +488,19 @@ test('cadastro com código promocional ativa o Pro; código errado não cria a c
   const semLista = await call({ ...env, PROMO_CODES: '' }, 'POST', '/v1/auth/register', { body: { email: 'z@x.com', password: 'Senh4Forte!9', promo: 'novapromotora' } });
   assert.equal(semLista.status, 400);
 });
+
+test('conta que já existe ativa o Pro com código promocional, com limite de tentativas erradas', async () => {
+  const env = { ...mk(), PROMO_CODES: 'novapromotora' };
+  const t = await login(env, 'velho@x.com');
+  assert.equal((await call(env, 'GET', '/v1/me', { token: t })).body.plan, 'free');
+  const sem = await call(env, 'POST', '/v1/me/promo', { body: { code: 'novapromotora' } });
+  assert.equal(sem.status, 401);
+  const ruim = await call(env, 'POST', '/v1/me/promo', { token: t, body: { code: 'nada' } });
+  assert.equal(ruim.status, 400); assert.equal(ruim.body.error, 'invalid_promo');
+  const ok = await call(env, 'POST', '/v1/me/promo', { token: t, body: { code: ' NovaPromotora ' } });
+  assert.equal(ok.status, 200); assert.equal(ok.body.plan, 'pro');
+  assert.equal((await call(env, 'GET', '/v1/me', { token: t })).body.plan, 'pro');
+  const u2 = await login(env, 'outro@x.com');
+  for (let i = 0; i < 5; i++) assert.equal((await call(env, 'POST', '/v1/me/promo', { token: u2, body: { code: 'x' + i } })).status, 400);
+  assert.equal((await call(env, 'POST', '/v1/me/promo', { token: u2, body: { code: 'novapromotora' } })).status, 429);
+});

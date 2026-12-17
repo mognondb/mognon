@@ -1,6 +1,7 @@
 // CM Finanças · API (Cloudflare Worker + D1)
 //
 // Rotas
+//   POST   /v1/me/promo         { code }                  conta existente informa um código promocional e ativa o Pro
 //   POST   /v1/auth/register    { email, password, promo? } cria conta (só e-mails autorizados) e já entra; 'promo' válido (PROMO_CODES) ativa o Pro
 //   POST   /v1/auth/social      { provider: 'google'|'apple', idToken, kind? }   entra (ou cria a conta) com o token do provedor
 //   GET    /v1/auth/providers   quais botões de entrada estão configurados
@@ -149,6 +150,16 @@ async function openSession(env, user, device, totp) {
   await env.DB.prepare('INSERT INTO sessions (id, user_id, token_hash, device, created_at, last_seen, expires_at) VALUES (?,?,?,?,?,?,?)').bind(uuid(), user.id, await sha256(token), String(device || '').slice(0, 120), now, now, now + SESSION_MS).run();
   await audit(env, user.id, 'login');
   return json({ token, user: meOf(env, user) });
+}
+
+/** Conta que já existe informa um código promocional: ativa o Pro (5 erros por hora por conta). */
+async function aplicarPromo(env, user, b) {
+  const falhas = await env.DB.prepare("SELECT COUNT(*) n FROM audit_log WHERE user_id = ? AND action = 'promo_fail' AND at > ?").bind(user.id, Date.now() - 36e5).first('n');
+  if (falhas >= 5) throw new HttpError(429, 'too_many_attempts');
+  if (!list(env.PROMO_CODES).includes(String((b && b.code) || '').trim().toLowerCase())) { await audit(env, user.id, 'promo_fail'); throw bad('invalid_promo'); }
+  await env.DB.prepare("UPDATE users SET plan = 'pro', pro_until = NULL, pro_note = ? WHERE id = ?").bind('código promocional', user.id).run();
+  await audit(env, user.id, 'promo_pro');
+  return json(meOf(env, { ...user, plan: 'pro', pro_until: null }));
 }
 
 async function authRegister(env, req) {
@@ -692,6 +703,7 @@ export default {
         else if (path.startsWith('/v1/admin/')) res = await admin(env, user, req, url, path, m);
         else if (path === '/v1/cm/open' && m === 'POST') res = await cmOpen(env, user, await body(req));
         else if (path === '/v1/account/share' && m === 'POST') res = await setShare(env, user, await body(req));
+        else if (path === '/v1/me/promo' && m === 'POST') res = await aplicarPromo(env, user, await body(req));
         else if (path === '/v1/me/handle' && m === 'POST') res = await setHandle(env, user, await body(req));
         else if (path === '/v1/household' && m === 'GET') res = await casaGet(env, user);
         else if (path === '/v1/household/invite' && m === 'POST') res = await casaInvite(env, user, await body(req));
