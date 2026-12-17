@@ -36,6 +36,49 @@ test('cadastro: exige senha forte e confirmação, depois entra', async () => {
   assert.deepEqual(erros, []);
 });
 
+test('cadastro com código promocional: marcar a opção pede o código; errado barra, certo libera o Pro', async () => {
+  const { p, erros } = await nova(); await p.waitForSelector('#auth');
+  await p.click('#au-sw');
+  assert.equal(await p.locator('#au-code').isVisible(), false);
+  await p.locator('#au-promo').check(); await p.waitForSelector('#au-code', { state: 'visible' });
+  await p.fill('#au-e', `e2e.promo.${uniq()}@local.com`); await p.fill('#au-p', 'Senhaboa123'); await p.fill('#au-p2', 'Senhaboa123');
+  await p.click('#au-ok'); // marcado e sem código
+  assert.match(await p.locator('#au-err').innerText(), /Digite o código/);
+  await p.fill('#au-code', 'codigo-errado'); await p.click('#au-ok'); await p.waitForTimeout(600);
+  assert.match(await p.locator('#au-err').innerText(), /Código inválido/);
+  assert.equal(await p.evaluate(() => localStorage.getItem('cm-financas-plano')), null);
+  await p.fill('#au-code', 'NovaPromotora'); await p.click('#au-ok');
+  await p.waitForSelector('#auth', { state: 'detached' });
+  assert.equal(await p.evaluate(() => localStorage.getItem('cm-financas-plano')), 'pro');
+  assert.deepEqual(erros, []);
+});
+
+test('conta que já existe ativa o Pro com código, por "Meu plano" e ao entrar', async () => {
+  const email = `e2e.velho.${uniq()}@local.com`;
+  const { p, erros } = await nova(); await p.waitForSelector('#auth');
+  await p.click('#au-sw'); await p.fill('#au-e', email); await p.fill('#au-p', 'Senhaboa123'); await p.fill('#au-p2', 'Senhaboa123'); await p.click('#au-ok');
+  await p.waitForSelector('#auth', { state: 'detached' });
+  assert.equal(await p.evaluate(() => localStorage.getItem('cm-financas-plano')), null);
+  // por Meu plano: código errado avisa, certo libera
+  await p.locator('#tabs button').last().click(); await p.locator('.mrow[data-to=plano]').click(); await p.waitForTimeout(300);
+  await p.fill('#pm-code', 'errado'); await p.click('[data-act=promoaplicar]'); await p.waitForTimeout(500);
+  assert.equal(await p.evaluate(() => localStorage.getItem('cm-financas-plano')), null);
+  await p.fill('#pm-code', 'novapromotora'); await p.click('[data-act=promoaplicar]'); await p.waitForTimeout(700);
+  assert.equal(await p.evaluate(() => localStorage.getItem('cm-financas-plano')), 'pro');
+  assert.equal(await p.locator('#pm-code').count(), 0);
+  // outro aparelho: entra com a opção do código marcada (a conta já é Pro; o código segue valendo sem erro)
+  const email2 = `e2e.velho2.${uniq()}@local.com`;
+  await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); await p.reload(); await p.waitForSelector('#au-sw');
+  await p.click('#au-sw'); await p.fill('#au-e', email2); await p.fill('#au-p', 'Senhaboa123'); await p.fill('#au-p2', 'Senhaboa123'); await p.click('#au-ok');
+  await p.waitForSelector('#auth', { state: 'detached' });
+  await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); await p.reload(); await p.waitForSelector('#au-e');
+  await p.locator('#au-promo').check(); await p.fill('#au-code', 'novapromotora');
+  await p.fill('#au-e', email2); await p.fill('#au-p', 'Senhaboa123'); await p.click('#au-ok');
+  await p.waitForSelector('#auth', { state: 'detached' });
+  assert.equal(await p.evaluate(() => localStorage.getItem('cm-financas-plano')), 'pro');
+  assert.deepEqual(erros, []);
+});
+
 test('esqueci minha senha: código por e-mail define senha nova e entra', async () => {
   const email = `e2e.rec.${uniq()}@local.com`;
   const { p } = await nova(); await p.waitForSelector('#auth');

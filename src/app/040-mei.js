@@ -219,7 +219,20 @@
   <div class="card"><h3>Gratuito</h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0"><li>Contas, cartões, parcelas e orçamento básico (limite por categoria e aviso de estouro)</li><li>Metas, dívidas, investimentos e patrimônio</li><li>Agenda, alertas e saúde financeira</li><li>Cópia dos seus dados (JSON) e diagnóstico com a CM</li></ul></div>
   <div class="card ${isPro() ? '' : 'cm'}"><h3>Pro <small class="pro">PRO</small></h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0">${PRO_ITENS.map(i => `<li>${i}</li>`).join('')}</ul><div class="small ${isPro() ? 'muted' : ''}">Valor do plano: R$ 7,90 por usuário ao mês.</div>
   <div class="actions" style="margin-top:10px">${isPro() ? '<button class="btn ghost" data-act="prooff">Voltar ao gratuito</button>' : '<button class="btn gold" data-act="proon">Ativar Pro (demonstração)</button>'}</div></div>
+  ${REMOTE && SYNC.loggedIn() && !isPro() ? `<div class="card"><h4 style="margin:0 0 6px">Tem um código?</h4><p class="small muted" style="margin:0 0 8px">Parceiros, clientes e amigos recebem um código que libera o plano Pro.</p><div class="actions" style="gap:8px"><input id="pm-code" placeholder="Digite o código" autocapitalize="none" autocomplete="off" spellcheck="false" style="flex:1;min-width:0"><button class="btn" data-act="promoaplicar">Aplicar</button></div></div>` : ''}
   <p class="small muted">Nesta demonstração não há cobrança: o botão só liga e desliga o plano neste aparelho. Ao desligar, seus dados do MEI ficam guardados.</p>`;
+  ACT.promoaplicar = async () => {
+    const code = ($('#pm-code') || {}).value || '';
+    if (!code.trim()) return toast('Digite o código');
+    try {
+      const u = await SYNC.req('POST', '/v1/me/promo', { code: code.trim() });
+      setPro(u.plan === 'pro');
+      render();
+      toast('Plano Pro ativado!');
+    } catch (x) {
+      toast(AUTH_ERR[x.code] || 'Não foi possível aplicar o código.');
+    }
+  };
   ACT.goplano = () => {
     sub = 'plano';
     goTop = true;

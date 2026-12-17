@@ -472,3 +472,35 @@ test('2FA: o TOTP bate com os vetores do RFC 6238', async () => {
   assert.equal(await totpGera(seg, 1111111109e3), '081804');
   assert.equal(await totpGera(seg, 1234567890e3), '005924');
 });
+
+test('cadastro com código promocional ativa o Pro; código errado não cria a conta e sem código fica no gratuito', async () => {
+  const env = { ...mk(), ALLOW_SIGNUP: '1', PROMO_CODES: 'NovaPromotora, outro' };
+  const reg = (email, extra = {}) => call(env, 'POST', '/v1/auth/register', { body: { email, password: 'Senh4Forte!9', device: 't', ...extra } });
+  const ok = await reg('amigo@x.com', { promo: ' novapromotora ' });
+  assert.equal(ok.status, 200); assert.equal(ok.body.user.plan, 'pro');
+  const me = await call(env, 'GET', '/v1/me', { token: ok.body.token });
+  assert.equal(me.body.plan, 'pro');
+  const ruim = await reg('amigo2@x.com', { promo: 'errado' });
+  assert.equal(ruim.status, 400); assert.equal(ruim.body.error, 'invalid_promo');
+  assert.equal(env.DB.raw.prepare('SELECT COUNT(*) n FROM users WHERE email=?').get('amigo2@x.com').n, 0);
+  const free = await reg('comum@x.com');
+  assert.equal(free.status, 200); assert.equal(free.body.user.plan, 'free');
+  const semLista = await call({ ...env, PROMO_CODES: '' }, 'POST', '/v1/auth/register', { body: { email: 'z@x.com', password: 'Senh4Forte!9', promo: 'novapromotora' } });
+  assert.equal(semLista.status, 400);
+});
+
+test('conta que já existe ativa o Pro com código promocional, com limite de tentativas erradas', async () => {
+  const env = { ...mk(), PROMO_CODES: 'novapromotora' };
+  const t = await login(env, 'velho@x.com');
+  assert.equal((await call(env, 'GET', '/v1/me', { token: t })).body.plan, 'free');
+  const sem = await call(env, 'POST', '/v1/me/promo', { body: { code: 'novapromotora' } });
+  assert.equal(sem.status, 401);
+  const ruim = await call(env, 'POST', '/v1/me/promo', { token: t, body: { code: 'nada' } });
+  assert.equal(ruim.status, 400); assert.equal(ruim.body.error, 'invalid_promo');
+  const ok = await call(env, 'POST', '/v1/me/promo', { token: t, body: { code: ' NovaPromotora ' } });
+  assert.equal(ok.status, 200); assert.equal(ok.body.plan, 'pro');
+  assert.equal((await call(env, 'GET', '/v1/me', { token: t })).body.plan, 'pro');
+  const u2 = await login(env, 'outro@x.com');
+  for (let i = 0; i < 5; i++) assert.equal((await call(env, 'POST', '/v1/me/promo', { token: u2, body: { code: 'x' + i } })).status, 400);
+  assert.equal((await call(env, 'POST', '/v1/me/promo', { token: u2, body: { code: 'novapromotora' } })).status, 429);
+});

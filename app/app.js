@@ -1,6 +1,6 @@
 /* Juno — app de finanças pessoais e MEI (PWA). Dados em localStorage; sincroniza com o servidor quando há conta. */
 (() => {
-  const APP_V = 159; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
+  const APP_V = 161; // versão desta cópia do app: precisa ser igual ao cmf-vN do sw.js (há um teste que confere)
   const KEY = 'cm-financas-proto-v4';
   const AS = new URLSearchParams(location.search).get('as'); // a CM abrindo a conta de um cliente
   const LS = AS ? sessionStorage : window.localStorage; // dados do cliente ficam só nesta aba, nunca no aparelho
@@ -9091,7 +9091,20 @@
   <div class="card"><h3>Gratuito</h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0"><li>Contas, cartões, parcelas e orçamento básico (limite por categoria e aviso de estouro)</li><li>Metas, dívidas, investimentos e patrimônio</li><li>Agenda, alertas e saúde financeira</li><li>Cópia dos seus dados (JSON) e diagnóstico com a CM</li></ul></div>
   <div class="card ${isPro() ? '' : 'cm'}"><h3>Pro <small class="pro">PRO</small></h3><ul class="small" style="padding-left:18px;line-height:1.8;margin:6px 0">${PRO_ITENS.map(i => `<li>${i}</li>`).join('')}</ul><div class="small ${isPro() ? 'muted' : ''}">Valor do plano: R$ 7,90 por usuário ao mês.</div>
   <div class="actions" style="margin-top:10px">${isPro() ? '<button class="btn ghost" data-act="prooff">Voltar ao gratuito</button>' : '<button class="btn gold" data-act="proon">Ativar Pro (demonstração)</button>'}</div></div>
+  ${REMOTE && SYNC.loggedIn() && !isPro() ? `<div class="card"><h4 style="margin:0 0 6px">Tem um código?</h4><p class="small muted" style="margin:0 0 8px">Parceiros, clientes e amigos recebem um código que libera o plano Pro.</p><div class="actions" style="gap:8px"><input id="pm-code" placeholder="Digite o código" autocapitalize="none" autocomplete="off" spellcheck="false" style="flex:1;min-width:0"><button class="btn" data-act="promoaplicar">Aplicar</button></div></div>` : ''}
   <p class="small muted">Nesta demonstração não há cobrança: o botão só liga e desliga o plano neste aparelho. Ao desligar, seus dados do MEI ficam guardados.</p>`;
+  ACT.promoaplicar = async () => {
+    const code = ($('#pm-code') || {}).value || '';
+    if (!code.trim()) return toast('Digite o código');
+    try {
+      const u = await SYNC.req('POST', '/v1/me/promo', { code: code.trim() });
+      setPro(u.plan === 'pro');
+      render();
+      toast('Plano Pro ativado!');
+    } catch (x) {
+      toast(AUTH_ERR[x.code] || 'Não foi possível aplicar o código.');
+    }
+  };
   ACT.goplano = () => {
     sub = 'plano';
     goTop = true;
@@ -13087,6 +13100,7 @@
   }
   const AUTH_ERR = {
     invalid_credentials: 'E-mail ou senha incorretos.',
+    invalid_promo: 'Código inválido. Confira com quem te indicou.',
     totp_required: 'Digite o código do app autenticador.',
     invalid_totp: 'Código incorreto ou já usado. Espere o próximo código.',
     signup_closed: 'Este e-mail não está autorizado a criar conta.',
@@ -13107,6 +13121,7 @@
     too_many_requests: 'Muitos pedidos de código. Aguarde alguns minutos.'
   };
   let authTipo = 'independente',
+    authPromo = false,
     authProv = null;
   const G_SVG =
     '<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z"/><path fill="#FBBC05" d="M10.5 28.7a14.5 14.5 0 0 1 0-9.4l-7.9-6.1a24 24 0 0 0 0 21.6l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.9 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg>';
@@ -13270,7 +13285,8 @@
     ov.innerHTML = `<div class="obi au-card"><img src="icons/juno.svg" alt="" class="lock-logo"><div class="wordmark brand">juno</div><p class="au-tag">Suas finanças, em ordem.</p>
     <div class="au-tabs" role="tablist"><button type="button" role="tab" aria-selected="${!reg}" class="${reg ? '' : 'on'}" ${reg ? 'id="au-sw"' : ''}>Entrar</button><button type="button" role="tab" aria-selected="${reg}" class="${reg ? 'on' : ''}" ${reg ? '' : 'id="au-sw"'}>Criar conta</button></div>
     <p class="muted small au-sub">${reg ? 'Leva menos de um minuto.' : 'Seus dados ficam guardados com segurança e aparecem em qualquer aparelho.'}</p>
-    ${reg ? `<label class="au-cm"><input type="checkbox" id="au-cm" ${authTipo === 'acompanhada' ? 'checked' : ''}><span><b>Conta assessorada</b><small>Para clientes da CM</small></span></label>` : ''}
+    <div class="au-opts">${reg ? `<label class="au-opt"><input type="checkbox" id="au-cm" ${authTipo === 'acompanhada' ? 'checked' : ''}><span>Conta assessorada <small>(clientes da CM)</small></span></label>` : ''}<label class="au-opt"><input type="checkbox" id="au-promo" ${authPromo ? 'checked' : ''}><span>Sou parceiro, cliente ou tenho um código</span></label></div>
+    <div class="field au-promo-f" id="au-promo-f" ${authPromo ? '' : 'hidden'}><label>Código</label><input id="au-code" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="Digite o código recebido"></div>
     <div id="au-social" class="au-social"></div>
     <form id="au-f" novalidate>
     <div class="field"><label>E-mail</label><input id="au-e" type="email" autocomplete="username" inputmode="email" autocapitalize="none" placeholder="voce@email.com" required></div>${reg ? '<div class="field"><label>Nome de usuário <em>(opcional)</em></label><input id="au-u" autocapitalize="none" autocomplete="off" placeholder="ana.silva" maxlength="24"><div class="small muted" style="margin-top:2px">Letras, números, ponto e _. Serve para outra pessoa te encontrar e vincular a casa.</div></div>' : ''}
@@ -13288,6 +13304,11 @@
       $('#au-cm').onchange = () => {
         authTipo = $('#au-cm').checked ? 'acompanhada' : 'independente';
       };
+    $('#au-promo').onchange = () => {
+      authPromo = $('#au-promo').checked;
+      $('#au-promo-f').hidden = !authPromo;
+      if (authPromo) $('#au-code').focus();
+    };
     $('#au-sw').onclick = e => {
       e.preventDefault();
       authScreen(reg ? 'login' : 'register');
@@ -13359,14 +13380,24 @@
       if (!em || !pw) return err(AUTH_ERR.invalid_input);
       if (reg && !confere())
         return err($('#au-p2').value !== pw ? 'As senhas não são iguais.' : AUTH_ERR.weak_password);
+      const code = $('#au-promo').checked ? $('#au-code').value.trim() : '';
+      if ($('#au-promo').checked && !code) return err('Digite o código ou desmarque a opção.');
       const b = $('#au-ok');
       b.disabled = true;
       b.textContent = reg ? 'Criando…' : 'Entrando…';
       err('');
       try {
-        const u = await (reg
-          ? SYNC.register(em, pw, authTipo, ($('#au-u') || {}).value)
+        let u = await (reg
+          ? SYNC.register(em, pw, authTipo, ($('#au-u') || {}).value, code)
           : SYNC.login(em, pw, ($('#au-t') || {}).value));
+        if (!reg && code) {
+          // conta que já existe: entrou, agora aplica o código (se estiver errado, segue sem o Pro e avisa)
+          try {
+            u = await SYNC.req('POST', '/v1/me/promo', { code });
+          } catch (x2) {
+            setTimeout(() => toast(AUTH_ERR[x2.code] || 'Não foi possível aplicar o código.'), 1200);
+          }
+        }
         await depoisDoLogin(u);
       } catch (x) {
         if (!reg && (x.code === 'totp_required' || x.code === 'invalid_totp') && !$('#au-t')) {
