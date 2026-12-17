@@ -527,3 +527,27 @@ test('limite "fixas + variável": o total acompanha as contas fixas e parcelas d
   assert.deepEqual(erros, []);
   await c.close();
 });
+
+test('primeiro acesso no navegador do celular mostra como instalar o app, uma única vez', async () => {
+  for (const [nome, dev, re] of [['iphone', devices['iPhone 13'], /Compartilhar[\s\S]*Adicionar à Tela de Início/], ['android', devices['Pixel 5'], /Instalar app[\s\S]*tela inicial/]]) {
+    const c = await b.newContext({ ...dev });
+    await c.route('**/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.CM_CONFIG={}' }));
+    await c.addInitScript(() => { localStorage.setItem('cm-financas-plano', 'pro'); localStorage.setItem('cm-forcar-instalar', '1'); });
+    const p = await c.newPage(), erros = [];
+    p.on('pageerror', e => erros.push(e.message));
+    await p.goto(URL); await p.waitForTimeout(500);
+    // com dados de exemplo (pula o tour); o aviso aparece logo depois
+    if (await p.locator('#ob-demo').count()) { await p.click('#ob-demo'); }
+    await p.waitForTimeout(1800);
+    const txt = await p.evaluate(() => (document.querySelector('#sheet') && !document.querySelector('#sheet').hidden) ? document.querySelector('#sheet').innerText : '');
+    assert.match(txt, /Instale o Juno no celular/, nome);
+    assert.match(txt, re, nome);
+    await p.evaluate(() => document.querySelector('#sheet [data-act=close]').click()); await p.waitForTimeout(300);
+    // recarregar: não mostra de novo
+    await p.reload(); await p.waitForTimeout(2200);
+    const de = await p.evaluate(() => (document.querySelector('#sheet') && !document.querySelector('#sheet').hidden) ? document.querySelector('#sheet').innerText : '');
+    assert.doesNotMatch(de, /Instale o Juno no celular/, nome + ' repetiu');
+    assert.deepEqual(erros, []);
+    await c.close();
+  }
+});

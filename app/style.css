@@ -4362,3 +4362,9 @@ h1,h2,h3{font-weight:700;letter-spacing:-.015em}
 .orc-lg.cm{background:repeating-linear-gradient(45deg,var(--gold) 0 3px,transparent 3px 6px);opacity:.7}
 .orc-lg.liv{background:var(--bg-alt);border:1px solid var(--border)}
 .orc-pn{margin:12px 0}
+
+/* aviso de instalação */
+.inst-passos{margin:0 0 12px;padding:0;list-style:none;counter-reset:ip}
+.inst-passos li{counter-increment:ip;position:relative;padding:10px 0 10px 40px;border-bottom:1px solid var(--border);font-size:.95rem;line-height:1.4}
+.inst-passos li:last-child{border-bottom:0}
+.inst-passos li::before{content:counter(ip);position:absolute;left:0;top:9px;width:28px;height:28px;border-radius:50%;background:var(--teal,#0f7c86);color:#fff;font-weight:600;display:grid;place-items:center;font-size:.85rem}
