@@ -31,4 +31,6 @@ Já vem com o Centro de Florianópolis pronto (`data/florianopolis.js`).
 Controles de anos, destruição, vegetação e alagamento; zonas, rotas e barreiras.
 
 Comunidades e facções (`js/factions.js`): ficha com liderança, recursos, necessidades, segredos e relações; territórios e sedes no mapa.
+
+Acampamento (`js/camp.js`): perguntas sobre tamanho, localização, renda, água, moradia e defesa geram o mapa; estoque, moradores, construções, expedições e passagem dos dias.
 Imagens do Google Maps/Earth não são usadas: os termos do Google não permitem desenhar mapas a partir delas.

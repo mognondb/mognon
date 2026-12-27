@@ -119,7 +119,7 @@
     $('png').disabled = !map;
   }
   function header() {
-    $('scenarioBtn').hidden = world.setting !== 'apocalipse';
+    $('scenarioBtn').hidden = $('campBtn').hidden = world.setting !== 'apocalipse';
     $('cityNew').hidden = world.setting === 'fantasia';
     $('worldSel').replaceChildren(...db.worlds.map(w => el('option', { value: w.id, textContent: w.name, selected: w === world })));
   }
@@ -328,6 +328,42 @@
       }
     });
   }
+  /* ---------- acampamento ---------- */
+  function showCamp() {
+    const campMap = c => world.maps.find(m => m.id === c.mapId);
+    /* cria o mapa conforme as respostas; ao refazer, mantém o que o mestre marcou */
+    function makeMap(c) {
+      const [w, h] = (Camp.SIZES[c.size] || Camp.SIZES.medium).map;
+      let m = campMap(c);
+      const kept = m ? m.objects.filter(o => o.kind === 'pin') : [];
+      if (!m) { m = Store.newMap('', 'local', w, h); c.mapId = m.id; world.maps.push(m); }
+      Object.assign(m, { name: `Acampamento: ${c.name}`, w, h });
+      Generate.camp(m, Math.floor(Math.random() * 1e9), c);
+      m.objects.push(...kept);
+      history.delete(m.id);
+      mapList();
+    }
+    Camp.show({
+      el, world, save: persist, makeMap,
+      close: () => { Home.hide(); if (!map) open(world.camp?.mapId); else { mapList(); panel(); draw(); } },
+      openMap: c => {
+        if (!campMap(c)) makeMap(c);
+        Home.hide(); open(c.mapId);
+      },
+      /* a estrutura construída aparece no mapa, em volta da fogueira */
+      addToMap: (c, structure) => {
+        const m = campMap(c);
+        if (!m) return;
+        const angle = c.built.length * 2.4, radius = (4 + (c.built.length % 3)) * Render.S;
+        m.objects.push({
+          id: Store.uid(), kind: 'pin', icon: structure.stamp, text: structure.name,
+          x: m.w * Render.S / 2 + Math.cos(angle) * radius * 1.25, y: m.h * Render.S / 2 + Math.sin(angle) * radius
+        });
+        history.delete(m.id);
+      }
+    });
+  }
+
   function editScenario() {
     const before = stateOf(world.scenario);
     Home.form({
@@ -771,6 +807,7 @@
   $('worldNew').onclick = goHome;
   $('homeBtn').onclick = goHome;
   $('scenarioBtn').onclick = editScenario;
+  $('campBtn').onclick = showCamp;
   $('worldEdit').onclick = () => worldDialog(world);
   $('mapNew').onclick = () => mapDialog();
   $('cityNew').onclick = cityDialog;

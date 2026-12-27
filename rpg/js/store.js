@@ -25,6 +25,8 @@ const Store = (() => {
   function upgrade(db) {
     const marks = { city: 'ring', village: 'dot', castle: 'square', ruin: 'diamond' };
     for (const w of db.worlds) {
+      const c = w.camp;
+      if (c && !(Array.isArray(c.people) && Array.isArray(c.built) && Array.isArray(c.trips) && Array.isArray(c.log) && c.stock)) delete w.camp;
       w.factions = (Array.isArray(w.factions) ? w.factions : []).filter(f => f && typeof f.name === 'string');
       for (const f of w.factions) {
         if (!/^#[0-9a-f]{6}$/i.test(f.color)) f.color = '#b3362b';

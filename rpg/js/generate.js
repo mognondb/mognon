@@ -303,5 +303,103 @@ const Generate = (() => {
     map.objects = map.objects.filter(o => o.kind === 'pin');
   }
 
-  return { world, dungeon, village, DEFAULTS };
+  /* Acampamento isolado, montado conforme as respostas do mestre. */
+  function camp(map, seed, o = {}) {
+    const r = rng(seed), rough = noise(seed + 3), int = (a, b) => a + Math.floor(r() * (b - a + 1));
+    const W = map.w, H = map.h, cx = Math.floor(W / 2), cy = Math.floor(H / 2);
+    const radius = Math.min(W / 2.6, H / 2.2) * 0.8, income = o.income || [];
+    const cells = [], objects = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const d = Math.hypot((x - cx) / 1.25, y - cy) + (rough(x / 4, y / 4) - 0.5) * 5;
+      let c = d < radius * 0.6 ? 'r' : d < radius ? 'g' : 'a';
+      if (o.place === 'Ilha' && d > radius + 2) c = 'q';
+      else if (o.place === 'Praia afastada' && y > H - 5 + (rough(x / 5, 9) - 0.5) * 3) c = y > H - 3 ? 'q' : 's';
+      else if (o.place === 'Alto de um morro' && d > radius && rough(x / 3, y / 3) > 0.62) c = 'k';
+      else if (o.place === 'Serra' && d > radius && rough(x / 5, y / 5) > 0.66) c = 'k';
+      cells.push(c);
+    }
+    const set = (x, y, c) => { if (x >= 0 && y >= 0 && x < W && y < H) cells[y * W + x] = c; };
+    const rect = (x, y, w, h, c) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) set(i, j, c); };
+    const at = (icon, x, y, scale = 1.3) => objects.push({ id: Store.uid(), kind: 'stamp', icon, x: x * Render.S, y: y * Render.S, scale });
+    const sign = (text, x, y) => objects.push({ id: Store.uid(), kind: 'label', text, x: x * Render.S, y: y * Render.S, px: 22 });
+    const R = Math.round(radius), RX = Math.round(radius * 1.25);
+
+    /* saída: trilha estreita, a única ligação com o resto do mundo */
+    if (o.place !== 'Ilha') {
+      let ty = cy;
+      for (let x = cx - 2; x >= 0; x--) { if (x < cx - RX - 1 && r() < 0.45) ty += r() < 0.5 ? -1 : 1; set(x, ty, 'r'); }
+      sign('Trilha', 3, ty - 1);
+    } else sign('Atracadouro', cx - RX - 1, cy - 1.5);
+
+    /* água */
+    const riverX = Math.min(W - 4, cx + RX + 2);
+    if (o.water === 'river') {
+      let x = riverX;
+      for (let y = 0; y < H; y++) { if (r() < 0.35) x = Math.max(riverX - 1, Math.min(W - 3, x + (r() < 0.5 ? -1 : 1))); rect(x, y, 2, 1, 'q'); }
+      sign('Rio', riverX + 1, 2);
+    } else if (o.water === 'spring') {
+      for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (x * x + y * y <= 5) set(riverX + x - 1, cy - R + 2 + y, 'q');
+      sign('Nascente', riverX - 0.5, cy - R - 1);
+    } else if (o.water === 'well') { rect(cx + 2, cy - 1, 2, 2, 'q'); at('ring', cx + 3, cy, 3.4); sign('Poço', cx + 3, cy + 2); }
+    else if (o.water === 'rain') { for (let i = 0; i < 3; i++) at('chest', cx + 2 + i * 1.1, cy - 1.5, 1); sign('Coletores de chuva', cx + 3, cy - 2.6); }
+
+    /* moradia */
+    const many = o.size === 'large' ? 6 : o.size === 'small' ? 2 : 4;
+    const spots = [[-0.55, -0.5], [0.15, -0.7], [-0.6, 0.45], [0.1, 0.65], [-0.15, -0.35], [0.55, 0.4]];
+    if (o.shelter === 'house') {
+      const w = Math.max(7, Math.round(RX * 0.9)), h = Math.max(5, Math.round(R * 0.65)), x = cx - Math.round(w * 0.9), y = cy - R + 2;
+      rect(x, y, w, h, 'w'); rect(x + 1, y + 1, w - 2, h - 2, 'b');
+      const wallX = x + Math.floor(w / 2);
+      rect(wallX, y + 1, 1, h - 2, 'w'); set(wallX, y + 2, 'b'); set(x + 2, y + h - 1, 'b');
+      for (let i = 0; i < Math.min(many, w - 3); i++) at('bed', x + 1.8 + i * 1.1, y + 1.9, 0.9);
+      at('table', x + w - 2.2, y + h - 2.2, 1); sign('Casarão', x + w / 2, y - 0.6);
+    } else {
+      for (let i = 0; i < many; i++) {
+        const x = Math.round(cx + spots[i][0] * RX) - 1, y = Math.round(cy + spots[i][1] * R) - 1;
+        if (o.shelter === 'cabins') rect(x - 1, y - 1, 3 + (i % 2), 3, 'x'); else at('camp', x, y, 2);
+      }
+    }
+
+    /* fontes de renda, cada uma com seu canto */
+    if (income.includes('farm')) {
+      const w = Math.max(5, Math.round(RX * 0.6)), h = Math.max(4, Math.round(R * 0.55)), x = cx + 1, y = cy + 2;
+      for (let j = 0; j < h; j++) rect(x, y + j, w, 1, j % 2 ? 'g' : 'r');
+      for (let j = 1; j < h; j += 2) for (let i = 0; i < w; i += 2) at('tree', x + i + 0.5, y + j + 0.4, 0.55);
+      sign('Plantação', x + w / 2, y + h + 0.6);
+    }
+    if (income.includes('fish')) {
+      const sea = o.place === 'Praia afastada' || o.place === 'Ilha' || o.water === 'river';
+      let x = riverX - 2, y = cy + 3;
+      if (o.place === 'Praia afastada') { x = cx - 2; y = H - 5; rect(x, y, 1, 4, 'b'); }
+      else if (o.place === 'Ilha') { x = cx + RX - 1; y = cy; rect(x, y, 6, 1, 'b'); }
+      else {
+        if (!sea) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (i * i + j * j <= 5) set(riverX + i - 1, y + j, 'q');
+        rect(x - 1, y, 3, 1, 'b');
+      }
+      sign('Pesca', x, y - 0.8);
+    }
+    if (income.includes('hunt')) { at('table', cx - 3, cy + 3, 1.2); at('fire', cx - 1.8, cy + 3, 0.9); sign('Defumador', cx - 2.5, cy + 4.4); }
+    if (income.includes('craft')) { rect(cx + RX - 5, cy - R + 2, 4, 3, 'b'); at('table', cx + RX - 4, cy - R + 3.5, 1.1); at('chest', cx + RX - 2, cy - R + 3.5, 1.1); sign('Oficina', cx + RX - 3, cy - R + 1.3); }
+    if (income.includes('trade')) { at('table', cx - RX + 2, cy - 1.5, 1.3); at('chest', cx - RX + 2, cy + 1.6, 1.1); sign('Trocas', cx - RX + 2.5, cy - 2.8); }
+    if (income.includes('gather')) sign('Área de coleta', cx - RX, Math.min(H - 2, cy + R + 1.5));
+
+    /* defesa (depois das construções, para não passar por cima): cerca ou paliçada com portão a oeste */
+    if (o.defense === 'wall' || o.defense === 'fence') {
+      const ex = RX + 0.5, ey = R + 0.5, steps = o.defense === 'wall' ? 260 : 26;
+      for (let i = 0; i < steps; i++) {
+        const t = i / steps * Math.PI * 2, x = cx + Math.cos(t) * ex, y = cy + Math.sin(t) * ey;
+        if (Math.abs(t - Math.PI) < 0.14) continue;
+        if (o.defense === 'wall') { if (!'bx'.includes(cells[Math.round(y) * W + Math.round(x)])) set(Math.round(x), Math.round(y), 'w'); }
+        else if (!'wbx'.includes(cells[Math.floor(y + 0.5) * W + Math.floor(x + 0.5)]) && r() < 0.85) at('barricade', x + 0.5, y + 0.5, 1.1);
+      }
+    }
+    at('fire', cx, cy, 1.8);
+    at('chest', cx - 1.8, cy - 1, 1.2);
+    sign('Fogueira', cx, cy + 1.4);
+    map.cells = cells.join('');
+    map.paths = [];
+    map.objects = objects;
+  }
+
+  return { world, dungeon, village, camp, DEFAULTS };
 })();
