@@ -317,6 +317,23 @@
         create.disabled = false;
       }
     };
+    /* cidade já incluída no app, para começar sem baixar nada */
+    const ready = el('button', { type: 'button', textContent: 'Usar Florianópolis (Centro e pontes), pronta' });
+    ready.onclick = () => {
+      ready.disabled = true;
+      const use = () => {
+        const city = structuredClone(window.ATLAS_CITY);
+        city.id = Store.uid();
+        city.objects.forEach(o => { o.id = Store.uid(); });
+        d.close(); addCity(city);
+      };
+      if (window.ATLAS_CITY) return use();
+      document.head.append(el('script', {
+        src: 'data/florianopolis.js', onload: use,
+        onerror: () => { note.textContent = 'Não foi possível carregar a cidade pronta.'; ready.disabled = false; }
+      }));
+    };
+    form.querySelector('h3').after(ready);
     d.replaceChildren(form);
     d.showModal();
   }

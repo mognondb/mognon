@@ -924,7 +924,7 @@ const Render = (() => {
 
   /* Traços e objetos, desenhados sobre o terreno. */
   /* Cidades são mapas grandes: marcas e nomes são ampliados para continuarem legíveis. */
-  const zoomOf = map => map.type === 'city' ? 1.9 : 1;
+  const zoomOf = map => map.type === 'city' ? 1.6 : 1;
 
   function objects(ctx, map, selected, live) {
     const k = zoomOf(map);

@@ -150,9 +150,14 @@ const City = (() => {
     map.city = { features };
     map.apoc = { ...DEFAULTS, seed: Math.floor(Math.random() * 1e9) };
     /* poucos locais de cada tipo, para não cobrir o mapa */
-    const count = {};
-    map.objects = pois.filter(p => (count[p.icon] = (count[p.icon] || 0) + 1) <= 6)
-      .map(p => ({ id: Store.uid(), kind: 'pin', gen: true, ...p }));
+    /* hospitais de verdade e lugares com nome têm preferência; nada amontoado */
+    const count = {}, chosen = [];
+    const rank = p => (/hospital|policl|pronto|comando|batalh|delegacia/i.test(p.text) ? 2 : 0) + (p.text.includes(' ') ? 1 : 0);
+    for (const p of pois.sort((a, b) => rank(b) - rank(a))) {
+      if ((count[p.notes] || 0) >= 3 || chosen.some(o => Math.hypot(o.x - p.x, (o.y - p.y) * 2.5) < 260)) continue;
+      count[p.notes] = (count[p.notes] || 0) + 1; chosen.push(p);
+    }
+    map.objects = chosen.map(p => ({ id: Store.uid(), kind: 'pin', gen: true, ...p }));
     return map;
   }
 
@@ -301,7 +306,7 @@ const City = (() => {
     let at = total * r(0.3, 0.7), i = 0;
     while (i < lengths.length - 1 && at > lengths[i]) at -= lengths[i++];
     const t = at / (lengths[i] || 1), x = pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, y = pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t;
-    const gap = Math.min(total * 0.35, r(24, 60)), width = [4, 9, 14, 20][f.c] + 6;
+    const gap = Math.min(total * 0.4, r(55, 120)), width = [4, 9, 14, 20][f.c] + 6;
     ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]));
     const jag = Array.from({ length: 5 }, (_, k) => [gap / 2 + r(-5, 5), -width / 2 + width * k / 4])
       .concat(Array.from({ length: 5 }, (_, k) => [-gap / 2 + r(-5, 5), width / 2 - width * k / 4]));

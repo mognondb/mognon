@@ -25,5 +25,6 @@ Os dados ficam no navegador (`localStorage`). Use "Salvar cópia" para guardá-l
 O botão "Cidade real" monta uma cidade em ruínas a partir de dados do
 [OpenStreetMap](https://www.openstreetmap.org/copyright) (licença ODbL, crédito impresso no mapa):
 por nome do lugar ou coordenadas, ou por um arquivo JSON/GeoJSON exportado do overpass-turbo.eu.
+Já vem com o Centro de Florianópolis pronto (`data/florianopolis.js`).
 Controles de anos, destruição, vegetação e alagamento; zonas, rotas e barreiras.
 Imagens do Google Maps/Earth não são usadas: os termos do Google não permitem desenhar mapas a partir delas.
