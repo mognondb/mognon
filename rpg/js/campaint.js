@@ -31,7 +31,7 @@ const CampPaint = (() => {
     const raw = document.createElement('canvas'); raw.width = w; raw.height = h;
     const a = raw.getContext('2d'); a.scale(1 / k, 1 / k); a.lineCap = 'round'; a.lineJoin = 'round';
     const blot = (x, y, rad, alpha) => { for (let i = 0; i < 5; i++) oval(a, x + r(-rad, rad) * 0.6, y + r(-rad, rad) * 0.6, rad * r(0.45, 0.9), rad * r(0.35, 0.7), r(0, 3), `rgba(0,0,0,${alpha * 0.55})`); };
-    blot(L.yard[0], L.yard[1], 140, 0.95);
+    blot(L.yard[0], L.yard[1], 175, 0.95);
     for (const it of L.houses) { blot(it.x, it.y, Math.max(it.w, it.h) * 0.72, 0.6); blot(it.x - Math.sin(it.a) * it.h * 0.8, it.y + Math.cos(it.a) * it.h * 0.8, 34, 0.9); }
     for (const it of L.items) if (!['house', 'boat', 'dock', 'trap', 'hive', 'chicken', 'horse'].includes(it.type)) blot(it.x, it.y, it.r + 16, 0.5);
     for (const f of L.fences) blot(f.poly.reduce((s, q) => s + q[0], 0) / f.poly.length, f.poly.reduce((s, q) => s + q[1], 0) / f.poly.length, 90, 0.9);
@@ -490,10 +490,10 @@ const CampPaint = (() => {
     for (let i = 0; i < 9000; i++) {                             // moitas em manchas pela clareira e pela mata
       const x = r(0, L.W), y = r(0, L.H);
       if (unit(x / 90, y / 90, L.o.seed % 613) < 0.55) continue;
-      if (Math.hypot((x - L.yard[0]) / 1.3, y - L.yard[1]) < 190 || !clear(x, y, 14)) continue;
+      if (Math.hypot((x - L.yard[0]) / 1.2, y - L.yard[1]) < 300 || !clear(x, y, 14)) continue;
       tuft(x, y, r(3, 9));
     }
-    for (let i = 0; i < 7; i++) {                                // árvores de sombra que ficaram dentro do povoado
+    for (let i = 0; i < 5; i++) {                                // árvores de sombra que ficaram dentro do povoado
       const x = L.center[0] + r(-320, 320), y = L.center[1] + r(-260, 260), s = r(20, 31);
       if (!CampArt.inside([x, y], L.ring) || !clear(x, y, s + 6)) continue;
       soft(g, L, 6, c => dot(c, x + s * 0.4, y + s * 0.5, s, 'rgba(14,18,8,.45)'));
