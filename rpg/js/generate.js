@@ -98,10 +98,6 @@ const Generate = (() => {
       starts.push(start);
       course.forEach(c => isLand[c] && used.add(c));
       const pts = course.map(c => centerOf(map, c).map(Math.round));
-      if (!isLand[i]) {                          // encosta a foz no litoral
-        const [a, b] = [pts.at(-2), pts.at(-1)];
-        pts[pts.length - 1] = [Math.round((a[0] + b[0]) / 2), Math.round((a[1] + b[1]) / 2)];
-      }
       out.push({ id: Store.uid(), type: 'river', pts, gen: true });
     }
     return { paths: out, used };
@@ -149,17 +145,17 @@ const Generate = (() => {
       let n = 0;
       for (const [, i] of ranked) {
         if (n >= amount) break;
-        const [x, y] = centerOf(map, i);
+        const [x, y] = Render.shift(...centerOf(map, i));
         if (x < 70 || y < 50 || x > W - 70 || y > H - 60 || !far(x, y, dist)) continue;
-        out.push({ id: Store.uid(), kind: 'pin', icon, x, y, text: name(), gen: true });
+        out.push({ id: Store.uid(), kind: 'pin', icon: icon === 'ring' && !out.length ? 'star' : icon, x, y, text: name(), gen: true });
         n++;
       }
     };
     const coast = i => neighborsOf(map, i).some(n => 'oa'.includes(cells[n]));
-    settle('city', Math.max(2, Math.round(area / 450)), i => (coast(i) ? 2 : 0) + (river.has(i) ? 2 : 0) + (cells[i] === 'g' ? 1 : 0), 190);
-    settle('village', Math.max(2, Math.round(area / 400)), i => (river.has(i) ? 1.5 : 0) + (cells[i] === 'g' ? 1 : 0), 120);
-    settle('castle', Math.max(1, Math.round(area / 900)), i => (cells[i] === 'h' ? 3 : 0), 150);
-    settle('ruin', Math.max(1, Math.round(area / 800)), i => ('dfjpt'.includes(cells[i]) ? 3 : 0), 150);
+    settle('ring', Math.max(2, Math.round(area / 450)), i => (coast(i) ? 2 : 0) + (river.has(i) ? 2 : 0) + (cells[i] === 'g' ? 1 : 0), 190);
+    settle('dot', Math.max(2, Math.round(area / 400)), i => (river.has(i) ? 1.5 : 0) + (cells[i] === 'g' ? 1 : 0), 120);
+    settle('square', Math.max(1, Math.round(area / 900)), i => (cells[i] === 'h' ? 3 : 0), 150);
+    settle('diamond', Math.max(1, Math.round(area / 800)), i => ('dfjpt'.includes(cells[i]) ? 3 : 0), 150);
 
     const label = (group, text, px) => {
       const mid = [0, 1].map(k => group.reduce((s, i) => s + centerOf(map, i)[k], 0) / group.length);

@@ -21,15 +21,25 @@ const Store = (() => {
         Array.isArray(m.objects) && Array.isArray(m.paths)));
   }
 
+  /* Lugares de versões anteriores trocam o desenho pela marca equivalente. */
+  function upgrade(db) {
+    const marks = { city: 'ring', village: 'dot', castle: 'square', ruin: 'diamond' };
+    for (const w of db.worlds) for (const m of w.maps) {
+      if (m.type !== 'global') continue;
+      for (const o of m.objects) if (o.kind === 'pin' && marks[o.icon]) o.icon = marks[o.icon];
+    }
+    return db;
+  }
+
   function load() {
     try {
       const db = JSON.parse(localStorage.getItem(KEY));
-      return isValid(db) ? db : null;
+      return isValid(db) ? upgrade(db) : null;
     } catch { return null; }
   }
   function save(db) {
     try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
     catch { return false; }
   }
-  return { uid, newMap, newWorld, isValid, load, save };
+  return { uid, newMap, newWorld, isValid, upgrade, load, save };
 })();

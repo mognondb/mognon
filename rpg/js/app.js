@@ -34,7 +34,7 @@
   let db = Store.load() || demo();
   let world = db.worlds.find(w => w.id === db.current) || db.worlds[0];
   let map = null;
-  const ui = { tool: 'pan', terrain: { global: 'g', local: 'c' }, brush: 1, path: 'river', stamp: 'city', grid: false, selected: null };
+  const ui = { tool: 'pan', terrain: { global: 'g', local: 'c' }, brush: 1, path: 'river', stamp: 'ring', grid: false, selected: null };
   const view = { x: 0, y: 0, z: 1 };
   const history = new Map();          // id do mapa -> { undo: [], redo: [] }
 
@@ -583,6 +583,7 @@
       if (db.worlds.some(x => x.id === w.id)) { w.id = Store.uid(); w.name += ' (cópia)'; }
       db.worlds.push(w);
     }
+    Store.upgrade(data);
     history.clear();
     openWorld(data.worlds[0]);
     status('Cópia aberta.');

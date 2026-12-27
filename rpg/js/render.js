@@ -382,29 +382,138 @@ const Render = (() => {
     });
   }
 
+  /* ---------- relevo orgânico do mapa global ---------- */
+  /* Ruído suave entre -1 e 1. */
+  function noise(x, y, seed) {
+    const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi;
+    const u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy);
+    const a = hash(xi, yi, seed), b = hash(xi + 1, yi, seed), c = hash(xi, yi + 1, seed), d = hash(xi + 1, yi + 1, seed);
+    return (a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v) * 2 - 1;
+  }
+  /* Distorção que esconde os hexágonos: o que se vê em p é a célula que está em p + warp(p). */
+  function warp(x, y) {
+    const oct = seed => noise(x / 74, y / 74, seed) * 15 + noise(x / 29, y / 29, seed + 1) * 8 + noise(x / 11, y / 11, seed + 2) * 3.5;
+    return [oct(41), oct(57)];
+  }
+  /* Onde aparece, na tela, um ponto da grade (para assentar símbolos, rios e cidades). */
+  function shift(x, y) {
+    let p = [x, y];
+    for (let i = 0; i < 3; i++) { const [dx, dy] = warp(...p); p = [x - dx, y - dy]; }
+    return p;
+  }
+
+  const STEP = 4, REACH = S * 1.3;
+  /* Para cada ponto de uma malha fina, quanto de cada terreno há ali. */
+  function field(map) {
+    const [W, H] = size(map), nx = Math.ceil(W / STEP) + 1, ny = Math.ceil(H / STEP) + 1;
+    const types = [...new Set(map.cells)], share = types.map(() => new Float32Array(nx * ny));
+    const index = Object.fromEntries(types.map((t, i) => [t, i])), sum = new Float32Array(types.length);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const [dx, dy] = warp(i * STEP, j * STEP);
+      const x = Math.max(HW / 2, Math.min(W - HW / 2, i * STEP + dx)), y = Math.max(HH / 2, Math.min(H - HH / 2, j * STEP + dy));
+      const row = Math.round((y - HH / 2) / ROW);
+      let total = 0;
+      sum.fill(0);
+      for (let r = Math.max(0, row - 1); r <= Math.min(map.h - 1, row + 1); r++) {
+        const col = Math.round((x - HW / 2 - (r & 1 ? HW / 2 : 0)) / HW);
+        for (let c = Math.max(0, col - 1); c <= Math.min(map.w - 1, col + 1); c++) {
+          const [cx, cy] = center(map, c, r), d = ((cx - x) ** 2 + (cy - y) ** 2) / (REACH * REACH);
+          if (d >= 1) continue;
+          const weight = (1 - d) * (1 - d);
+          sum[index[map.cells[r * map.w + c]]] += weight; total += weight;
+        }
+      }
+      for (let k = 0; k < types.length; k++) share[k][j * nx + i] = total ? sum[k] / total : 0;
+    }
+    return { nx, ny, types, share };
+  }
+  /* Contorno (marching squares) de onde os terrenos aprovados por `test` são maioria. */
+  function contour(f, test) {
+    const { nx, ny, types, share } = f, value = new Float32Array(nx * ny);
+    types.forEach((t, k) => { if (test(t)) share[k].forEach((v, i) => { value[i] += v; }); });
+    const at = (i, j) => i < 0 || j < 0 || i >= nx || j >= ny ? 0 : value[j * nx + i];
+    const next = new Map(), points = new Map(), W = nx + 2;
+    const edge = (i, j, vertical) => {
+      const id = ((j + 1) * W + i + 1) * 2 + vertical;
+      if (!points.has(id)) {
+        const a = at(i, j), b = vertical ? at(i, j + 1) : at(i + 1, j), t = (0.5 - a) / (b - a);
+        points.set(id, vertical ? [i * STEP, (j + t) * STEP] : [(i + t) * STEP, j * STEP]);
+      }
+      return id;
+    };
+    /* segmentos com o interior sempre à direita; lados: cima, direita, baixo, esquerda */
+    const CASES = [[], [[3, 0]], [[0, 1]], [[3, 1]], [[1, 2]], [[3, 0], [1, 2]], [[0, 2]], [[3, 2]],
+      [[2, 3]], [[2, 0]], [[0, 1], [2, 3]], [[2, 1]], [[1, 3]], [[1, 0]], [[0, 3]], []];
+    for (let j = -1; j < ny; j++) for (let i = -1; i < nx; i++) {
+      const code = (at(i, j) > 0.5) | (at(i + 1, j) > 0.5) << 1 | (at(i + 1, j + 1) > 0.5) << 2 | (at(i, j + 1) > 0.5) << 3;
+      for (const [a, b] of CASES[code]) {
+        const side = n => n === 0 ? edge(i, j, 0) : n === 1 ? edge(i + 1, j, 1) : n === 2 ? edge(i, j + 1, 0) : edge(i, j, 1);
+        next.set(side(a), side(b));
+      }
+    }
+    const path = new Path2D();
+    for (const start of [...next.keys()]) {
+      let id = start, first = true;
+      while (next.has(id)) {
+        const [x, y] = points.get(id), after = next.get(id);
+        const px = x + noise(x / 6, y / 6, 5) * 1.3, py = y + noise(x / 6, y / 6, 6) * 1.3;
+        if (first) path.moveTo(px, py); else path.lineTo(px, py);
+        first = false; next.delete(id); id = after;
+      }
+      if (!first) path.closePath();
+    }
+    return path;
+  }
+  /* Aquarela contínua: cada ponto mistura as cores dos terrenos em volta. */
+  function tint(f, colors, mottle) {
+    const { nx, ny, types, share } = f;
+    const canvas = document.createElement('canvas');
+    canvas.width = nx; canvas.height = ny;
+    const g = canvas.getContext('2d'), img = g.createImageData(nx, ny);
+    const rgb = types.map(t => colors[t] && [1, 3, 5].map(i => parseInt(colors[t].slice(i, i + 2), 16)));
+    const base = [1, 3, 5].map(i => parseInt(Object.values(colors)[0].slice(i, i + 2), 16));
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const p = j * nx + i, mix = [0, 0, 0];
+      let total = 0;
+      rgb.forEach((c, k) => {
+        if (!c) return;
+        const w = share[k][p] ** 1.6;
+        total += w; for (let n = 0; n < 3; n++) mix[n] += c[n] * w;
+      });
+      const light = 1 + mottle * (noise(i / 9, j / 9, 71) * 0.6 + noise(i / 26, j / 26, 72));
+      for (let n = 0; n < 3; n++) img.data[p * 4 + n] = (total ? mix[n] / total : base[n]) * light;
+      img.data[p * 4 + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    return canvas;
+  }
+  const spread = (ctx, image, f) => ctx.drawImage(image, -STEP / 2, -STEP / 2, f.nx * STEP, f.ny * STEP);
+
   function globalTerrain(ctx, map, W, H) {
-    const land = region(map, t => !water(t), 12, 0.42, 3);
-    const sea = new Path2D(); sea.rect(0, 0, W, H);
-    wash(ctx, sea, '#8fa9a6', 0.5);
-    wash(ctx, region(map, t => t === 'o', 14, 0.3), '#5f8791', 0.26);
-    /* linhas concêntricas ao redor das costas */
+    const f = field(map), land = contour(f, t => !water(t));
+    ctx.save();
+    ctx.globalAlpha = 0.62;
+    spread(ctx, tint(f, { o: '#6f939a', a: '#9db8b0' }, 0.05), f);
+    ctx.restore();
+    /* ondas junto à costa, cada vez mais fracas */
     ctx.save();
     ctx.lineJoin = ctx.lineCap = 'round';
-    for (const [width, alpha] of [[25, 0.18], [17, 0.3], [9.5, 0.5]]) {
+    for (const [width, alpha] of [[21, 0.12], [12.5, 0.24], [6, 0.4]]) {
       ctx.globalAlpha = alpha; ctx.strokeStyle = INK; ctx.lineWidth = width; ctx.stroke(land);
-      ctx.globalAlpha = 1; ctx.strokeStyle = '#b9c6b6'; ctx.lineWidth = width - 1.8; ctx.stroke(land);
+      ctx.globalAlpha = 1; ctx.strokeStyle = '#a9bdb3'; ctx.lineWidth = width - 1.3; ctx.stroke(land);
     }
     ctx.restore();
     ctx.fillStyle = PAPER; ctx.fill(land, 'evenodd');
     ctx.save();
     ctx.clip(land, 'evenodd');
-    ctx.fillStyle = 'rgba(190,160,100,.12)'; ctx.fillRect(0, 0, W, H);
-    for (const [t, color] of Object.entries(WASH)) {
-      if (map.cells.includes(t)) wash(ctx, region(map, c => c === t, 14, 0.35), color, t === 'n' ? 0.85 : 0.6);
-    }
-    ctx.strokeStyle = 'rgba(96,66,30,.18)'; ctx.lineWidth = 14; ctx.stroke(land);
+    ctx.globalAlpha = 0.7;
+    spread(ctx, tint(f, WASH, 0.07), f);
+    ctx.globalAlpha = 1;
+    ctx.lineJoin = 'round';
+    for (const [width, alpha] of [[18, 0.08], [8, 0.12]]) { ctx.strokeStyle = `rgba(96,66,30,${alpha})`; ctx.lineWidth = width; ctx.stroke(land); }
     ctx.restore();
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.9; ctx.lineJoin = 'round'; ctx.stroke(land);
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.5; ctx.lineJoin = 'round'; ctx.stroke(land);
+    return land;
   }
 
   /* ---------- mapa local ---------- */
@@ -576,7 +685,7 @@ const Render = (() => {
   const inTerrain = (p, live) => p.type === 'river' && p.id !== live;
   function riverCells(map, rivers) {
     const set = new Set();
-    for (const p of rivers) p.pts.forEach(([ax, ay], i) => {
+    for (const p of rivers) p.pts.forEach(([ax, ay], i) => {      // em coordenadas da grade
       const [bx, by] = p.pts[i + 1] || [ax, ay], steps = Math.ceil(Math.hypot(bx - ax, by - ay) / 10) || 1;
       for (let k = 0; k <= steps; k++) {
         const c = cellAt(map, ax + (bx - ax) * k / steps, ay + (by - ay) * k / steps);
@@ -591,7 +700,7 @@ const Render = (() => {
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
     paper(ctx, W, H);
-    if (local) localTerrain(ctx, map); else globalTerrain(ctx, map, W, H);
+    const land = local ? (localTerrain(ctx, map), null) : globalTerrain(ctx, map, W, H);
     ctx.fillStyle = paperGrain(ctx); ctx.fillRect(0, 0, W, H);
     if (grid) {
       ctx.strokeStyle = 'rgba(58,42,28,.25)'; ctx.lineWidth = 0.7;
@@ -604,11 +713,16 @@ const Render = (() => {
       ctx.stroke();
     }
     const rivers = map.paths.filter(p => inTerrain(p, live));
-    rivers.forEach(p => drawPath(ctx, p));
+    for (const p of rivers) {
+      ctx.save();
+      if (land && p.gen) ctx.clip(land, 'evenodd');       // o rio gerado termina exatamente na costa
+      drawPath(ctx, p);
+      ctx.restore();
+    }
     if (!local) {
       const valley = riverCells(map, rivers);              // sem símbolos sobre o leito
       for (let row = 0; row < map.h; row++) for (let col = 0; col < map.w; col++) {
-        const [x, y] = center(map, col, row), t = map.cells[row * map.w + col];
+        const [x, y] = shift(...center(map, col, row)), t = map.cells[row * map.w + col];
         if (!valley.has(row * map.w + col)) symbol(ctx, map, t, x, y, random(col, row, t.charCodeAt(0)), col, row);
       }
       const spot = compassSpot(map);
@@ -624,11 +738,30 @@ const Render = (() => {
     ctx.restore();
   }
 
+  /* ---------- marcas cartográficas para lugares ---------- */
+  function mark(ctx, icon) {
+    ctx.fillStyle = PAPER; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+    const shape = pts => { ctx.beginPath(); pts.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p)); ctx.closePath(); ctx.fill(); ctx.stroke(); };
+    if (icon === 'star') {
+      ctx.fillStyle = '#9c3527';
+      shape(Array.from({ length: 10 }, (_, i) => {
+        const a = i * Math.PI / 5 - Math.PI / 2, rad = i % 2 ? 4.4 : 11;
+        return [Math.cos(a) * rad, Math.sin(a) * rad];
+      }));
+    } else if (icon === 'ring') { disc(ctx, 0, 0, 7.5, PAPER); disc(ctx, 0, 0, 3.4, INK, false); }
+    else if (icon === 'dot') disc(ctx, 0, 0, 4.6, INK);
+    else if (icon === 'circle') disc(ctx, 0, 0, 6, PAPER);
+    else if (icon === 'square') { ctx.fillStyle = INK; shape([[-5, -5], [5, -5], [5, 5], [-5, 5]]); }
+    else if (icon === 'diamond') shape([[0, -7.5], [6.5, 0], [0, 7.5], [-6.5, 0]]);
+    else if (icon === 'triangle') shape([[0, -8], [8, 6], [-8, 6]]);
+  }
+
   /* ---------- símbolos colocados à mão, em uma caixa de -12 a 12 ---------- */
   function stamp(ctx, icon, x, y, scale = 1) {
     ctx.save();
     ctx.translate(x, y); ctx.scale(scale, scale);
     ctx.lineJoin = ctx.lineCap = 'round';
+    if (MARKS.includes(icon)) { mark(ctx, icon); ctx.restore(); return; }
     ctx.strokeStyle = INK; ctx.fillStyle = '#f1e5c4';
     let n = 0;
     /* polígono com traço tremido, passado duas vezes como a pena */
@@ -678,41 +811,59 @@ const Render = (() => {
   }
 
   /* ---------- traços livres ---------- */
+  /* Curva suave pelos pontos, com pequenas irregularidades que dependem só da posição:
+     assim um afluente continua encostado no rio principal. */
+  function meander(points, amount) {
+    const out = [];
+    for (let i = 0; i < points.length - 1; i++) {
+      const [p0, p1, p2, p3] = [points[i - 1] || points[i], points[i], points[i + 1], points[i + 2] || points[i + 1]];
+      const steps = Math.max(1, Math.round(Math.hypot(p2[0] - p1[0], p2[1] - p1[1]) / 3.5));
+      for (let k = i ? 1 : 0; k <= steps; k++) {
+        const t = k / steps;
+        const [x, y] = [0, 1].map(n => 0.5 * (2 * p1[n] + (p2[n] - p0[n]) * t + (2 * p0[n] - 5 * p1[n] + 4 * p2[n] - p3[n]) * t * t + (3 * p1[n] - p0[n] - 3 * p2[n] + p3[n]) * t * t * t));
+        out.push([
+          x + (noise(x / 27, y / 27, 81) * 8 + noise(x / 10, y / 10, 82) * 3.6) * amount,
+          y + (noise(x / 27, y / 27, 83) * 8 + noise(x / 10, y / 10, 84) * 3.6) * amount
+        ]);
+      }
+    }
+    return out;
+  }
+  /* Curso d'água com largura variando de `from` a `to`. */
+  function stream(ctx, pts, from, to) {
+    for (const [color, extra] of [['#35505a', 1.3], ['#7fa3ac', 0]]) {
+      ctx.strokeStyle = color;
+      for (let i = 1; i < pts.length; i++) {
+        ctx.lineWidth = from + (to - from) * (i / (pts.length - 1)) ** 0.8 + extra;
+        line(ctx, ...pts[i - 1], ...pts[i]);
+      }
+    }
+  }
   function drawPath(ctx, p) {
     const style = PATHS[p.type];
     if (!style || p.pts.length < 2) return;
-    const pts = [p.pts[0]];
-    for (let i = 1; i < p.pts.length; i++) {                 // acrescenta meandros
-      const [ax, ay] = p.pts[i - 1], [bx, by] = p.pts[i];
-      const t = (hash(Math.round(ax), Math.round(ay), 31) - 0.5) * (p.type === 'river' ? 0.55 : 0.2);
-      pts.push([(ax + bx) / 2 - (by - ay) * t, (ay + by) / 2 + (bx - ax) * t], [bx, by]);
-    }
-    const curve = (from = 0) => {
-      ctx.beginPath(); ctx.moveTo(...pts[from]);
-      for (let i = from + 1; i < pts.length - 1; i++) {
-        ctx.quadraticCurveTo(...pts[i], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
-      }
-      ctx.lineTo(...pts.at(-1));
-    };
-    const stroke = (color, width, dash = []) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.stroke(); };
+    const course = p.gen ? p.pts.map(q => shift(...q)) : p.pts;   // o gerado segue a costa distorcida
     ctx.save();
     ctx.lineCap = ctx.lineJoin = 'round';
-    if (p.type === 'river') {                                // engrossa da nascente à foz
-      for (const [color, extra] of [[INK, 2.6], ['#86a9ab', 0]]) {
-        for (let i = 0; i < pts.length - 1; i++) {
-          const a = i ? [(pts[i - 1][0] + pts[i][0]) / 2, (pts[i - 1][1] + pts[i][1]) / 2] : pts[0];
-          const b = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
-          ctx.beginPath(); ctx.moveTo(...a); ctx.quadraticCurveTo(...pts[i], ...b);
-          if (i === pts.length - 2) ctx.lineTo(...pts[i + 1]);
-          stroke(color, 1.2 + 6 * Math.sqrt((i + 1) / pts.length) + extra);
-        }
+    if (p.type === 'river') {
+      const pts = meander(course, 1), r = random(Math.round(p.pts[0][0]), Math.round(p.pts[0][1]), 9);
+      /* riachos que alimentam o rio */
+      for (let i = 12; i < pts.length * 0.75; i += Math.round(r(14, 30))) {
+        const [ax, ay] = pts[i - 4], [bx, by] = pts[i];
+        const angle = Math.atan2(by - ay, bx - ax) + (r() < 0.5 ? -1 : 1) * r(0.7, 1.4), length = r(14, 34);
+        const source = [bx - Math.cos(angle) * length, by - Math.sin(angle) * length];
+        const bend = [(source[0] + bx) / 2 + r(-7, 7), (source[1] + by) / 2 + r(-7, 7)];
+        stream(ctx, [...meander([source, bend], 0.6), [bx, by]], 0.2, 1.7);
       }
-    } else if (p.type === 'road') {
-      curve(); stroke('rgba(233,220,185,.75)', 5.5);
-      stroke(style.color, 2.4, [8, 5]);
+      stream(ctx, pts, 0.9, Math.min(7, 2.8 + pts.length / 40));
     } else {
-      curve(); stroke('rgba(165,38,43,.22)', 12);
-      stroke(style.color, 2.4, style.dash);
+      const pts = meander(course, p.type === 'road' ? 0.45 : 1.1);
+      const trace = (color, width, dash = []) => {
+        ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+        ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(...q) : ctx.moveTo(...q)); ctx.stroke();
+      };
+      if (p.type === 'road') { trace('rgba(233,220,185,.7)', 4.5); trace(style.color, 1.8, [6, 4]); }
+      else { trace('rgba(165,38,43,.16)', 11); trace(style.color, 1.7, style.dash); }
     }
     ctx.restore();
   }
@@ -762,7 +913,7 @@ const Render = (() => {
       if (!o.icon) { pin(ctx, o, o.id === selected); continue; }
       stamp(ctx, o.icon, o.x, o.y, 1.15);                  // lugar representado por um símbolo
       if (o.id === selected) ring(o.x, o.y, 21);
-      if (o.text) text(ctx, o.text, o.x, o.y + 23, 17);
+      if (o.text) text(ctx, o.text, o.x, o.y + (MARKS.includes(o.icon) ? 18 : 23), 17);
     }
   }
 
@@ -791,5 +942,5 @@ const Render = (() => {
   /* Desenho direto, sem a imagem guardada (exportação). */
   function full(ctx, map, options) { terrain(ctx, map, options); objects(ctx, map); }
 
-  return { S, center, size, cellAt, neighbors, draw, full, stamp, invalidate };
+  return { S, center, size, cellAt, neighbors, shift, draw, full, stamp, invalidate };
 })();

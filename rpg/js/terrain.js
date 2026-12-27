@@ -16,7 +16,11 @@ const TERRAIN = {
   }
 };
 const BLANK = { global: 'o', local: '.' };
+/* Marcas simples de cartografia, próprias para cidades e lugares. */
+const MARKS = ['star', 'ring', 'dot', 'circle', 'square', 'diamond', 'triangle'];
 const STAMPS = {
+  star: 'Estrela (capital)', ring: 'Círculo duplo (cidade)', dot: 'Ponto (vila)', circle: 'Círculo',
+  square: 'Quadrado (fortaleza)', diamond: 'Losango (ruínas)', triangle: 'Triângulo',
   city: 'Cidade', village: 'Vila', castle: 'Castelo', tower: 'Torre', temple: 'Templo',
   ruin: 'Ruína', cave: 'Caverna', mountain: 'Pico', tree: 'Árvore', camp: 'Acampamento',
   port: 'Porto', skull: 'Perigo', door: 'Porta', stairs: 'Escada', chest: 'Baú',
