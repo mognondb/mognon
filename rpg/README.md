@@ -5,7 +5,7 @@ Site estático (HTML, CSS e JavaScript puros, sem instalação). Abra `index.htm
 - **Mapas globais** em hexágonos e **mapas locais** em grade quadrada, com visual de mapa desenhado à mão.
 - Pincel e balde de terreno, rios, estradas, fronteiras, símbolos e nomes.
 - Marcadores com anotações, que podem abrir outro mapa (mundo → cidade → taverna).
-- Geradores de continentes, masmorra e vila.
+- Gerador de mundos com pré-visualização (formato, clima, terra, montanhas, umidade, rios, cidades e nomes) e geradores de masmorra e vila.
 - Desfazer/refazer, exportação em PNG e cópia de segurança em JSON.
 
 Os dados ficam no navegador (`localStorage`). Use "Salvar cópia" para guardá-los em arquivo.

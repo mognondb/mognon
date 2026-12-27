@@ -667,7 +667,12 @@ const Render = (() => {
       text(ctx, o.text, o.x, o.y, o.px || 24);
       if (o.id === selected) ring(o.x, o.y, 26);
     }
-    for (const o of map.objects) if (o.kind === 'pin') pin(ctx, o, o.id === selected);
+    for (const o of map.objects) if (o.kind === 'pin') {
+      if (!o.icon) { pin(ctx, o, o.id === selected); continue; }
+      stamp(ctx, o.icon, o.x, o.y, 1.15);                  // lugar representado por um símbolo
+      if (o.id === selected) ring(o.x, o.y, 21);
+      if (o.text) text(ctx, o.text, o.x, o.y + 23, 17);
+    }
   }
 
   /* O terreno é caro de desenhar: fica guardado em uma imagem até mudar.

@@ -94,6 +94,13 @@
       if (!map) return;
       ctx.setTransform(dpr * view.z, 0, 0, dpr * view.z, dpr * view.x, dpr * view.y);
       Render.draw(ctx, map, { grid: ui.grid, selected: ui.selected, draft: drag?.mode === 'brush' });
+      if (hover && ui.tool === 'brush') {
+        const radius = (ui.brush - 1) * Render.S + Render.S / 2;
+        for (const [color, width] of [['#fff', 3], ['#3a2a1c', 1]]) {
+          ctx.strokeStyle = color; ctx.lineWidth = width / view.z;
+          ctx.beginPath(); ctx.arc(...hover, radius, 0, 7); ctx.stroke();
+        }
+      }
     });
   }
   function fit() {
@@ -170,7 +177,7 @@
     const bind = (input, apply) => {
       let before;
       input.addEventListener('focus', () => { before = snapshot(); });
-      input.addEventListener('input', () => { before ??= snapshot(); apply(input.value); persist(); draw(); });
+      input.addEventListener('input', () => { before ??= snapshot(); delete o.gen; apply(input.value); persist(); draw(); });
       input.addEventListener('change', () => { if (before) commit(before); before = undefined; });
       return input;
     };
@@ -185,7 +192,11 @@
         const others = world.maps.filter(m => m !== map);
         const sel = el('select', {}, el('option', { value: '', textContent: 'Nenhum' }),
           ...others.map(m => el('option', { value: m.id, textContent: m.name, selected: m.id === o.link })));
-        sel.onchange = () => change(() => { o.link = sel.value || undefined; });
+        sel.onchange = () => change(() => { o.link = sel.value || undefined; delete o.gen; });
+        const icon = el('select', {}, el('option', { value: '', textContent: 'Alfinete' }),
+          ...Object.entries(STAMPS).map(([k, n]) => el('option', { value: k, textContent: n, selected: k === o.icon })));
+        icon.onchange = () => change(() => { o.icon = icon.value || undefined; delete o.gen; });
+        form.append(field('Aparência no mapa', icon));
         form.append(field('Mapa ligado', sel));
         if (others.some(m => m.id === o.link)) form.append(el('button', { textContent: 'Abrir mapa ligado →', onclick: () => open(o.link) }));
         else form.append(el('button', { textContent: '+ Criar mapa local daqui', onclick: () => mapDialog(o) }));
@@ -198,13 +209,16 @@
     const name = el('input', { value: map.name, maxLength: 60, ariaLabel: 'Nome do mapa' });
     name.onchange = () => { map.name = name.value.trim() || map.name; name.value = map.name; mapList(); persist(); };
     const gridToggle = el('button', { textContent: ui.grid ? 'Ocultar grade' : 'Mostrar grade', onclick: () => { ui.grid = !ui.grid; panel(); draw(); } });
-    const kinds = map.type === 'global' ? [['world', 'Gerar continentes']] : [['dungeon', 'Gerar masmorra'], ['village', 'Gerar vila']];
+    const kinds = map.type === 'global' ? [['world', 'Gerar mundo…']] : [['dungeon', 'Gerar masmorra'], ['village', 'Gerar vila']];
     box.append(el('div', { className: 'form' }, name,
       el('p', { className: 'hint', textContent: `${map.type === 'global' ? 'Global (hexágonos)' : 'Local (quadrados)'} · ${map.w} × ${map.h}` }),
       gridToggle,
       ...kinds.map(([k, label]) => el('button', {
         textContent: label,
-        onclick: () => { change(() => Generate[k](map, Math.floor(Math.random() * 1e9))); status('Mapa gerado. Use ↶ para voltar ao anterior.'); }
+        onclick: () => {
+          if (k === 'world') return worldGenerator();
+          change(() => Generate[k](map, Math.floor(Math.random() * 1e9))); status('Mapa gerado. Use ↶ para voltar ao anterior.');
+        }
       })),
       el('button', { className: 'danger', textContent: 'Excluir mapa', onclick: deleteMap })));
     const pins = map.objects.filter(i => i.kind === 'pin');
@@ -235,6 +249,58 @@
     panel();
   }
 
+  /* ---------- gerador de mundos ---------- */
+  let lastOptions = {};
+  function worldGenerator() {
+    const target = map, o = { ...Generate.DEFAULTS, ...lastOptions };
+    let seed = Math.floor(Math.random() * 1e9), draftMap, timer;
+    const d = $('dialog'), preview = el('canvas', { className: 'preview' });
+    const render = () => {
+      draftMap = { ...target, paths: [...target.paths], objects: [...target.objects] };
+      Generate.world(draftMap, seed, o);
+      const [w, h] = Render.size(draftMap), k = 900 / w;
+      preview.width = 900; preview.height = Math.round(h * k);
+      const g = preview.getContext('2d');
+      g.scale(k, k);
+      Render.full(g, draftMap, {});
+    };
+    const later = () => { clearTimeout(timer); timer = setTimeout(render, 150); };
+    const select = (label, key, options) => {
+      const s = el('select', {}, ...options.map(([v, n]) => el('option', { value: v, textContent: n, selected: o[key] === v })));
+      s.onchange = () => { o[key] = s.value; later(); };
+      return field(label, s);
+    };
+    const slider = (label, key, min, max) => {
+      const out = el('b', { textContent: o[key] });
+      const s = el('input', { type: 'range', min, max, value: o[key], ariaLabel: label });
+      s.oninput = () => { o[key] = +s.value; out.textContent = s.value; later(); };
+      return el('label', {}, el('span', {}, `${label}: `, out), s);
+    };
+    const places = el('input', { type: 'checkbox', checked: o.places });
+    places.onchange = () => { o.places = places.checked; later(); };
+    const controls = el('div', { className: 'controls' },
+      select('Formato', 'shape', [['continents', 'Continentes'], ['pangea', 'Supercontinente'], ['two', 'Dois continentes'], ['islands', 'Arquipélago'], ['inland', 'Mar interior'], ['coast', 'Litoral']]),
+      select('Clima', 'climate', [['temperate', 'Temperado'], ['cold', 'Gelado'], ['hot', 'Quente'], ['varied', 'Dos polos ao equador']]),
+      slider('Terra (%)', 'land', 10, 80), slider('Montanhas', 'relief', 0, 100),
+      slider('Umidade', 'moisture', 0, 100), slider('Rios', 'rivers', 0, 25),
+      el('label', { className: 'check' }, places, 'Cidades e nomes'));
+    const close = () => { clearTimeout(timer); d.close(); };
+    d.className = 'large';
+    d.onclose = () => { d.className = ''; d.onclose = null; };
+    d.replaceChildren(el('div', { className: 'form' }, el('h3', { textContent: 'Gerar mundo' }), preview, controls,
+      el('p', { className: 'hint', textContent: 'O que você criou à mão é mantido; o terreno e o que foi gerado antes são substituídos.' }),
+      el('div', { className: 'row' },
+        el('button', { textContent: 'Sortear outro', onclick: () => { seed = Math.floor(Math.random() * 1e9); render(); } }),
+        el('button', { textContent: 'Cancelar', onclick: close }),
+        el('button', { className: 'on', textContent: 'Usar este mapa', onclick: () => {
+          clearTimeout(timer); render(); close(); lastOptions = o;
+          change(() => { target.cells = draftMap.cells; target.paths = draftMap.paths; target.objects = draftMap.objects; ui.selected = null; });
+          panel(); status('Mundo gerado. Use ↶ para voltar ao anterior.');
+        } }))));
+    d.showModal();
+    render();
+  }
+
   /* ---------- diálogos ---------- */
   function dialog(title, fields, okLabel, onOk, extra) {
     const d = $('dialog');
@@ -259,7 +325,7 @@
       const g = type.value === 'global';
       sizes.replaceChildren(...(g ? [[30, 22, 'Pequeno'], [48, 34, 'Médio'], [80, 56, 'Grande']] : [[20, 15, 'Pequeno'], [32, 24, 'Médio'], [56, 42, 'Grande']])
         .map(([w, h, n], i) => el('option', { value: `${w}x${h}`, textContent: `${n} (${w} × ${h})`, selected: i === 1 })));
-      gen.replaceChildren(...[['', 'Em branco'], ...(g ? [['world', 'Continentes aleatórios']] : [['dungeon', 'Masmorra aleatória'], ['village', 'Vila aleatória']])]
+      gen.replaceChildren(...[['', 'Em branco'], ...(g ? [['world', 'Gerador de mundos…']] : [['dungeon', 'Masmorra aleatória'], ['village', 'Vila aleatória']])]
         .map(([v, n]) => el('option', { value: v, textContent: n })));
     };
     type.onchange = fill;
@@ -268,10 +334,11 @@
     dialog('Novo mapa', [field('Nome', name), field('Tipo', type), field('Tamanho', sizes), field('Começar com', gen)], 'Criar', () => {
       const [w, h] = sizes.value.split('x').map(Number);
       const m = Store.newMap(name.value.trim() || 'Sem nome', type.value, w, h);
-      if (gen.value) Generate[gen.value](m, Math.floor(Math.random() * 1e9));
+      if (gen.value && gen.value !== 'world') Generate[gen.value](m, Math.floor(Math.random() * 1e9));
       world.maps.push(m);
-      if (fromPin) change(() => { fromPin.link = m.id; });
+      if (fromPin) change(() => { fromPin.link = m.id; delete fromPin.gen; });
       open(m.id);
+      if (gen.value === 'world') setTimeout(worldGenerator);
     });
   }
 
@@ -341,7 +408,7 @@
     const slack = 8 / view.z;
     const order = { pin: 0, label: 1, stamp: 2 };
     return [...map.objects].reverse().sort((a, b) => order[a.kind] - order[b.kind]).find(o => {
-      if (o.kind === 'pin') return Math.hypot(o.x - x, o.y - 16 - y) < 16 + slack;
+      if (o.kind === 'pin') return Math.hypot(o.x - x, o.y - (o.icon ? 0 : 16) - y) < 16 + slack;
       if (o.kind === 'label') return Math.abs(o.x - x) < (o.text.length * (o.px || 24)) / 4.2 + slack && Math.abs(o.y - y) < (o.px || 24) / 2 + slack;
       return Math.hypot(o.x - x, o.y - y) < 14 * (o.scale || 1) + slack;
     });
@@ -358,7 +425,7 @@
 
   /* ---------- ponteiro ---------- */
   const pointers = new Map();
-  let drag = null, space = false;
+  let drag = null, space = false, hover = null;
   const screen = e => { const b = canvas.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   const world2 = ([sx, sy]) => [(sx - view.x) / view.z, (sy - view.y) / view.z];
 
@@ -396,7 +463,13 @@
     draw();
   });
 
+  canvas.addEventListener('pointerleave', () => { hover = null; draw(); });
   canvas.addEventListener('pointermove', e => {
+    if (e.pointerType !== 'touch') {
+      const b = screen(e);
+      hover = [(b[0] - view.x) / view.z, (b[1] - view.y) / view.z];
+      if (ui.tool === 'brush') draw();
+    }
     if (!pointers.has(e.pointerId)) return;
     const s = screen(e), prev = pointers.get(e.pointerId);
     if (pointers.size === 2) {
@@ -420,7 +493,7 @@
       const last = drag.path.pts.at(-1);
       if (Math.hypot(x - last[0], y - last[1]) > 10) drag.path.pts.push([Math.round(x), Math.round(y)]);
     } else if (drag.mode === 'move') {
-      drag.o.x = x + drag.dx; drag.o.y = y + drag.dy;
+      drag.o.x = x + drag.dx; drag.o.y = y + drag.dy; delete drag.o.gen;
     }
     draw();
   });

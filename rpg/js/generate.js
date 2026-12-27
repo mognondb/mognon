@@ -1,5 +1,5 @@
 'use strict';
-/* Geradores aleatórios: continentes (global), masmorra e vila (local). */
+/* Geradores aleatórios: mundo com rios e lugares (global), masmorra e vila (local). */
 const Generate = (() => {
   function rng(seed) {
     return () => {
@@ -20,31 +20,222 @@ const Generate = (() => {
     return (x, y) => (value(x, y) + value(x * 2, y * 2) / 2 + value(x * 4, y * 4) / 4) / 1.75;
   }
 
-  function world(map, seed) {
-    const height = noise(seed), wet = noise(seed + 99);
-    const scale = 6 / Math.max(map.w, map.h);
-    let out = '';
-    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
-      const edge = Math.max(Math.abs(x / (map.w - 1) * 2 - 1), Math.abs(y / (map.h - 1) * 2 - 1));
-      const e = height(x * scale, y * scale) - 0.3 * Math.pow(edge, 4) + 0.04;
-      const m = wet(x * scale * 1.4, y * scale * 1.4);
-      const cold = Math.abs(y / (map.h - 1) * 2 - 1);
-      let c;
-      if (e < 0.42) c = 'o';
-      else if (e < 0.47) c = 'a';
-      else if (e < 0.49) c = 's';
-      else if (e > 0.72) c = cold > 0.5 || e > 0.78 ? 'n' : 'm';
-      else if (e > 0.66) c = 'm';
-      else if (e > 0.61) c = 'h';
-      else if (cold > 0.82) c = 'n';
-      else if (cold > 0.68) c = 't';
-      else if (m < 0.38) c = 'd';
-      else if (m > 0.66) c = cold < 0.25 ? 'j' : e < 0.53 ? 'p' : 'f';
-      else if (m > 0.54) c = 'f';
-      else c = 'g';
-      out += c;
+  const DEFAULTS = { shape: 'continents', land: 40, relief: 50, moisture: 50, climate: 'temperate', rivers: 8, places: true };
+
+  /* Quanto cada formato favorece terra em (u, v), de -1 a 1. */
+  const SHAPES = {
+    continents: (u, v) => 0.12 - 0.3 * Math.max(Math.abs(u), Math.abs(v)) ** 4,
+    pangea: (u, v) => 0.3 - 0.5 * Math.hypot(u, v),
+    two: (u, v) => 0.25 - 0.55 * Math.min(Math.hypot((u - 0.5) * 1.5, v), Math.hypot((u + 0.5) * 1.5, v)),
+    islands: (u, v) => -0.25 * Math.max(Math.abs(u), Math.abs(v)) ** 6,
+    inland: (u, v) => -0.25 + 0.42 * Math.min(1, Math.hypot(u, v * 1.1)),
+    coast: (u, v) => -0.32 * u + 0.05 * v
+  };
+
+  /* Valor abaixo do qual fica a fração `q` da lista. */
+  const quantile = (list, q) => {
+    const s = [...list].sort((x, y) => x - y);
+    return s.length ? s[Math.max(0, Math.min(s.length - 1, Math.floor(q * s.length)))] : 0;
+  };
+
+  function neighborsOf(map, i) {
+    const c = i % map.w, r = (i - c) / map.w;
+    return Render.neighbors(map, c, r).filter(([a, b]) => a >= 0 && b >= 0 && a < map.w && b < map.h).map(([a, b]) => b * map.w + a);
+  }
+  const centerOf = (map, i) => Render.center(map, i % map.w, Math.floor(i / map.w));
+
+  /* Inundação por prioridade: cada célula de terra ganha um caminho até o mar. */
+  function drainage(map, height, isLand) {
+    const parent = Array(height.length).fill(-1), seen = Array(height.length).fill(false), heap = [];
+    const push = (h, i) => {
+      let k = heap.push([h, i]) - 1;
+      while (k && heap[(k - 1) >> 1][0] > h) { heap[k] = heap[(k - 1) >> 1]; k = (k - 1) >> 1; }
+      heap[k] = [h, i];
+    };
+    const pop = () => {
+      const top = heap[0], last = heap.pop();
+      if (heap.length) {
+        let k = 0;
+        for (;;) {
+          let c = k * 2 + 1;
+          if (c >= heap.length) break;
+          if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++;
+          if (heap[c][0] >= last[0]) break;
+          heap[k] = heap[c]; k = c;
+        }
+        heap[k] = last;
+      }
+      return top;
+    };
+    height.forEach((h, i) => { if (!isLand[i]) { seen[i] = true; push(h, i); } });
+    while (heap.length) {
+      const [h, i] = pop();
+      for (const n of neighborsOf(map, i)) {
+        if (seen[n]) continue;
+        seen[n] = true; parent[n] = i;
+        push(Math.max(h, height[n]), n);
+      }
     }
-    map.cells = out;
+    return parent;
+  }
+
+  function rivers(map, cells, height, isLand, count, r) {
+    const parent = drainage(map, height, isLand), used = new Set(), out = [];
+    const sources = [...cells.keys()].filter(i => 'mnh'.includes(cells[i]) && parent[i] >= 0)
+      .map(i => [r(), i]).sort((a, b) => a[0] - b[0]).map(s => s[1]);
+    const apart = (i, list) => list.every(j => Math.hypot(centerOf(map, i)[0] - centerOf(map, j)[0], centerOf(map, i)[1] - centerOf(map, j)[1]) > Render.S * 4);
+    const starts = [];
+    for (const start of sources) {
+      if (out.length >= count) break;
+      if (!apart(start, starts)) continue;
+      const course = [start];
+      let i = start;
+      while (isLand[i] && parent[i] >= 0) {
+        i = parent[i]; course.push(i);
+        if (used.has(i)) break;                  // afluente: termina no rio que encontrar
+      }
+      if (course.length < 5) continue;
+      starts.push(start);
+      course.forEach(c => isLand[c] && used.add(c));
+      const pts = course.map(c => centerOf(map, c).map(Math.round));
+      if (!isLand[i]) {                          // encosta a foz no litoral
+        const [a, b] = [pts.at(-2), pts.at(-1)];
+        pts[pts.length - 1] = [Math.round((a[0] + b[0]) / 2), Math.round((a[1] + b[1]) / 2)];
+      }
+      out.push({ id: Store.uid(), type: 'river', pts, gen: true });
+    }
+    return { paths: out, used };
+  }
+
+  const pick = (r, list) => list[Math.floor(r() * list.length)];
+  function namer(r) {
+    const used = new Set();
+    const a = ['Al', 'Bar', 'Cal', 'Dor', 'Eld', 'Fen', 'Gal', 'Har', 'Ith', 'Lor', 'Mir', 'Nor', 'Or', 'Quel', 'Ran', 'Sel', 'Tar', 'Val', 'Ver', 'Zan'];
+    const b = ['', 'a', 'an', 'en', 'i', 'or', 'u', 'ae'];
+    const c = ['dor', 'mar', 'mir', 'nas', 'reth', 'ria', 'thal', 'vale', 'wyn', 'gard', 'lis', 'monte', 'bria', 'dun', 'ora'];
+    return () => {
+      for (let i = 0; i < 20; i++) {
+        const n = pick(r, a) + pick(r, b) + pick(r, c);
+        if (!used.has(n)) { used.add(n); return n; }
+      }
+      return pick(r, a) + pick(r, c);
+    };
+  }
+
+  /* Grupos contíguos de células que passam no teste, do maior para o menor. */
+  function groups(map, cells, test) {
+    const seen = new Set(), out = [];
+    cells.forEach((t, i) => {
+      if (seen.has(i) || !test(t)) return;
+      const group = [i], todo = [i];
+      seen.add(i);
+      while (todo.length) {
+        for (const n of neighborsOf(map, todo.pop())) {
+          if (!seen.has(n) && test(cells[n])) { seen.add(n); group.push(n); todo.push(n); }
+        }
+      }
+      out.push(group);
+    });
+    return out.sort((x, y) => y.length - x.length);
+  }
+
+  function places(map, cells, river, r) {
+    const out = [], name = namer(r);
+    const area = map.w * map.h, [W, H] = Render.size(map);
+    const far = (x, y, d) => out.every(o => Math.hypot(o.x - x, (o.y - y) * 1.6) > d);
+    const settle = (icon, amount, score, dist) => {
+      const ranked = [...cells.keys()].filter(i => !'oamnv'.includes(cells[i]))
+        .map(i => [score(i) + r() * 2, i]).sort((x, y) => y[0] - x[0]);
+      let n = 0;
+      for (const [, i] of ranked) {
+        if (n >= amount) break;
+        const [x, y] = centerOf(map, i);
+        if (x < 70 || y < 50 || x > W - 70 || y > H - 60 || !far(x, y, dist)) continue;
+        out.push({ id: Store.uid(), kind: 'pin', icon, x, y, text: name(), gen: true });
+        n++;
+      }
+    };
+    const coast = i => neighborsOf(map, i).some(n => 'oa'.includes(cells[n]));
+    settle('city', Math.max(2, Math.round(area / 450)), i => (coast(i) ? 2 : 0) + (river.has(i) ? 2 : 0) + (cells[i] === 'g' ? 1 : 0), 190);
+    settle('village', Math.max(2, Math.round(area / 400)), i => (river.has(i) ? 1.5 : 0) + (cells[i] === 'g' ? 1 : 0), 120);
+    settle('castle', Math.max(1, Math.round(area / 900)), i => (cells[i] === 'h' ? 3 : 0), 150);
+    settle('ruin', Math.max(1, Math.round(area / 800)), i => ('dfjpt'.includes(cells[i]) ? 3 : 0), 150);
+
+    const label = (group, text, px) => {
+      const mid = [0, 1].map(k => group.reduce((s, i) => s + centerOf(map, i)[k], 0) / group.length);
+      const dist = i => Math.hypot(centerOf(map, i)[0] - mid[0], centerOf(map, i)[1] - mid[1]);
+      let [x, y] = centerOf(map, group.reduce((best, i) => dist(i) < dist(best) ? i : best));
+      const half = text.length * px / 4.2 + 8;
+      x = Math.max(half + 12, Math.min(W - half - 12, x));
+      /* procura uma altura em que o nome não cubra outro; se não houver, fica sem nome */
+      for (const dy of [0, 1, -1, 2, -2, 3, -3, 4, -4]) {
+        const at = Math.max(40, Math.min(H - 40, y + dy * px));
+        const box = [x - half, at - px / 2, x + half, at + px / 2];
+        if (boxes().some(o => box[0] < o[2] && box[2] > o[0] && box[1] < o[3] && box[3] > o[1])) continue;
+        out.push({ id: Store.uid(), kind: 'label', x, y: at, text, px, gen: true });
+        return;
+      }
+    };
+    /* área ocupada por cada lugar (símbolo e nome) e por cada nome solto */
+    const boxes = () => out.map(o => {
+      const half = Math.max(16, o.text.length * (o.px || 17) / 4.2);
+      return o.kind === 'pin' ? [o.x - half, o.y - 18, o.x + half, o.y + 34] : [o.x - half, o.y - o.px / 2, o.x + half, o.y + o.px / 2];
+    });
+    const title = (group, list, px) => group && label(group, `${pick(r, list)} ${name()}`, px);
+    groups(map, cells, t => !'oa'.includes(t)).slice(0, 3).forEach(g => g.length > 40 && label(g, name().toUpperCase(), 40));
+    const big = (test, min) => groups(map, cells, test).find(g => g.length >= min);
+    title(big(t => t === 'o', 40), ['Mar de', 'Oceano de', 'Golfo de'], 34);
+    title(big(t => 'mn'.includes(t), 10), ['Montes de', 'Serra de', 'Picos de'], 24);
+    title(big(t => 'fj'.includes(t), 14), ['Bosque de', 'Floresta de', 'Matas de'], 24);
+    title(big(t => t === 'd', 14), ['Ermos de', 'Deserto de', 'Areias de'], 24);
+    return out;
+  }
+
+  /* Gera o mundo em `map`, preservando o que foi criado à mão (sem a marca `gen`). */
+  function world(map, seed, options = {}) {
+    const o = { ...DEFAULTS, ...options };
+    const height = noise(seed), wet = noise(seed + 99), ridge = noise(seed + 7), warp = noise(seed + 13), heat = noise(seed + 31);
+    const scale = (o.shape === 'islands' ? 11 : 5.5) / Math.max(map.w, map.h);
+    const elevation = [], mountains = [], moisture = [];
+    for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) {
+      const u = x / (map.w - 1) * 2 - 1, v = y / (map.h - 1) * 2 - 1;
+      const wx = x * scale + (warp(x * scale * 2, y * scale * 2) - 0.5) * 1.4;
+      const wy = y * scale + (warp(x * scale * 2 + 40, y * scale * 2) - 0.5) * 1.4;
+      elevation.push(height(wx, wy) + SHAPES[o.shape](u, v));
+      /* cristas estreitas do ruído formam cordilheiras */
+      mountains.push((1 - Math.abs(ridge(wx * 0.9, wy * 0.9) * 2 - 1)) + (height(wx, wy) - 0.5) * 0.35);
+      moisture.push(wet(wx * 1.3, wy * 1.3));
+    }
+    const sea = quantile(elevation, 1 - o.land / 100);
+    const isLand = elevation.map(e => e >= sea);
+    const ridges = mountains.filter((_, i) => isLand[i]);
+    const high = o.relief / 100;
+    const peak = quantile(ridges, 1 - high * 0.22), foothill = quantile(ridges, 1 - high * 0.45);
+    const wetland = moisture.filter((_, i) => isLand[i]);
+    const share = o.moisture / 100;
+    const forest = quantile(wetland, 1 - share * 0.75), dry = quantile(wetland, (1 - share) * 0.4);
+
+    const cells = elevation.map((e, i) => {
+      const x = i % map.w, y = Math.floor(i / map.w);
+      if (!isLand[i]) return neighborsOf(map, i).some(n => isLand[n]) || e > sea - 0.025 ? 'a' : 'o';
+      const lat = Math.abs(y / (map.h - 1) * 2 - 1) + (heat(x * scale * 2, y * scale * 2) - 0.5) * 0.35;
+      const cold = { temperate: lat * 0.95, cold: lat * 0.5 + 0.45, hot: lat * 0.35 - 0.1, varied: lat * 1.25 - 0.1 }[o.climate];
+      const h = mountains[i], m = moisture[i];
+      const coast = neighborsOf(map, i).some(n => !isLand[n]);
+      if (high && h >= peak && !coast) return cold > 0.55 ? 'n' : 'm';
+      if (high && h >= foothill && !coast) return 'h';
+      if (cold > 0.92) return 'n';
+      if (cold > 0.72) return m >= forest ? 'f' : 't';
+      if (m <= dry) return cold < 0.55 ? 'd' : 'g';
+      if (m >= forest) return cold < 0.22 ? 'j' : coast && m > forest + 0.08 ? 'p' : 'f';
+      return coast && m < dry + 0.08 ? 's' : 'g';
+    });
+
+    const r = rng(seed + 1);
+    const water = rivers(map, cells, elevation.map((e, i) => e + mountains[i] * 0.3), isLand, o.rivers, r);
+    map.cells = cells.join('');
+    map.paths = [...map.paths.filter(p => !p.gen), ...water.paths];
+    map.objects = [...map.objects.filter(x => !x.gen), ...(o.places ? places(map, cells, water.used, r) : [])];
   }
 
   function dungeon(map, seed) {
@@ -116,5 +307,5 @@ const Generate = (() => {
     map.objects = map.objects.filter(o => o.kind === 'pin');
   }
 
-  return { world, dungeon, village };
+  return { world, dungeon, village, DEFAULTS };
 })();
