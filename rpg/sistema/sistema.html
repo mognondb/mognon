@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>O Que Resta — Livro de regras</title>
+<style>
+@page { size: A4; margin: 17mm 17mm 18mm; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 10.6pt/1.5 'DejaVu Serif', Georgia, serif; color: #23201b; }
+h1, h2, h3, th, .tag, .big, .sheet { font-family: 'DejaVu Sans', Arial, sans-serif; }
+h1 { font-size: 34pt; margin: 0; letter-spacing: -0.5px; }
+h2 { font-size: 16.5pt; margin: 0 0 8px; padding-bottom: 5px; border-bottom: 3px solid #8a3b22; break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 15px 0 5px; color: #8a3b22; break-after: avoid; }
+p { margin: 0 0 7px; } ul, ol { margin: 4px 0 9px; padding-left: 20px; } li { margin-bottom: 3px; }
+section { break-before: page; }
+table { width: 100%; border-collapse: collapse; margin: 6px 0 11px; font-size: 9.6pt; break-inside: avoid; }
+th { background: #2f2a24; color: #fff; text-align: left; font-size: 8.8pt; padding: 5px 7px; }
+td { border-bottom: 1px solid #cfc6b6; padding: 5px 7px; vertical-align: top; }
+.ex, .key { break-inside: avoid; border-radius: 4px; padding: 8px 12px; margin: 8px 0 11px; }
+.ex { background: #f2ede3; border-left: 4px solid #a89a7f; }
+.ex::before { content: 'EXEMPLO'; display: block; font: bold 7.6pt 'DejaVu Sans', Arial; letter-spacing: 1.5px; color: #7a6c52; margin-bottom: 2px; }
+.key { background: #f7e9e2; border-left: 4px solid #8a3b22; }
+.ex p:last-child, .key p:last-child { margin: 0; }
+.sub { font: 11pt 'DejaVu Sans', Arial; color: #6b604e; margin: 4px 0 18px; }
+.index td:last-child { text-align: right; width: 50px; }
+.sheet { font-size: 9.5pt; }
+.field { border-bottom: 1px solid #555; height: 30px; margin-bottom: 4px; display: flex; align-items: flex-end; gap: 6px; }
+.field b { white-space: nowrap; } .field i { font-style: normal; color: #777; font-size: 8pt; }
+.boxes { display: flex; align-items: center; gap: 7px; margin: 7px 0; } .boxes b { width: 92px; }
+.boxes span { width: 20px; height: 20px; border: 1.6px solid #333; display: inline-block; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; }
+.frame { border: 2px solid #2f2a24; border-radius: 6px; padding: 10px 14px; margin-bottom: 11px; }
+.frame h3 { margin-top: 0; }
+</style></head><body>
+
+<h1>O Que Resta</h1>
+<div class="sub">RPG narrativo de sobrevivência e terror depois do fim do mundo · versão 0.3, ainda não testada em mesa</div>
+
+<p>O mundo acabou há anos. Os mortos ainda andam, mas já não são a maior pergunta. A pergunta é: <b>o que as pessoas fazem umas com as outras para continuar vivas, e o que isso faz com elas?</b></p>
+
+<h3>O jogo em um minuto</h3>
+<ol>
+<li>Uma pessoa é o <b>Narrador</b>: descreve o mundo e interpreta todos os outros.</li>
+<li>Cada <b>Jogador</b> interpreta um sobrevivente da comunidade.</li>
+<li>Vocês conversam. Quando algo é arriscado, o jogador rola dados de seis lados e vale o <b>maior</b>.</li>
+<li>Fome, sede, cansaço e medo vão pesando.</li>
+<li>No fim de cada dia há uma <b>Fogueira</b>, onde se come, se descansa e se conversa.</li>
+<li>Morre-se com facilidade. A comunidade continua.</li>
+</ol>
+
+<h3>O que você precisa</h3>
+<ul>
+<li>1 Narrador e de 2 a 5 Jogadores.</li>
+<li>Alguns dados de seis lados (quatro bastam, passando de mão em mão).</li>
+<li>Um dado de cada: 4, 6, 8, 10 e 12 lados, para a água e a comida (dois de cada é mais prático).</li>
+<li>Lápis, borracha e as fichas do fim deste livro.</li>
+</ul>
+
+<h3>Onde está cada coisa</h3>
+<table class="index">
+<tr><td>1. Criando seu personagem</td><td>p. 2</td></tr>
+<tr><td>2. Rolando os dados</td><td>p. 3</td></tr>
+<tr><td>3. Fome, sede, cansaço e a Fogueira</td><td>p. 4</td></tr>
+<tr><td>4. Mochila e improviso</td><td>p. 5</td></tr>
+<tr><td>5. Ferimentos e morte</td><td>p. 5</td></tr>
+<tr><td>6. Terror e Abalo</td><td>p. 6</td></tr>
+<tr><td>7. Comunidades</td><td>p. 7</td></tr>
+<tr><td>8. Guia do Narrador</td><td>p. 8</td></tr>
+<tr><td>Resumo de uma página, ficha de personagem e de comunidade</td><td>p. 9 a 11</td></tr>
+</table>
+
+<section>
+<h2>1. Criando seu personagem</h2>
+<p>Leva uns cinco minutos. Não há números para distribuir: você escreve frases curtas.</p>
+<table>
+<tr><th>Passo</th><th>Escreva</th><th>Pergunta para ajudar</th><th>Para que serve</th></tr>
+<tr><td><b>1. Ofício</b></td><td>O que você faz na comunidade</td><td>Do que dependem de você?</td><td>+1 dado quando ajuda</td></tr>
+<tr><td><b>2. Marca</b></td><td>Algo que a vida te ensinou</td><td>O que você aprendeu do jeito difícil?</td><td>Também dá o +1 dado</td></tr>
+<tr><td><b>3. Apego</b></td><td>Alguém ou algo que te faz voltar</td><td>Por quem você continua?</td><td>Permite rolar de novo</td></tr>
+<tr><td><b>4. Peso</b></td><td>Medo, vício, culpa ou teimosia</td><td>O que te atrapalha?</td><td>Recompensa quando te complica</td></tr>
+<tr><td><b>5. Mochila</b></td><td>Até 6 coisas</td><td>O que você nunca deixa para trás?</td><td>Recursos e improviso</td></tr>
+</table>
+
+<h3>Usando o Apego</h3>
+<p><b>Uma vez por sessão</b>, diga por que seu Apego importa naquele momento e role os dados de novo. Vale o segundo resultado.</p>
+<h3>Usando o Peso</h3>
+<p>Quando você deixa o Peso te complicar de verdade, escolha um prêmio: apagar 1 de Cansaço, ou poder usar o Apego mais uma vez.</p>
+
+<div class="ex"><p><b>Dandara, 24 anos.</b> Ofício: pescadora. Marca: "cresci remendando tudo". Apego: o irmão caçula. Peso: não confia em quem vem de fora. Mochila: faca de limpar peixe, rede velha, isqueiro, cantil, anzóis, tralha.</p></div>
+</section>
+
+<section>
+<h2>2. Rolando os dados</h2>
+<div class="key"><p><b>Quando rolar:</b> só quando há risco e tanto dar certo quanto dar errado rendem uma boa cena. Abrir um armário não pede dado. Abrir um armário sem fazer barulho, com mortos no corredor, pede.</p></div>
+
+<h3>Passo 1: diga o que quer fazer e como</h3>
+<p>"Atravesso a ponte caída usando a rede como corda."</p>
+<h3>Passo 2: junte os dados</h3>
+<table>
+<tr><th>Ganha</th><th>Quando</th></tr>
+<tr><td><b>1 dado</b></td><td>Sempre.</td></tr>
+<tr><td><b>+1</b></td><td>Seu Ofício ou sua Marca ajudam (no máximo +1 pelos dois).</td></tr>
+<tr><td><b>+1</b></td><td>Você tem uma vantagem: boa ideia, objeto certo, terreno, preparo.</td></tr>
+<tr><td><b>+1</b></td><td>Outro personagem ajuda. Quem ajuda sofre as consequências junto.</td></tr>
+<tr><td><b>+1</b></td><td>Você se esforça além da conta. Marque 1 de Cansaço.</td></tr>
+</table>
+<p>Use no máximo <b>4 dados</b>. Cada penalidade (fome, ferimento etc.) tira 1. Se não sobrar nenhum, role 2 e fique com o <b>menor</b>.</p>
+<h3>Passo 3: olhe o maior dado</h3>
+<table>
+<tr><th>Maior dado</th><th>Resultado</th><th>O que significa</th></tr>
+<tr><td><b>6</b></td><td><b>Consegue</b></td><td>Faz o que queria.</td></tr>
+<tr><td><b>4 ou 5</b></td><td><b>Consegue, mas paga</b></td><td>Algo quebra, alguém ouve, demora, machuca ou cansa.</td></tr>
+<tr><td><b>1, 2 ou 3</b></td><td><b>Dá errado</b></td><td>A situação piora. A história sempre anda.</td></tr>
+</table>
+<p>Só os Jogadores rolam. O Narrador apenas conta as consequências.</p>
+<div class="ex"><p>Dandara usa a rede como corda (vantagem) e é boa de nós (Ofício). São 3 dados: 2, 4 e 5. O maior é <b>5</b>: ela atravessa, mas a rede fica presa do outro lado. Sem rede, como vão pescar amanhã?</p></div>
+</section>
+
+<section>
+<h2>3. Fome, sede, cansaço e a Fogueira</h2>
+<p>Ninguém conta refeições nem horas. Existem duas coisas para acompanhar: <b>como você está</b> (caixinhas na ficha) e <b>quanto o grupo ainda tem</b> (dados de provisão).</p>
+
+<h3>Como você está</h3>
+<p>Fome, Sede e Cansaço têm 3 caixinhas cada.</p>
+<table>
+<tr><th>Marcadas</th><th>Efeito</th></tr>
+<tr><td><b>1</b></td><td>Só interpretação: irritação, boca seca, bocejos.</td></tr>
+<tr><td><b>2</b></td><td>-1 dado quando isso atrapalha a ação. Três problemas diferentes não somam três penalidades: tira só 1.</td></tr>
+<tr><td><b>3</b></td><td>No limite: só age com a ajuda de alguém ou invocando o Apego. Se precisar marcar uma quarta, sofre um ferimento leve.</td></tr>
+</table>
+<p>Marca-se uma caixa quando a Fogueira manda, como preço de um 4-5 ou de uma falha, ou por escolha própria (esforço).</p>
+
+<h3>Quanto o grupo tem: os dados de provisão</h3>
+<p>O grupo divide <b>um dado de Água</b> e <b>um dado de Comida</b>. O tamanho do dado mostra o estoque:</p>
+<p class="big" style="text-align:center; font-size:14pt"><b>d12 → d10 → d8 → d6 → d4 → vazio</b></p>
+<ul>
+<li>Ao rolar, se sair <b>1 ou 2</b>, o dado diminui um degrau.</li>
+<li>Achar, caçar, pescar ou trocar faz subir 1 degrau (um grande achado, 2).</li>
+<li>A expedição começa com o dado definido pelo Sustento da comunidade (capítulo 7).</li>
+</ul>
+
+<h3>A Fogueira: roteiro do fim do dia</h3>
+<div class="key"><ol>
+<li><b>Provisões:</b> role o dado de Água e o de Comida.</li>
+<li><b>Comer e beber:</b> cada um apaga 1 de Sede e 1 de Fome. Se um dado está vazio, ninguém apaga: todos <b>marcam</b> 1.</li>
+<li><b>Dormir:</b> em lugar seguro, apague 1 de Cansaço. Em lugar ruim, alguém vigia e rola; se falhar, ninguém descansa.</li>
+<li><b>Contar algo:</b> um jogador divide uma lembrança, um medo ou uma mágoa do personagem e apaga mais 1 de Cansaço. A vez roda entre todos.</li>
+</ol></div>
+<div class="ex"><p>O grupo tem Água d6 e Comida d8. Na Fogueira saem 2 na água e 5 na comida: a água cai para d4. Dandara conta que o irmão tinha febre quando ela saiu.</p></div>
+<p>No acampamento, com o estoque em dia, apaguem Fome, Sede e Cansaço sem rolar.</p>
+</section>
+
+<section>
+<h2>4. Mochila e improviso</h2>
+<p>Você carrega <b>6 espaços</b>. Cada coisa ocupa um; coisas grandes ocupam dois. A água e a comida do grupo não ocupam espaço.</p>
+<h3>Tralha</h3>
+<p>Um espaço pode ficar em branco, escrito "tralha". A qualquer momento, diga o que era e anote. Precisa ser algo que um sobrevivente levaria no bolso.</p>
+<h3>Gambiarra</h3>
+<p>Usar um objeto de um jeito inventivo vale o +1 de vantagem. Se o resultado for 4-5, o objeto pode quebrar.</p>
+<div class="ex"><p>A porta está trancada. "Minha tralha era um arame." Dandara apaga "tralha", escreve "arame" e tenta a fechadura com +1 dado.</p></div>
+
+<h2 style="margin-top:22px">5. Ferimentos e morte</h2>
+<p>Este jogo é <b>letal</b>. Não há pontos de vida: escreva o que aconteceu.</p>
+<table>
+<tr><th>Ferimento</th><th>Efeito</th><th>Como sara</th></tr>
+<tr><td><b>Leve</b><br>tornozelo torcido</td><td>-1 dado quando atrapalha. Um segundo leve vira grave.</td><td>Uma noite em lugar seguro.</td></tr>
+<tr><td><b>Grave</b><br>facada na barriga</td><td>-1 dado. Sem tratamento, role um dado em cada Fogueira: com 1 ou 2, piora. Na segunda piora, morre.</td><td>Tratamento e uma semana em segurança.</td></tr>
+<tr><td><b>Segundo grave</b></td><td colspan="2">Morre.</td></tr>
+</table>
+<h3>Risco mortal</h3>
+<p>Arma de fogo, queda alta, briga de faca, horda: o Narrador <b>avisa antes</b> de você rolar, e você pode desistir.</p>
+<table>
+<tr><th>Maior dado</th><th>Em risco mortal</th></tr>
+<tr><td><b>6</b></td><td>Sai inteiro.</td></tr>
+<tr><td><b>4 ou 5</b></td><td>Consegue, mas leva um ferimento leve ou perde algo importante.</td></tr>
+<tr><td><b>1, 2 ou 3</b></td><td>Ferimento grave.</td></tr>
+</table>
+<ul>
+<li><b>Mordida:</b> é sentença. Restam alguns dias. O que você faz com eles, e a quem conta?</li>
+<li><b>Último ato:</b> quem vai morrer faz uma última coisa, que dá certo sem rolar.</li>
+<li><b>Quem fica:</b> o jogador assume outra pessoa da comunidade. A comunidade perde 1 de Gente ou de Laços.</li>
+</ul>
+</section>
+
+<section>
+<h2>6. Terror e Abalo</h2>
+<p>O pior não vem só dos mortos. Vem do que se vê e, principalmente, do que se faz.</p>
+<h3>Quando fazer um teste de nervo</h3>
+<p>Ao matar uma pessoa, abandonar alguém, perder quem ama, ver algo que não deveria existir ou reconhecer um rosto entre os mortos.</p>
+<h3>Como fazer</h3>
+<p>Role <b>1 dado</b>. Some +1 se seu Apego dá motivo para aguentar e +1 se há alguém de confiança ao seu lado.</p>
+<table>
+<tr><th>Maior dado</th><th>Efeito</th></tr>
+<tr><td><b>6</b></td><td>Aguenta firme.</td></tr>
+<tr><td><b>4 ou 5</b></td><td>Escolha: marcar 1 de Abalo <b>ou</b> ter uma reação.</td></tr>
+<tr><td><b>1, 2 ou 3</b></td><td>Marca 1 de Abalo <b>e</b> tem uma reação.</td></tr>
+</table>
+<p><b>Reações</b> (você escolhe e interpreta): travar, fugir, atacar ou desabar.</p>
+<h3>O que o Abalo faz</h3>
+<table>
+<tr><th>Abalo</th><th>Efeito (os anteriores continuam)</th></tr>
+<tr><td><b>1</b></td><td>Sono ruim. Só interpretação.</td></tr>
+<tr><td><b>2</b></td><td>A Fogueira só apaga seu Cansaço se for você quem conta algo.</td></tr>
+<tr><td><b>3</b></td><td>O Narrador pode te contar, em segredo, coisas que talvez não sejam reais.</td></tr>
+<tr><td><b>4</b></td><td><b>Quebra:</b> ganhe uma Cicatriz e volte a 2.</td></tr>
+</table>
+<h3>Cicatrizes</h3>
+<p>São permanentes, e é você quem escreve: "não durmo de porta fechada", "atiro antes de perguntar". Cada uma dá +1 dado quando ajuda e -1 quando atrapalha. Na <b>terceira</b>, o personagem sai da história: foge, se isola ou fica para trás.</p>
+<h3>Como apagar Abalo</h3>
+<ul>
+<li>Na Fogueira, contando a verdade sobre o que aconteceu: apague 1.</li>
+<li>Uma semana em segurança no acampamento, se os Laços forem 2 ou mais: apague 1.</li>
+</ul>
+<div class="ex"><p>Dandara atirou num homem que só queria comida. Teste de nervo: 1 dado, +1 porque o amigo está junto. Saem 1 e 3: marca 1 de Abalo e escolhe travar. Ela fica olhando as próprias mãos enquanto os passos se aproximam.</p></div>
+</section>
+
+<section class="c7">
+<h2>7. Comunidades</h2><style>.c7{font-size:9.7pt;line-height:1.38}.c7 h3{margin:9px 0 3px}.c7 td{padding:3px 7px}.c7 table{margin:4px 0 7px}.c7 .key{margin:5px 0 7px}</style>
+<p>A comunidade dos jogadores e as vizinhas têm a mesma ficha: <b>quatro forças, de 0 a 4</b>.</p>
+<table>
+<tr><th>Força</th><th>O que mede</th><th>Com 1</th><th>Com 4</th><th>Se chegar a 0</th></tr>
+<tr><td><b>Gente</b></td><td>Braços e saberes</td><td>Poucas famílias</td><td>Uma centena, com médico e ferreiro</td><td>A comunidade acaba.</td></tr>
+<tr><td><b>Sustento</b></td><td>Comida e água</td><td>Vive do dia</td><td>Sobra para trocar</td><td>Perde 1 de Gente a cada virada.</td></tr>
+<tr><td><b>Defesa</b></td><td>Muros, armas, quem luta</td><td>Uma cerca</td><td>Ninguém entra</td><td>Qualquer ataque entra.</td></tr>
+<tr><td><b>Laços</b></td><td>Confiança e propósito</td><td>Cada um por si</td><td>Morrem uns pelos outros</td><td>Racha ao meio.</td></tr>
+</table>
+<p>Anote também o que ela <b>precisa</b> e o que ela <b>esconde</b>. É daí que saem as histórias.</p>
+<h3>O que muda na mesa</h3>
+<table>
+<tr><th>Sustento</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th></tr>
+<tr><td>Dados de provisão da expedição</td><td>d4</td><td>d6</td><td>d8</td><td>d10</td><td>d12</td></tr>
+</table>
+<h3>Quando a comunidade age</h3>
+<p>Para negociar, resistir a um ataque ou atravessar um inverno, role <b>tantos dados quanto a força usada</b>. +1 se os personagens prepararam o terreno. -1 se o adversário tem essa força 2 pontos ou mais acima. Os resultados são os de sempre: 6, 4-5, 1-3.</p>
+<h3>A virada (entre uma expedição e outra, cerca de um mês)</h3>
+<div class="key"><ol>
+<li>O Narrador apresenta <b>uma crise</b>: doença, roubo, forasteiro pedindo abrigo, colheita perdida.</li>
+<li>Os jogadores decidem o que fazer. Toda saída custa algo.</li>
+<li>Role a força usada. <b>6:</b> resolvido. <b>4-5:</b> resolvido, mas perde 1 em outra força. <b>1-3:</b> perde 1 na força usada.</li>
+<li>Cada outra comunidade dá um passo em direção ao que precisa.</li>
+</ol></div>
+<p>Uma força só <b>sobe</b> com um feito em jogo: uma aliança, um poço novo, um muro terminado.</p>
+<h3>Relações</h3>
+<p style="text-align:center"><b>guerra · medo · desconfiança · troca · aliança</b></p>
+<p>Um 6 ou um grande gesto melhora um degrau. Uma falha (1-3) ou uma traição piora.</p>
+<table>
+<tr><th>Comunidade</th><th>Gente</th><th>Sust.</th><th>Defesa</th><th>Laços</th><th>Precisa</th><th>Esconde</th></tr>
+<tr><td>Vila do pescador</td><td>1</td><td>2</td><td>1</td><td>3</td><td>remédios</td><td>um dos seus foi mordido</td></tr>
+<tr><td>Fazenda do Alto</td><td>3</td><td>3</td><td>2</td><td>1</td><td>braços na lavoura</td><td>prende quem tenta sair</td></tr>
+<tr><td>Os da Ponte</td><td>2</td><td>0</td><td>3</td><td>2</td><td>comida</td><td>já comeram o que não se come</td></tr>
+</table>
+</section>
+
+<section>
+<h2>8. Guia do Narrador</h2>
+<h3>Antes da primeira sessão</h3>
+<ul>
+<li>Combinem o que não entra em cena. Qualquer pessoa pode pedir para pular um momento, sem explicar.</li>
+<li>Avisem que personagens morrem.</li>
+<li>Criem juntos a comunidade e perguntem a cada jogador quem, lá dentro, sentiria sua falta.</li>
+</ul>
+<h3>Conduzindo</h3>
+<ul>
+<li><b>Os mortos são o relógio, os vivos são a história.</b> Use a horda para forçar escolhas entre pessoas.</li>
+<li><b>Mostre antes de cobrar:</b> o sol, o cantil leve, o estômago roncando.</li>
+<li><b>Pergunte em vez de descontar:</b> "vocês dividem a água com o estranho?"</li>
+<li><b>Ofereça saídas com preço:</b> há um poço, mas fica na terra de outro grupo.</li>
+<li><b>Terror aos poucos:</b> um cheiro, uma porta aberta, um brinquedo limpo numa casa abandonada. Explique pouco.</li>
+</ul>
+<h3>Perigo à vista</h3>
+<p>Para uma ameaça que cresce (a horda, a tempestade, os saqueadores), desenhe de 4 a 6 caixas. Cada falha ou demora marca uma. Quando enche, ela chega.</p>
+<p class="big">&#9632; &#9632; &#9632; &#9633; &#9633; &#9633; &nbsp; <i>"Os cães pararam de latir."</i></p>
+<h3>Uma primeira aventura</h3>
+<p>A febre chegou à vila e não há remédio. A Fazenda do Alto tem, mas quer duas pessoas para trabalhar lá "por um tempo". Há também uma farmácia na cidade, a três dias, no caminho dos Os da Ponte. O que o grupo faz?</p>
+</section>
+
+<section>
+<h2>Resumo de mesa</h2>
+<div class="frame"><h3>Rolar</h3><p>1 dado · +1 Ofício ou Marca · +1 vantagem · +1 ajuda · +1 esforço (marca Cansaço). Máximo 4. Vale o maior. Sem dados: role 2, fique com o menor.</p>
+<p><b>6</b> consegue · <b>4-5</b> consegue e paga · <b>1-3</b> piora</p></div>
+<div class="frame"><h3>Penalidades (-1 dado)</h3><p>Fome, Sede ou Cansaço em 2 ou mais (só 1 no total) · ferimento que atrapalha · Cicatriz que atrapalha.</p></div>
+<div class="frame"><h3>Fogueira</h3><p>1. Rolar Água e Comida (1-2 diminui o dado) · 2. Apagar 1 Fome e 1 Sede · 3. Apagar 1 Cansaço se o lugar é seguro · 4. Alguém conta algo (+1 Cansaço apagado; pode apagar 1 Abalo se for a verdade sobre o que houve) · 5. Ferimento grave sem tratamento: rolar.</p></div>
+<div class="frame"><h3>Risco mortal (avisar antes)</h3><p><b>6</b> ileso · <b>4-5</b> ferimento leve ou perda · <b>1-3</b> ferimento grave. O segundo grave mata.</p></div>
+<div class="frame"><h3>Teste de nervo</h3><p>1 dado · +1 Apego · +1 companhia. <b>6</b> firme · <b>4-5</b> Abalo ou reação · <b>1-3</b> Abalo e reação. Em 4 de Abalo: Cicatriz e volta a 2.</p></div>
+<div class="frame"><h3>Comunidade</h3><p>Dados = força usada · +1 preparo · -1 adversário muito mais forte. Virada: crise, decisão, rolagem, passo das outras comunidades.</p></div>
+</section>
+
+<section class="sheet">
+<h2>Ficha de personagem</h2>
+<div class="field"><b>Nome</b></div>
+<div class="field"><b>Idade</b></div>
+<div class="field"><b>Ofício</b> <i>o que você faz</i></div>
+<div class="field"><b>Marca</b> <i>o que a vida te ensinou</i></div>
+<div class="field"><b>Apego</b> <i>o que te faz voltar &nbsp; (usado nesta sessão &#9633;)</i></div>
+<div class="field"><b>Peso</b> <i>medo, vício, culpa ou teimosia</i></div>
+<div class="two" style="margin-top:14px"><div>
+<div class="boxes"><b>Fome</b><span></span><span></span><span></span></div>
+<div class="boxes"><b>Sede</b><span></span><span></span><span></span></div>
+<div class="boxes"><b>Cansaço</b><span></span><span></span><span></span></div>
+<div class="boxes"><b>Abalo</b><span></span><span></span><span></span><span></span></div>
+</div><div>
+<div class="field"><b>Ferimento leve</b></div>
+<div class="field"><b>Ferimento grave</b></div>
+<div class="boxes"><b>Pioras</b><span></span><span></span></div>
+</div></div>
+<h3>Cicatrizes</h3><div class="field">1.</div><div class="field">2.</div><div class="field">3.</div>
+<h3>Mochila</h3><div class="two"><div><div class="field">1.</div><div class="field">2.</div><div class="field">3.</div></div><div><div class="field">4.</div><div class="field">5.</div><div class="field">6.</div></div></div>
+</section>
+
+<section class="sheet">
+<h2>Ficha de comunidade</h2>
+<div class="field"><b>Nome</b></div>
+<div class="field"><b>Lugar</b></div>
+<div style="margin:14px 0">
+<div class="boxes"><b>Gente</b><span></span><span></span><span></span><span></span></div>
+<div class="boxes"><b>Sustento</b><span></span><span></span><span></span><span></span></div>
+<div class="boxes"><b>Defesa</b><span></span><span></span><span></span><span></span></div>
+<div class="boxes"><b>Laços</b><span></span><span></span><span></span><span></span></div>
+</div>
+<div class="field"><b>Precisa de</b></div>
+<div class="field"><b>Esconde</b></div>
+<h3>Gente conhecida</h3><div class="field"></div><div class="field"></div><div class="field"></div><div class="field"></div><div class="field"></div>
+<h3>Vizinhos e relações</h3><div class="field"></div><div class="field"></div><div class="field"></div>
+<h3>Dados de provisão da expedição</h3>
+<div class="field"><b>Água</b> <i>d4 · d6 · d8 · d10 · d12</i></div>
+<div class="field"><b>Comida</b> <i>d4 · d6 · d8 · d10 · d12</i></div>
+</section>
+</body></html>
