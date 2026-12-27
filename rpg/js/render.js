@@ -709,7 +709,6 @@ const Render = (() => {
     }
     if (map.scene) {                                         // acampamento: desenho livre, sem quadrados
       CampArt.terrain(ctx, map);
-      if (map.scene.style !== 'aerial') { ctx.fillStyle = paperGrain(ctx); ctx.fillRect(0, 0, W, H); ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.strokeRect(3.5, 3.5, W - 7, H - 7); }
       for (const p of map.paths.filter(p => inTerrain(p, live))) drawPath(ctx, p);
       ctx.restore();
       return;

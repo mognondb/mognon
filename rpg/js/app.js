@@ -236,8 +236,6 @@
     box.append(el('div', { className: 'form' }, name,
       el('p', { className: 'hint', textContent: `${map.scene ? 'Acampamento' : map.type === 'global' ? 'Global (hexágonos)' : 'Local (quadrados)'} · ${map.w} × ${map.h}` }),
       map.scene ? null : gridToggle,
-      map.scene ? field('Estilo do desenho', el('select', { onchange: e => { map.scene.style = e.target.value; history.delete(map.id); persist(); buttons(); draw(); } },
-        ...[['ink', 'Desenhado à mão'], ['aerial', 'Foto aérea']].map(([value, textContent]) => el('option', { value, textContent, selected: (map.scene.style || 'ink') === value })))) : null,
       ...kinds.map(([k, label]) => el('button', {
         textContent: label,
         onclick: () => {
@@ -300,7 +298,7 @@
     Object.assign(m.scene, change);
     const after = texts();
     m.objects = m.objects.filter(o => !(o.kind === 'label' && before.has(o.text) && !after.has(o.text)));
-    for (const l of CampArt.labels(m)) if (!before.has(l.text)) m.objects.push({ id: Store.uid(), kind: 'label', px: 20, ...l });
+    for (const l of CampArt.labels(m)) if (!before.has(l.text)) m.objects.push({ id: Store.uid(), kind: 'label', px: 30, ...l });
     history.delete(m.id);
   }
   function open(id) {
@@ -353,9 +351,7 @@
       const kept = m ? m.objects.filter(o => o.kind === 'pin' && !structures.includes(o.text)) : [];
       if (!m) { m = Store.newMap('', 'local', w, h); c.mapId = m.id; world.maps.push(m); }
       Object.assign(m, { name: `Acampamento: ${c.name}`, w, h });
-      const style = m.scene?.style;
-      Generate.camp(m, Math.floor(Math.random() * 1e9), { ...c, years: world.scenario?.years });
-      if (style) m.scene.style = style;
+      Generate.camp(m, Math.floor(Math.random() * 1e9), { ...c, people: c.people.length, years: world.scenario?.years });
       m.objects.push(...kept);
       history.delete(m.id);
       mapList();
@@ -364,7 +360,7 @@
       el, world, save: persist, makeMap,
       close: () => { Home.hide(); if (!map) open(world.camp?.mapId); else { mapList(); panel(); draw(); } },
       openMap: c => {
-        if (!campMap(c)?.scene?.base) makeMap(c);
+        if (campMap(c)?.scene?.v !== 2) makeMap(c);
         Home.hide(); open(c.mapId);
       },
       /* a estrutura construída aparece no mapa, em volta da fogueira */

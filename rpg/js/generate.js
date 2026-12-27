@@ -305,11 +305,11 @@ const Generate = (() => {
 
   /* Acampamento: guarda as respostas do mestre; o desenho é feito por CampArt. */
   function camp(map, seed, o = {}) {
-    const { size, place, water, base = 'chacara', vehicle = 'none', defense, income, energy, built, years = 30 } = o;
-    map.scene = { seed, years, size, place, water, base, vehicle, defense, income: [...(income || [])], energy: [...(energy || [])], built: [...(built || [])] };
+    const { size = 'medium', place, water, base = 'pescador', vehicle = 'horses', defense, income, energy, built, years = 30 } = o;
+    map.scene = { v: 2, seed, years, size, place, water, base, vehicle, defense, income: [...(income || [])], energy: [...(energy || [])], built: [...(built || [])] };
     map.cells = 'a'.repeat(map.w * map.h);
     map.paths = [];
-    map.objects = CampArt.labels(map).map(l => ({ id: Store.uid(), kind: 'label', px: 20, ...l }));
+    map.objects = CampArt.labels(map).map(l => ({ id: Store.uid(), kind: 'label', px: 30, ...l }));
   }
 
   return { world, dungeon, village, camp, DEFAULTS };
