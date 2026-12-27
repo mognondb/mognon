@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>O Que Resta — Mesa</title>
+<meta name="claude:search" content="Mesa de jogo do RPG O Que Resta. Cada jogador cria e usa a própria ficha e rola os dados; o mestre acompanha todas as fichas, as provisões e a comunidade.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#f1ede4;--card:#fffdf8;--ink:#24201a;--muted:#6f6554;--line:#d5ccba;--accent:#8a3b22;--soft:#f4e2d9;--ok:#3d6b47;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161412;--card:#211e1a;--ink:#ebe5d8;--muted:#a39881;--line:#3b362e;--accent:#d97a55;--soft:#3a2720;--ok:#86b88f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#161412;--card:#211e1a;--ink:#ebe5d8;--muted:#a39881;--line:#3b362e;--accent:#d97a55;--soft:#3a2720;--ok:#86b88f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+[hidden]{display:none!important}
+header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:9px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+header h1{font:700 18px Georgia,serif;margin:0;flex:1;min-width:140px}
+main{max-width:1100px;margin:0 auto;padding:12px;display:flex;flex-direction:column;gap:12px}
+h2{font:700 17px Georgia,serif;margin:0} h3{margin:0;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:13px;display:flex;flex-direction:column;gap:9px;min-width:0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;align-items:start}
+.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.spread{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.muted{color:var(--muted);font-size:13px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{border:1px solid var(--line);background:var(--card);border-radius:7px;padding:6px 12px;cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=text],textarea,select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0}
+textarea{resize:vertical;min-height:60px}
+label.f{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)} label.f>*{color:var(--ink);font-size:15px}
+.track{display:flex;align-items:center;gap:8px} .track b{width:86px;font-weight:600}
+.box{width:30px;height:30px;border-radius:5px;border:1.5px solid var(--muted);background:transparent;padding:0}
+.box[aria-pressed="true"]{background:var(--accent);border-color:var(--accent)}
+.check{display:flex;gap:6px;align-items:center;font-size:14px}
+.dice{display:flex;gap:8px;flex-wrap:wrap}
+.die{width:40px;height:40px;border-radius:8px;border:1.5px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:19px}
+.die.best{background:var(--accent);color:#fff;border-color:var(--accent)}
+.result{font-weight:700}
+.alert{background:var(--soft);border-radius:8px;padding:8px 10px}
+.pill{background:var(--soft);border-radius:99px;padding:1px 9px;font-size:12px;white-space:nowrap}
+.prov{display:flex;gap:18px;flex-wrap:wrap} .prov b{font:700 22px Georgia,serif;display:block}
+.clock{display:flex;gap:5px} .clock span{width:20px;height:20px;border:1.5px solid var(--muted);border-radius:3px} .clock span.on{background:var(--accent);border-color:var(--accent)}
+.stats{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px}
+.dots{letter-spacing:2px}
+</style>
+</head>
+<body>
+<header>
+  <h1>O Que Resta</h1>
+  <span class="muted" id="who"></span>
+  <button id="switch" hidden></button>
+</header>
+<main id="main"><p class="muted" id="loading">Abrindo a mesa…</p></main>
+
+<script>
+"use strict";
+const ATR = { corpo: "Corpo", cabeca: "Cabeça", coracao: "Coração" };
+const TRILHAS = [["fome", "Fome", 3], ["sede", "Sede", 3], ["cansaco", "Cansaço", 3], ["abalo", "Abalo", 4]];
+const DADOS = [0, 4, 6, 8, 10, 12];
+const dado = i => (DADOS[i] ? "d" + DADOS[i] : "vazio");
+const FORCAS = [["gente", "Gente"], ["sustento", "Sustento"], ["defesa", "Defesa"], ["lacos", "Laços"]];
+
+let db = null, uid = null, dono = false, modo = "jogador";
+let minha = undefined, fichas = {}, estado = null, comunidade = null, segredo = null;
+let fichaAberta = null, painel = null, painelMestre = null;
+
+/* ---------- utilidades ---------- */
+function el(tag, props = {}, ...filhos) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") n.className = v; else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (k in n && k !== "list") n[k] = v; else n.setAttribute(k, v);
+  }
+  n.append(...filhos.filter(f => f !== null && f !== undefined && f !== false));
+  return n;
+}
+const $ = id => document.getElementById(id);
+const d6 = () => 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 6);
+const rolarDado = lados => 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % lados);
+const novaFicha = usuario => ({ usuario, nome: "", idade: "", forte: "", oficio: "", marca: "", apego: "", apegoUsado: false, peso: "", fome: 0, sede: 0, cansaco: 0, abalo: 0, leve: "", grave: "", pioras: 0, cicatrizes: ["", "", ""], mochila: ["", "", "", "", "", ""], notas: "", rolagens: [] });
+const atributo = (f, a) => (f.forte === a ? 2 : 1);
+
+/* ---------- gravação: uma por documento por vez, só o que mudou ---------- */
+const filas = {};
+function gravar(caminho, mudancas, criar) {
+  const f = filas[caminho] || (filas[caminho] = { pend: {}, timer: 0, ocupado: false, criar: false });
+  Object.assign(f.pend, mudancas); f.criar = f.criar || !!criar;
+  clearTimeout(f.timer); f.timer = setTimeout(() => despejar(caminho), 500);
+}
+async function despejar(caminho) {
+  const f = filas[caminho];
+  if (!f || f.ocupado || !Object.keys(f.pend).length) return;
+  const dados = f.pend, criar = f.criar; f.pend = {}; f.criar = false; f.ocupado = true;
+  const ref = db.doc(caminho);
+  try {
+    if (criar) await ref.set(dados); else await ref.update(dados);
+    aviso("");
+  } catch (e) {
+    if (e && e.code === "unavailable") { f.pend = { ...dados, ...f.pend }; f.criar = criar || f.criar; aviso("Sem conexão. Tentando salvar de novo…"); setTimeout(() => despejar(caminho), 1500); }
+    else aviso("Não foi possível salvar. Peça ao mestre para conferir se o seu convite é de Editor.");
+  }
+  f.ocupado = false;
+  if (Object.keys(f.pend).length) { clearTimeout(f.timer); f.timer = setTimeout(() => despejar(caminho), 300); }
+}
+/* o que ainda não foi salvo vale mais do que o que chegou do banco */
+const comPendentes = (caminho, d) => ({ ...d, ...(filas[caminho]?.pend || {}) });
+function aviso(t) {
+  let a = $("aviso");
+  if (!t) { a?.remove(); return; }
+  if (!a) { a = el("div", { id: "aviso", class: "alert", role: "status" }); $("main").prepend(a); }
+  a.textContent = t;
+}
+
+/* ---------- caixinhas ---------- */
+function trilha(rotulo, max, onset) {
+  const caixas = Array.from({ length: max }, (_, i) => el("button", { type: "button", class: "box", "aria-label": `${rotulo} ${i + 1}` }));
+  let valor = 0;
+  caixas.forEach((c, i) => c.addEventListener("click", () => onset(valor === i + 1 ? i : i + 1)));
+  const node = el("div", { class: "track" }, el("b", {}, rotulo), ...caixas);
+  return { node, set(v) { valor = v || 0; caixas.forEach((c, i) => c.setAttribute("aria-pressed", String(i < valor))); } };
+}
+const escrever = (campo, v) => { if (document.activeElement !== campo && campo.value !== v) campo.value = v; };
+
+/* ---------- ficha (usada pelo jogador e pelo mestre) ---------- */
+function montarFicha(id) {
+  const caminho = "fichas/" + id;
+  let f = novaFicha("");
+  const mudar = m => { Object.assign(f, m); gravar(caminho, m); pintar(); };
+  const campos = [];
+  const texto = (rotulo, chave, dica, area) => {
+    const i = el(area ? "textarea" : "input", area ? { placeholder: dica || "" } : { type: "text", placeholder: dica || "" });
+    i.addEventListener("input", () => mudar({ [chave]: i.value }));
+    campos.push(() => escrever(i, f[chave] || ""));
+    return el("label", { class: "f" }, rotulo, i);
+  };
+  const lista = (chave, n, rotulo) => Array.from({ length: n }, (_, k) => {
+    const i = el("input", { type: "text", "aria-label": `${rotulo} ${k + 1}`, placeholder: `${k + 1}.` });
+    i.addEventListener("input", () => { const l = f[chave].slice(); l[k] = i.value; mudar({ [chave]: l }); });
+    campos.push(() => escrever(i, f[chave]?.[k] || ""));
+    return i;
+  });
+
+  const atrs = Object.entries(ATR).map(([k, nome]) => el("button", { type: "button", onclick: () => mudar({ forte: k }) }, nome));
+  const trilhas = TRILHAS.map(([k, nome, max]) => { const t = trilha(nome, max, v => mudar({ [k]: v })); campos.push(() => t.set(f[k])); return t.node; });
+  const pioras = trilha("Pioras", 2, v => mudar({ pioras: v })); campos.push(() => pioras.set(f.pioras));
+  const quebra = el("div", { class: "alert", hidden: true }, "Quebra: escreva uma cicatriz e volte o Abalo para 2. ", el("button", { type: "button", onclick: () => mudar({ abalo: 2 }) }, "Voltar para 2"));
+  const morte = el("div", { class: "alert", hidden: true }, "Segunda piora do ferimento grave: o personagem morre. Último ato.");
+  const apegoUsado = el("input", { type: "checkbox", onchange: () => mudar({ apegoUsado: apegoUsado.checked }) });
+
+  /* rolagem */
+  const opc = (rot) => { const c = el("input", { type: "checkbox", onchange: () => previa() }); return { c, node: el("label", { class: "check" }, c, rot) }; };
+  const atrSel = el("select", { "aria-label": "Atributo", onchange: () => previa() }, ...Object.entries(ATR).map(([k, n]) => el("option", { value: k }, n)));
+  const oficio = opc("Ofício ou Marca ajudam"), vantagem = opc("Vantagem"), ajuda = opc("Alguém ajuda"), esforco = opc("Esforço (marca 1 de Cansaço)");
+  const ferido = opc("Ferimento atrapalha"), cicatriz = opc("Cicatriz atrapalha"), cicBoa = opc("Cicatriz ajuda"), mortal = opc("Risco mortal");
+  const apegoNervo = opc("Apego dá força"), companhia = opc("Alguém de confiança ao lado");
+  const quantos = el("span", { class: "muted" });
+  const saida = el("div", { role: "status" });
+  const deNovo = el("button", { type: "button", hidden: true }, "Usar o Apego: rolar de novo");
+  let ultima = null;
+
+  function conta() {
+    const base = atributo(f, atrSel.value);
+    let n = Math.min(4, base + [oficio, vantagem, ajuda, esforco, cicBoa].filter(o => o.c.checked).length);
+    const cansado = f.fome >= 2 || f.sede >= 2 || f.cansaco >= 2;
+    const pen = (cansado ? 1 : 0) + (ferido.c.checked ? 1 : 0) + (cicatriz.c.checked ? 1 : 0);
+    return { n: n - pen, pen };
+  }
+  function previa() {
+    const { n, pen } = conta();
+    quantos.textContent = (n > 0 ? `${n} ${n === 1 ? "dado" : "dados"}` : "2 dados, fica o menor") + (pen ? ` (já com -${pen} de penalidade)` : "");
+  }
+  function mostrar(titulo, dados, escolhido, frase) {
+    const i = dados.indexOf(escolhido);
+    saida.replaceChildren(el("div", { class: "dice" }, ...dados.map((v, k) => el("div", { class: "die" + (k === i ? " best" : "") }, String(v)))), el("div", { class: "result" }, frase));
+    const reg = { quando: Date.now(), titulo, dados, frase };
+    mudar({ rolagens: [reg, ...(f.rolagens || [])].slice(0, 6) });
+  }
+  function rolar() {
+    const { n } = conta(), dados = Array.from({ length: n > 0 ? n : 2 }, d6), v = n > 0 ? Math.max(...dados) : Math.min(...dados);
+    const frase = mortal.c.checked
+      ? (v === 6 ? "6: sai inteiro." : v >= 4 ? `${v}: consegue, mas leva um ferimento leve ou perde algo importante.` : `${v}: ferimento grave.`)
+      : (v === 6 ? "6: consegue." : v >= 4 ? `${v}: consegue, mas paga um preço.` : `${v}: dá errado, a situação piora.`);
+    mostrar(ATR[atrSel.value] + (mortal.c.checked ? " (risco mortal)" : ""), dados, v, frase);
+  }
+  const btRolar = el("button", { type: "button", class: "primary", onclick: () => {
+    if (esforco.c.checked && f.cansaco >= 3) { saida.textContent = "Cansaço cheio: não dá para se esforçar além da conta."; return; }
+    const custo = esforco.c.checked;
+    rolar(); ultima = rolar; deNovo.hidden = !f.apego || f.apegoUsado;
+    if (custo) { esforco.c.checked = false; mudar({ cansaco: f.cansaco + 1 }); }
+  } }, "Rolar");
+  deNovo.addEventListener("click", () => { if (!ultima) return; deNovo.hidden = true; mudar({ apegoUsado: true }); ultima(); });
+  const btNervo = el("button", { type: "button", onclick: () => {
+    const n = atributo(f, "coracao") + (apegoNervo.c.checked ? 1 : 0) + (companhia.c.checked ? 1 : 0), dados = Array.from({ length: n }, d6), v = Math.max(...dados);
+    ultima = null; deNovo.hidden = true;
+    mostrar("Teste de nervo", dados, v, v === 6 ? "6: aguenta firme." : v >= 4 ? `${v}: marque 1 de Abalo ou tenha uma reação.` : `${v}: marque 1 de Abalo e tenha uma reação.`);
+  } }, "Teste de nervo");
+  const historico = el("div", { class: "muted" });
+
+  const node = el("div", { class: "cols" },
+    el("div", { class: "card" }, el("h3", {}, "Personagem"),
+      texto("Nome", "nome"), texto("Idade", "idade"),
+      el("div", { class: "row" }, el("span", { class: "muted" }, "Atributo que vale 2:"), ...atrs),
+      texto("Ofício", "oficio", "o que você faz"), texto("Marca", "marca", "o que a vida te ensinou"), texto("Apego", "apego", "o que te faz voltar"),
+      el("label", { class: "check" }, apegoUsado, "Apego já usado nesta sessão"), texto("Peso", "peso", "medo, vício, culpa ou teimosia")),
+    el("div", { class: "card" }, el("h3", {}, "Como você está"), ...trilhas, quebra,
+      texto("Ferimento leve", "leve"), texto("Ferimento grave", "grave"), pioras.node, morte,
+      el("h3", {}, "Cicatrizes"), ...lista("cicatrizes", 3, "Cicatriz")),
+    el("div", { class: "card" }, el("h3", {}, "Rolar"),
+      atrSel, oficio.node, vantagem.node, ajuda.node, esforco.node, cicBoa.node, ferido.node, cicatriz.node, mortal.node,
+      el("div", { class: "row" }, btRolar, quantos),
+      el("h3", {}, "Nervo"), apegoNervo.node, companhia.node, btNervo,
+      saida, deNovo, historico),
+    el("div", { class: "card" }, el("h3", {}, "Mochila"), ...lista("mochila", 6, "Mochila"), texto("Anotações", "notas", "", true)));
+
+  function pintar() {
+    campos.forEach(p => p());
+    atrs.forEach((b, i) => b.setAttribute("aria-pressed", String(f.forte === Object.keys(ATR)[i])));
+    apegoUsado.checked = !!f.apegoUsado;
+    quebra.hidden = !(f.abalo >= 4);
+    morte.hidden = !(f.pioras >= 2);
+    historico.replaceChildren(...(f.rolagens || []).map(r => el("div", {}, `${r.titulo}: [${r.dados.join(", ")}] ${r.frase}`)));
+    previa();
+  }
+  let ordenada = false;                               // ficha pronta abre no que se usa durante o jogo
+  return { node, id, aplicar(d) {
+    f = { ...novaFicha(""), ...comPendentes(caminho, d) };
+    if (!ordenada) { ordenada = true; if (f.nome && f.forte) { node.children[0].style.order = 1; node.children[3].style.order = 2; } }
+    pintar();
+  } };
+}
+
+/* ---------- o que todos veem: provisões, perigo e comunidade ---------- */
+function blocoMesa() {
+  const e = estado || {}, c = comunidade || {};
+  const perigo = e.perigoTam && e.perigoVisivel ? el("div", {}, el("div", { class: "muted" }, e.perigoNome || "Perigo à vista"),
+    el("div", { class: "clock" }, ...Array.from({ length: e.perigoTam }, (_, i) => el("span", { class: i < (e.perigo || 0) ? "on" : "" })))) : null;
+  return el("div", { class: "card" }, el("h3", {}, "A expedição"),
+    el("div", { class: "prov" }, el("div", {}, el("span", { class: "muted" }, "Água"), el("b", {}, dado(e.agua || 0))), el("div", {}, el("span", { class: "muted" }, "Comida"), el("b", {}, dado(e.comida || 0))), perigo),
+    c.nome ? el("div", { class: "muted" }, `${c.nome} · ` + FORCAS.map(([k, n]) => `${n} ${c[k] || 0}`).join(" · ") + (c.precisa ? ` · precisa de ${c.precisa}` : "")) : null);
+}
+
+/* ---------- visão do jogador ---------- */
+function telaJogador() {
+  const main = $("main");
+  if (minha === undefined) return;
+  if (minha === null) {
+    if ($("entrada")) return;
+    painel = null;
+    const nome = el("input", { type: "text", maxLength: 30, placeholder: "ex.: dandara_rs" });
+    const criar = () => {
+      const u = nome.value.trim(); if (!u) { nome.focus(); return; }
+      minha = novaFicha(u); fichas[uid] = minha; gravar("fichas/" + uid, minha, true); desenhar();
+    };
+    nome.addEventListener("keydown", ev => { if (ev.key === "Enter") criar(); });
+    main.replaceChildren(el("div", { class: "card", id: "entrada" }, el("h2", {}, "Entrar na mesa"),
+      el("p", { class: "muted" }, "Escolha seu nome de usuário. Sua ficha fica ligada à sua conta: só você e o mestre conseguem ver."),
+      el("label", { class: "f" }, "Nome de usuário", nome), el("button", { type: "button", class: "primary", onclick: criar }, "Criar minha ficha")));
+    return;
+  }
+  if (!painel || !main.contains(painel.node)) {
+    painel = montarFicha(uid);
+    main.replaceChildren(el("div", { id: "mesa-geral" }), painel.node);
+  }
+  $("mesa-geral").replaceChildren(blocoMesa());
+  painel.aplicar(minha);
+}
+
+/* ---------- visão do mestre ---------- */
+function montarMestre() {
+  const mudaEstado = m => { estado = { ...(estado || {}), ...m }; gravar("mesa/estado", estado, true); desenhar(); };
+  const mudaCom = m => { comunidade = { ...(comunidade || {}), ...m }; gravar("mesa/comunidade", comunidade, true); desenhar(); };
+  const atualiza = [];
+  const relato = el("div", { class: "muted", role: "status" });
+
+  const sel = (rotulo, chave) => {
+    const s = el("select", { onchange: () => mudaEstado({ [chave]: +s.value }) }, ...DADOS.map((_, i) => el("option", { value: i }, dado(i))));
+    atualiza.push(() => (s.value = String(estado?.[chave] || 0)));
+    return el("label", { class: "f" }, rotulo, s);
+  };
+  const seguro = el("input", { type: "checkbox", checked: true });
+  const fogueira = () => {
+    const e = { agua: 0, comida: 0, ...(estado || {}) }, partes = [];
+    for (const [k, nome] of [["agua", "Água"], ["comida", "Comida"]]) {
+      if (!e[k]) { partes.push(`${nome}: vazio`); continue; }
+      const v = rolarDado(DADOS[e[k]]);
+      if (v <= 2) e[k]--;
+      partes.push(`${nome}: ${v}${v <= 2 ? `, caiu para ${dado(e[k])}` : ""}`);
+    }
+    for (const [id, f] of Object.entries(fichas)) {
+      const m = {
+        sede: e.agua ? Math.max(0, (f.sede || 0) - 1) : Math.min(3, (f.sede || 0) + 1),
+        fome: e.comida ? Math.max(0, (f.fome || 0) - 1) : Math.min(3, (f.fome || 0) + 1),
+        cansaco: seguro.checked ? Math.max(0, (f.cansaco || 0) - 1) : f.cansaco || 0
+      };
+      Object.assign(f, m); gravar("fichas/" + id, m);
+    }
+    relato.textContent = partes.join(" · ") + ". Fichas atualizadas. Falta alguém contar algo e rolar os ferimentos graves sem tratamento.";
+    mudaEstado({ agua: e.agua, comida: e.comida });
+  };
+
+  const nomeP = el("input", { type: "text", placeholder: "Os cães pararam de latir", oninput: () => mudaEstado({ perigoNome: nomeP.value }) });
+  const tam = el("select", { onchange: () => mudaEstado({ perigoTam: +tam.value, perigo: 0 }) }, ...[0, 4, 5, 6].map(n => el("option", { value: n }, n ? `${n} caixas` : "sem perigo")));
+  const visivel = el("input", { type: "checkbox", onchange: () => mudaEstado({ perigoVisivel: visivel.checked }) });
+  const relogio = trilha("Perigo", 6, v => mudaEstado({ perigo: v }));
+  atualiza.push(() => {
+    escrever(nomeP, estado?.perigoNome || ""); tam.value = String(estado?.perigoTam || 0); visivel.checked = !!estado?.perigoVisivel;
+    relogio.node.hidden = !estado?.perigoTam;
+    [...relogio.node.querySelectorAll("button")].forEach((b, i) => (b.hidden = i >= (estado?.perigoTam || 0)));
+    relogio.set(estado?.perigo || 0);
+  });
+
+  const campoCom = (rotulo, chave, onde, muda) => {
+    const i = el("input", { type: "text", oninput: () => muda({ [chave]: i.value }) });
+    atualiza.push(() => escrever(i, onde()?.[chave] || ""));
+    return el("label", { class: "f" }, rotulo, i);
+  };
+  const forcas = FORCAS.map(([k, n]) => { const t = trilha(n, 4, v => mudaCom({ [k]: v })); atualiza.push(() => t.set(comunidade?.[k])); return t.node; });
+  const saidaCom = el("div", { class: "result", role: "status" });
+  const forcaSel = el("select", { "aria-label": "Força usada" }, ...FORCAS.map(([k, n]) => el("option", { value: k }, n)));
+  const preparo = el("input", { type: "checkbox" }), fortes = el("input", { type: "checkbox" });
+  const rolarCom = () => {
+    const n = (comunidade?.[forcaSel.value] || 0) + (preparo.checked ? 1 : 0) - (fortes.checked ? 1 : 0);
+    const d = Array.from({ length: n > 0 ? n : 2 }, d6), v = n > 0 ? Math.max(...d) : Math.min(...d);
+    saidaCom.textContent = `[${d.join(", ")}] ` + (v === 6 ? "Resolvido." : v >= 4 ? "Resolvido, mas perde 1 em outra força." : "Perde 1 na força usada.");
+  };
+  const mudaSeg = m => { segredo = { ...(segredo || {}), ...m }; gravar("mestre/notas", segredo, true); };
+  const notas = el("textarea", { rows: 7, placeholder: "O que a comunidade esconde, vizinhas e suas forças, ideias para a próxima sessão…", oninput: () => mudaSeg({ texto: notas.value }) });
+  atualiza.push(() => escrever(notas, segredo?.texto || ""));
+
+  const jogadores = el("div", { class: "cols" });
+  const detalhe = el("div");
+  const node = el("div", { style: "display:flex;flex-direction:column;gap:12px" },
+    el("h2", {}, "Jogadores"), jogadores, detalhe,
+    el("div", { class: "cols" },
+      el("div", { class: "card" }, el("h3", {}, "Provisões e Fogueira"),
+        el("div", { class: "row" }, sel("Água", "agua"), sel("Comida", "comida")),
+        el("button", { type: "button", onclick: () => { const i = Math.min(5, (comunidade?.sustento || 0) + 1); mudaEstado({ agua: i, comida: i }); } }, "Começar expedição (pelo Sustento)"),
+        el("label", { class: "check" }, seguro, "Dormem em lugar seguro"),
+        el("button", { type: "button", class: "primary", onclick: fogueira }, "Fazer a Fogueira"), relato),
+      el("div", { class: "card" }, el("h3", {}, "Perigo à vista"), el("label", { class: "f" }, "O que se aproxima", nomeP), tam, relogio.node,
+        el("label", { class: "check" }, visivel, "Jogadores veem")),
+      el("div", { class: "card" }, el("h3", {}, "Comunidade"), campoCom("Nome", "nome", () => comunidade, mudaCom), ...forcas, campoCom("Precisa de (jogadores veem)", "precisa", () => comunidade, mudaCom),
+        forcaSel, el("label", { class: "check" }, preparo, "Prepararam o terreno"), el("label", { class: "check" }, fortes, "Adversário muito mais forte"),
+        el("button", { type: "button", onclick: rolarCom }, "Rolar pela comunidade"), saidaCom),
+      el("div", { class: "card" }, el("h3", {}, "Só o mestre"), notas)));
+
+  function cartao(id, f) {
+    const pontos = (v, m) => "●".repeat(v || 0) + "○".repeat(m - (v || 0));
+    const r = f.rolagens?.[0];
+    return el("div", { class: "card" },
+      el("div", { class: "spread" }, el("h2", {}, f.nome || "(sem nome)"), el("span", { class: "pill" }, f.usuario || "?")),
+      el("div", { class: "muted" }, [f.oficio, ...Object.entries(ATR).map(([k, n]) => `${n} ${atributo(f, k)}`)].filter(Boolean).join(" · ")),
+      el("div", { class: "stats" }, ...TRILHAS.flatMap(([k, n, m]) => [el("span", {}, n), el("span", { class: "dots" }, pontos(f[k], m))])),
+      f.leve ? el("div", { class: "alert" }, "Leve: " + f.leve) : null,
+      f.grave ? el("div", { class: "alert" }, `Grave: ${f.grave} (pioras ${f.pioras || 0}/2)`) : null,
+      r ? el("div", { class: "muted" }, `${r.titulo}: [${r.dados.join(", ")}] ${r.frase}`) : null,
+      el("button", { type: "button", onclick: () => abrir(id) }, fichaAberta?.id === id ? "Fechar ficha" : "Abrir ficha"));
+  }
+  function abrir(id) {
+    if (fichaAberta?.id === id) { fichaAberta = null; detalhe.replaceChildren(); desenhar(); return; }
+    fichaAberta = montarFicha(id);
+    const apagar = el("button", { type: "button", onclick: async () => {
+      if (apagar.dataset.ok !== "1") { apagar.dataset.ok = "1"; apagar.textContent = "Confirmar: apagar esta ficha"; return; }
+      delete filas["fichas/" + id];
+      try { await db.doc("fichas/" + id).delete(); fichaAberta = null; detalhe.replaceChildren(); } catch (e) { aviso("Não foi possível apagar."); }
+    } }, "Apagar ficha");
+    detalhe.replaceChildren(el("div", { class: "spread", style: "margin-bottom:8px" }, el("h2", {}, "Ficha de " + (fichas[id]?.usuario || "?")), apagar), fichaAberta.node);
+    desenhar();
+    detalhe.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  return {
+    node,
+    pintar() {
+      atualiza.forEach(a => a());
+      const lista = Object.entries(fichas).sort((a, b) => (a[1].usuario || "").localeCompare(b[1].usuario || ""));
+      jogadores.replaceChildren(...(lista.length ? lista.map(([id, f]) => cartao(id, f)) : [el("div", { class: "card muted" }, "Nenhuma ficha ainda. Convide os jogadores pelo menu Compartilhar, como Editor, e peça para abrirem o link.")]));
+      if (fichaAberta) { if (fichas[fichaAberta.id]) fichaAberta.aplicar(fichas[fichaAberta.id]); else { fichaAberta = null; detalhe.replaceChildren(); } }
+    }
+  };
+}
+
+function desenhar() {
+  const main = $("main");
+  $("who").textContent = modo === "mestre" ? "Mestre" : (minha?.usuario || "");
+  if (dono) { $("switch").hidden = false; $("switch").textContent = modo === "mestre" ? "Testar como jogador" : "Voltar ao painel do mestre"; }
+  if (modo === "jogador") return telaJogador();
+  if (!painelMestre) painelMestre = montarMestre();
+  if (!main.contains(painelMestre.node)) main.replaceChildren(painelMestre.node);
+  painelMestre.pintar();
+}
+
+/* ---------- início ---------- */
+function falha(msg) { $("main").replaceChildren(el("div", { class: "card" }, el("h2", {}, "A mesa não abriu"), el("p", {}, msg))); }
+async function iniciar() {
+  let user = null;
+  try { [db, user] = await Promise.all([window.claude?.use("db"), window.claude?.use("user")]); } catch (e) { db = null; }
+  uid = user ? await user.id() : null;
+  if (!db || !uid) return falha("Entre com a sua conta no claude.ai e abra o link que o mestre enviou.");
+  dono = await user.isOwner();
+  if (!dono && (await user.can("data.write")) === false) return falha("Sua conta consegue ver, mas não salvar. Peça ao mestre para convidar você como Editor no menu Compartilhar.");
+  modo = dono ? "mestre" : "jogador";
+
+  const lento = setTimeout(() => aviso("A mesa está demorando a responder…"), 10000);
+  const erro = () => { clearTimeout(lento); falha("Não foi possível ler os dados da mesa. Recarregue a página."); };
+  const chegou = snap => { if (!snap.metadata.fromCache) clearTimeout(lento); };
+  db.doc("fichas/" + uid).onSnapshot(s => {
+    chegou(s);
+    if (s.exists) { minha = comPendentes("fichas/" + uid, s.data()); if (!dono) fichas[uid] = minha; }
+    else if (!s.metadata.fromCache && !filas["fichas/" + uid]?.ocupado && !Object.keys(filas["fichas/" + uid]?.pend || {}).length) { minha = null; painel = null; }
+    desenhar();
+  }, erro);
+  db.doc("mesa/estado").onSnapshot(s => { if (s.exists) estado = comPendentes("mesa/estado", s.data()); desenhar(); }, erro);
+  db.doc("mesa/comunidade").onSnapshot(s => { if (s.exists) comunidade = comPendentes("mesa/comunidade", s.data()); desenhar(); }, erro);
+  if (dono) {
+    db.collection("fichas").onSnapshot(q => { chegou(q); fichas = {}; q.docs.forEach(d => (fichas[d.id] = comPendentes("fichas/" + d.id, d.data()))); desenhar(); }, erro);
+    db.doc("mestre/notas").onSnapshot(s => { if (s.exists) segredo = comPendentes("mestre/notas", s.data()); desenhar(); }, erro);
+  }
+  $("switch").addEventListener("click", () => { modo = modo === "mestre" ? "jogador" : "mestre"; painel = null; fichaAberta = null; painelMestre = null; desenhar(); });
+  desenhar();
+}
+iniciar();
+</script>
+</body>
+</html>
