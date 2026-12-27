@@ -95,6 +95,9 @@ const ICONES = { "Fome": "M-7 -1h14a7 7 0 0 1-14 0z M-3 -5q2 -2 0 -4 M2 -5q2 -2 
 const dado = i => (DADOS[i] ? "d" + DADOS[i] : "vazio");
 const FORCAS = [["gente", "Gente"], ["sustento", "Sustento"], ["defesa", "Defesa"], ["lacos", "Laços"]];
 
+const HABILIDADES = {"Corpo": {"Passo leve": ["Anda sem que os mortos ouçam, se não tiver pressa.", "Sai de um lugar cercado sem rolar."], "Braço de ferro": ["Carrega um espaço a mais na mochila.", "Arromba ou segura uma porta sem rolar."], "Couro grosso": ["Frio, chuva e pancada pequena não te param.", "Uma única vez na vida: um ferimento grave vira leve."], "Fôlego longo": ["Uma marcha comprida não te marca Cansaço.", "Esforça-se além da conta sem marcar Cansaço."], "Mira calma": ["Caça e acerta alvos parados sem desperdiçar munição.", "Ganha +1 dado num disparo."], "Estômago de urubu": ["Come o que derrubaria qualquer um.", "Na Fogueira, não marca Fome com o dado de Comida vazio."]}, "Cabeça": {"Mão de gambiarra": ["Faz ferramenta com quase qualquer sucata.", "Conserta algo quebrado sem rolar."], "Remendo de gente": ["Sabe o que um ferimento precisa.", "Trata um ferimento grave sem remédio."], "Faro de ruína": ["Sabe onde ainda há o que recolher.", "Depois de vasculhar, sobe 1 degrau de Água ou Comida."], "Lê o céu": ["Prevê o tempo e nunca se perde.", "Pergunta o que acontece se o grupo ficar ali. O Narrador responde a verdade."], "Ouve a horda": ["Percebe os mortos antes de todos.", "Apaga 1 caixa do Perigo à vista."], "Mapa na cabeça": ["Lembra como as cidades eram.", "Declara que há um atalho ou passagem ali."]}, "Coração": {"Voz mansa": ["Acalma bicho assustado e criança.", "Impede uma briga antes de ela começar (não vale entre jogadores)."], "Cara de pau": ["Mente sem piscar.", "Uma mentira possível é aceita sem rolar."], "Nervos de pedra": ["Sangue e mortos não te reviram o estômago.", "Ignora um teste de nervo."], "Alma da roda": ["Quando você conta algo na Fogueira, outra pessoa também apaga 1 Cansaço.", "Na Fogueira, alguém à sua escolha apaga 1 de Abalo."], "Conhece gente": ["Sempre ouviu falar de quem está na frente.", "Declara que tem um conhecido naquela comunidade."], "Na frente de todos": ["Os outros te seguem quando a coisa aperta.", "Faz no lugar de outro uma rolagem de risco mortal, com +1 dado."]}};
+const descHab = n => Object.values(HABILIDADES).map(g => g[n]).find(Boolean);
+
 let db = null, uid = null, dono = false, modo = "jogador";
 let minha = undefined, fichas = {}, estado = null, comunidade = null, segredo = null;
 let fichaAberta = null, painel = null, painelMestre = null;
@@ -112,7 +115,7 @@ function el(tag, props = {}, ...filhos) {
 const $ = id => document.getElementById(id);
 const d6 = () => 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 6);
 const rolarDado = lados => 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % lados);
-const novaFicha = usuario => ({ usuario, nome: "", idade: "", forte: "", oficio: "", marca: "", apego: "", apegoUsado: false, peso: "", fome: 0, sede: 0, cansaco: 0, abalo: 0, leve: "", grave: "", pioras: 0, cicatrizes: ["", "", ""], mochila: ["", "", "", "", "", ""], notas: "", rolagens: [] });
+const novaFicha = usuario => ({ usuario, nome: "", idade: "", forte: "", oficio: "", marca: "", apego: "", apegoUsado: false, peso: "", fome: 0, sede: 0, cansaco: 0, abalo: 0, leve: "", grave: "", pioras: 0, cicatrizes: ["", "", ""], mochila: ["", "", "", "", "", ""], notas: "", rolagens: [], habs: ["", "", "", ""], habUsada: [false, false, false, false], vivencia: 0 });
 const atributo = (f, a) => (f.forte === a ? 2 : 1);
 
 /* ---------- gravação: uma por documento por vez, só o que mudou ---------- */
@@ -184,6 +187,28 @@ function montarFicha(id) {
   const morte = el("div", { class: "alert", hidden: true }, "Segunda piora do ferimento grave: o personagem morre. Último ato.");
   const apegoUsado = el("input", { type: "checkbox", onchange: () => mudar({ apegoUsado: apegoUsado.checked }) });
 
+  /* habilidades e vivência */
+  const habs = [0, 1, 2, 3].map(k => {
+    const sel = el("select", { "aria-label": `Habilidade ${k + 1}` }, el("option", { value: "" }, k ? "—" : "escolha uma habilidade"),
+      ...Object.entries(HABILIDADES).map(([g, itens]) => el("optgroup", { label: g }, ...Object.keys(itens).map(n => el("option", { value: n }, n)))));
+    const desc = el("div", { class: "muted" }), usada = el("input", { type: "checkbox" });
+    const linhaUso = el("label", { class: "check" }, usada, "Usada nesta sessão");
+    sel.addEventListener("change", () => { const l = (f.habs || ["", "", "", ""]).slice(); l[k] = sel.value; mudar({ habs: l }); });
+    usada.addEventListener("change", () => { const l = (f.habUsada || [false, false, false, false]).slice(); l[k] = usada.checked; mudar({ habUsada: l }); });
+    const node = el("div", {}, sel, desc, linhaUso);
+    campos.push(() => {
+      const n = f.habs?.[k] || "", d = descHab(n);
+      sel.value = n; usada.checked = !!f.habUsada?.[k];
+      desc.textContent = d ? `Sempre: ${d[0]} Uma vez: ${d[1]}` : "";
+      linhaUso.hidden = !d;
+      node.hidden = k > 0 && !n && !(f.habs?.[k - 1]);        // mostra um espaço vazio de cada vez
+    });
+    return node;
+  });
+  const vivencia = trilha("Vivência", 3, v => mudar({ vivencia: v })); campos.push(() => vivencia.set(f.vivencia));
+  const sobe = el("div", { class: "alert", hidden: true }, "Três marcas: escolha uma habilidade nova. ", el("button", { type: "button", onclick: () => mudar({ vivencia: 0 }) }, "Apagar as marcas"));
+  campos.push(() => (sobe.hidden = !(f.vivencia >= 3)));
+
   /* rolagem */
   const opc = (rot) => { const c = el("input", { type: "checkbox", onchange: () => previa() }); return { c, node: el("label", { class: "check" }, c, rot) }; };
   const atrSel = el("select", { "aria-label": "Atributo", onchange: () => previa() }, ...Object.entries(ATR).map(([k, n]) => el("option", { value: k }, n)));
@@ -247,7 +272,8 @@ function montarFicha(id) {
       el("div", { class: "row" }, btRolar, quantos),
       el("h3", {}, "Nervo"), apegoNervo.node, companhia.node, btNervo,
       saida, deNovo, historico),
-    el("div", { class: "card" }, el("h3", {}, "Mochila"), ...lista("mochila", 6, "Mochila"), texto("Anotações", "notas", "", true)));
+    el("div", { class: "card" }, el("h3", {}, "Habilidades"), ...habs, vivencia.node, sobe,
+      el("h3", {}, "Mochila"), ...lista("mochila", 6, "Mochila"), texto("Anotações", "notas", "", true)));
 
   function pintar() {
     campos.forEach(p => p());
@@ -388,6 +414,7 @@ function montarMestre() {
       el("div", { class: "spread" }, el("h2", {}, f.nome || "(sem nome)"), el("span", { class: "pill" }, f.usuario || "?")),
       el("div", { class: "muted" }, [f.oficio, ...Object.entries(ATR).map(([k, n]) => `${n} ${atributo(f, k)}`)].filter(Boolean).join(" · ")),
       el("div", { class: "stats" }, ...TRILHAS.flatMap(([k, n, m]) => [el("span", {}, n), el("span", { class: "dots" }, pontos(f[k], m))])),
+      el("div", { class: "muted" }, `Habilidades: ${(f.habs || []).filter(Boolean).join(", ") || "nenhuma"} · Vivência ${f.vivencia || 0}/3`),
       f.leve ? el("div", { class: "alert" }, "Leve: " + f.leve) : null,
       f.grave ? el("div", { class: "alert" }, `Grave: ${f.grave} (pioras ${f.pioras || 0}/2)`) : null,
       r ? el("div", { class: "muted" }, `${r.titulo}: [${r.dados.join(", ")}] ${r.frase}`) : null,
