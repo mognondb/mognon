@@ -5,12 +5,13 @@
 <title>O Que Resta — Mesa</title>
 <meta name="claude:search" content="Mesa de jogo do RPG O Que Resta. Cada jogador cria e usa a própria ficha e rola os dados; o mestre acompanha todas as fichas, as provisões e a comunidade.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Source+Sans+3:wght@400;600&family=Special+Elite&display=swap">
 <style>
-:root{--bg:#f1ede4;--card:#fffdf8;--ink:#24201a;--muted:#6f6554;--line:#d5ccba;--accent:#8a3b22;--soft:#f4e2d9;--ok:#3d6b47;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161412;--card:#211e1a;--ink:#ebe5d8;--muted:#a39881;--line:#3b362e;--accent:#d97a55;--soft:#3a2720;--ok:#86b88f;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#161412;--card:#211e1a;--ink:#ebe5d8;--muted:#a39881;--line:#3b362e;--accent:#d97a55;--soft:#3a2720;--ok:#86b88f;color-scheme:dark}
+:root{--bg:#fbf8f0;--card:#fff;--ink:#27231d;--muted:#746a58;--line:#cdc3ad;--accent:#8a3319;--soft:#f3e6da;--band:#27231d;--bandtx:#fbf8f0;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171512;--card:#221f1a;--ink:#ece6d8;--muted:#a89d86;--line:#453f34;--accent:#d9764c;--soft:#3a2720;--band:#ece6d8;--bandtx:#1b1814;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171512;--card:#221f1a;--ink:#ece6d8;--muted:#a89d86;--line:#453f34;--accent:#d9764c;--soft:#3a2720;--band:#ece6d8;--bandtx:#1b1814;color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Source Sans 3",system-ui,sans-serif}
 [hidden]{display:none!important}
 header{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:9px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 header h1{font:700 18px Georgia,serif;margin:0;flex:1;min-width:140px}
@@ -44,11 +45,42 @@ label.f{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mu
 .clock{display:flex;gap:5px} .clock span{width:20px;height:20px;border:1.5px solid var(--muted);border-radius:3px} .clock span.on{background:var(--accent);border-color:var(--accent)}
 .stats{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;font-size:13px}
 .dots{letter-spacing:2px}
+
+/* registro de campo */
+header{border-bottom:3px solid var(--ink)}
+header h1{font:700 26px "Oswald",Impact,sans-serif;letter-spacing:2.5px;text-transform:uppercase}
+.stamp{font:700 13px "Oswald",Impact,sans-serif;letter-spacing:1.5px;color:var(--accent);border:3px double var(--accent);border-radius:4px;padding:1px 9px;transform:rotate(-6deg)}
+@media (max-width:480px){.stamp{display:none}}
+h2{font:500 19px "Oswald",Impact,sans-serif;letter-spacing:1.5px;text-transform:uppercase}
+.card{border:1.5px solid var(--ink);border-radius:6px}
+.card>h3,.card>.spread:first-child{margin:-13px -13px 3px;padding:6px 13px;background:var(--band);color:var(--bandtx);border-radius:4px 4px 0 0}
+h3{font:500 14px "Oswald",Impact,sans-serif;letter-spacing:2px;color:var(--accent)}
+.card>h3:first-child{color:var(--bandtx)}
+.card>h3:not(:first-child){margin:6px 0 0;padding:0 0 3px;background:none;color:var(--accent);border-bottom:2px solid var(--ink);border-radius:0}
+.card>.spread .pill{background:var(--bg);color:var(--ink)}
+button{font-weight:600}
+button.primary{font:500 17px "Oswald",Impact,sans-serif;letter-spacing:1.5px;text-transform:uppercase}
+label.f{font:13px "Special Elite",monospace} label.f>input,label.f>textarea,label.f>select{font:16px "Source Sans 3",system-ui,sans-serif}
+.muted{font-size:14px}
+.track b{font:500 15px "Oswald",Impact,sans-serif;letter-spacing:1px;text-transform:uppercase;width:104px;display:flex;align-items:center;gap:6px}
+.track b svg{width:19px;height:19px;flex:none;fill:none;stroke:var(--accent);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.box{border-color:var(--ink);color:var(--line);font:500 13px "Oswald",sans-serif}
+.box[aria-pressed="true"]{color:#fff}
+.atributos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.atributos button{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:3px;font:500 14px "Oswald",sans-serif;letter-spacing:2px;text-transform:uppercase}
+.atributos button[aria-pressed="true"]{background:none;color:var(--ink)}
+.atributos i{width:58px;height:58px;display:grid;place-items:center;font:700 26px "Oswald",sans-serif;font-style:normal;background:var(--ink);clip-path:polygon(30% 0,70% 0,100% 30%,100% 70%,70% 100%,30% 100%,0 70%,0 30%);position:relative;isolation:isolate}
+.atributos i::before{content:"";position:absolute;inset:3px;background:var(--card);clip-path:inherit;z-index:-1}
+.atributos button[aria-pressed="true"] i{background:var(--accent);color:#fff}
+.atributos button[aria-pressed="true"] i::before{background:var(--accent)}
+.die{border:2px solid var(--ink);font-family:"Oswald",sans-serif;background:var(--card)}
+.result,.prov b{font-family:"Oswald",Impact,sans-serif;font-weight:500;letter-spacing:.5px}
 </style>
 </head>
 <body>
 <header>
   <h1>O Que Resta</h1>
+  <span class="stamp">AINDA VIVO</span>
   <span class="muted" id="who"></span>
   <button id="switch" hidden></button>
 </header>
@@ -59,6 +91,7 @@ label.f{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--mu
 const ATR = { corpo: "Corpo", cabeca: "Cabeça", coracao: "Coração" };
 const TRILHAS = [["fome", "Fome", 3], ["sede", "Sede", 3], ["cansaco", "Cansaço", 3], ["abalo", "Abalo", 4]];
 const DADOS = [0, 4, 6, 8, 10, 12];
+const ICONES = { "Fome": "M-7 -1h14a7 7 0 0 1-14 0z M-3 -5q2 -2 0 -4 M2 -5q2 -2 0 -4", "Sede": "M0 -9C4 -3 6 0 6 3a6 6 0 0 1-12 0C-6 0-4-3 0-9z", "Cansaço": "M3 -8a8 8 0 1 0 5 12 7 7 0 0 1-5-12z", "Abalo": "M-9 0q9 -9 18 0q-9 9-18 0z M0 -2.6a2.6 2.6 0 1 0 .1 0z" };
 const dado = i => (DADOS[i] ? "d" + DADOS[i] : "vazio");
 const FORCAS = [["gente", "Gente"], ["sustento", "Sustento"], ["defesa", "Defesa"], ["lacos", "Laços"]];
 
@@ -115,10 +148,12 @@ function aviso(t) {
 
 /* ---------- caixinhas ---------- */
 function trilha(rotulo, max, onset) {
-  const caixas = Array.from({ length: max }, (_, i) => el("button", { type: "button", class: "box", "aria-label": `${rotulo} ${i + 1}` }));
+  const caixas = Array.from({ length: max }, (_, i) => el("button", { type: "button", class: "box", "aria-label": `${rotulo} ${i + 1}` }, String(i + 1)));
   let valor = 0;
   caixas.forEach((c, i) => c.addEventListener("click", () => onset(valor === i + 1 ? i : i + 1)));
-  const node = el("div", { class: "track" }, el("b", {}, rotulo), ...caixas);
+  const nomeT = el("b", {}, rotulo);
+  if (ICONES[rotulo]) nomeT.insertAdjacentHTML("afterbegin", `<svg viewBox="-11 -11 22 22" aria-hidden="true"><path d="${ICONES[rotulo]}"/></svg>`);
+  const node = el("div", { class: "track" }, nomeT, ...caixas);
   return { node, set(v) { valor = v || 0; caixas.forEach((c, i) => c.setAttribute("aria-pressed", String(i < valor))); } };
 }
 const escrever = (campo, v) => { if (document.activeElement !== campo && campo.value !== v) campo.value = v; };
@@ -142,7 +177,7 @@ function montarFicha(id) {
     return i;
   });
 
-  const atrs = Object.entries(ATR).map(([k, nome]) => el("button", { type: "button", onclick: () => mudar({ forte: k }) }, nome));
+  const atrs = Object.entries(ATR).map(([k, nome]) => el("button", { type: "button", "aria-label": nome, onclick: () => mudar({ forte: k }) }, el("i", {}, "1"), nome));
   const trilhas = TRILHAS.map(([k, nome, max]) => { const t = trilha(nome, max, v => mudar({ [k]: v })); campos.push(() => t.set(f[k])); return t.node; });
   const pioras = trilha("Pioras", 2, v => mudar({ pioras: v })); campos.push(() => pioras.set(f.pioras));
   const quebra = el("div", { class: "alert", hidden: true }, "Quebra: escreva uma cicatriz e volte o Abalo para 2. ", el("button", { type: "button", onclick: () => mudar({ abalo: 2 }) }, "Voltar para 2"));
@@ -201,7 +236,7 @@ function montarFicha(id) {
   const node = el("div", { class: "cols" },
     el("div", { class: "card" }, el("h3", {}, "Personagem"),
       texto("Nome", "nome"), texto("Idade", "idade"),
-      el("div", { class: "row" }, el("span", { class: "muted" }, "Atributo que vale 2:"), ...atrs),
+      el("div", { class: "muted" }, "Toque no atributo que vale 2"), el("div", { class: "atributos" }, ...atrs),
       texto("Ofício", "oficio", "o que você faz"), texto("Marca", "marca", "o que a vida te ensinou"), texto("Apego", "apego", "o que te faz voltar"),
       el("label", { class: "check" }, apegoUsado, "Apego já usado nesta sessão"), texto("Peso", "peso", "medo, vício, culpa ou teimosia")),
     el("div", { class: "card" }, el("h3", {}, "Como você está"), ...trilhas, quebra,
@@ -216,7 +251,7 @@ function montarFicha(id) {
 
   function pintar() {
     campos.forEach(p => p());
-    atrs.forEach((b, i) => b.setAttribute("aria-pressed", String(f.forte === Object.keys(ATR)[i])));
+    atrs.forEach((b, i) => { const forte = f.forte === Object.keys(ATR)[i]; b.setAttribute("aria-pressed", String(forte)); b.firstChild.textContent = forte ? "2" : "1"; });
     apegoUsado.checked = !!f.apegoUsado;
     quebra.hidden = !(f.abalo >= 4);
     morte.hidden = !(f.pioras >= 2);
