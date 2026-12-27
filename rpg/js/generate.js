@@ -305,8 +305,8 @@ const Generate = (() => {
 
   /* Acampamento: guarda as respostas do mestre; o desenho é feito por CampArt. */
   function camp(map, seed, o = {}) {
-    const { size, place, water, shelter, defense, income, built } = o;
-    map.scene = { seed, size, place, water, shelter, defense, income: [...(income || [])], built: [...(built || [])] };
+    const { size, place, water, base = 'chacara', vehicle = 'none', defense, income, energy, built } = o;
+    map.scene = { seed, size, place, water, base, vehicle, defense, income: [...(income || [])], energy: [...(energy || [])], built: [...(built || [])] };
     map.cells = 'a'.repeat(map.w * map.h);
     map.paths = [];
     map.objects = CampArt.labels(map).map(l => ({ id: Store.uid(), kind: 'label', px: 20, ...l }));

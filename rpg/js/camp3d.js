@@ -220,50 +220,159 @@ window.Camp3D = (() => {
     const wood = () => mat(0xffffff, { map: tx.wood }), dark = () => mat(0x4c3421), stone = () => mat(0x8c867a, { flatShading: true });
     const barrel = (p, x, z) => { add(p, cyl(7, 7, 18, 14), mat(0x40606e, { roughness: 0.55 }), x, 9, z); add(p, cyl(7.4, 7.4, 2, 14), dark(), x, 13, z); add(p, cyl(7.4, 7.4, 2, 14), dark(), x, 5, z); };
     const crate = (p, x, z, s, y = 0) => { add(p, boxg(s, s * 0.8, s), wood(), x, y + s * 0.4, z); add(p, boxg(s + 1, 1.6, s + 1), dark(), x, y + s * 0.8, z); };
+    const wheel = (g, x, z, radius, flat) => { add(g, cyl(radius, radius, 6, 14).rotateX(Math.PI / 2), mat(0x151417), x, flat ? radius * 0.55 : radius, z); add(g, cyl(radius * 0.45, radius * 0.45, 6.6, 10).rotateX(Math.PI / 2), mat(0x8a8d8f, { metalness: 0.7, roughness: 0.4 }), x, flat ? radius * 0.55 : radius, z); };
+    /* caminhonete (ou carcaça enferrujada e tomada pelo mato) */
+    const vehicle = (g, color, wreck) => {
+      const paint = mat(color, wreck ? { map: tx.rust, roughness: 0.9 } : { roughness: 0.42, metalness: 0.45 });
+      const glass = mat(wreck ? 0x0f1010 : 0x1c2a30, { roughness: 0.15, metalness: 0.55 });
+      add(g, boxg(66, 11, 29), paint, 0, 13, 0);
+      add(g, boxg(26, 13, 27), paint, 4, 24, 0); add(g, boxg(27, 9, 25), glass, 4, 24.5, 0); add(g, boxg(25, 2, 27.4), paint, 4, 31, 0);
+      for (const z of [-13.5, 13.5]) add(g, boxg(22, 7, 2), paint, -21, 22, z);
+      add(g, boxg(2, 7, 29), paint, -32, 22, 0); add(g, boxg(3, 5, 30), mat(0x2b2c2e, { metalness: 0.6 }), 34, 11, 0);
+      for (const x of [-21, 21]) for (const z of [-15, 15]) wheel(g, x, z, 8.5, wreck);
+      if (!wreck) { add(g, boxg(14, 8, 16), wood(), -20, 22, 0); for (const z of [-9, 9]) add(g, boxg(2, 4, 5), mat(0x332b12, { emissive: 0xffd27a, emissiveIntensity: 0.35 }), 33.6, 15, z); }
+      else for (let i = 0; i < 9; i++) { const moss = add(g, new T.IcosahedronGeometry(3 + r() * 5, 0), mat(0x47652a, { flatShading: true }), (r() - 0.5) * 66, 6 + r() * 14, (r() < 0.5 ? -1 : 1) * (13 + r() * 6)); moss.scale.y = 0.6; }
+    };
     const ART = {
-      tent(g, it) {
-        const color = [0x85805a, 0x5d715f, 0x9a7049, 0x666b78, 0xa8956b][it.tone || 0], c = mat(color, { map: tx.cloth });
-        const a = 27, b = 20, h = 29;
-        roof(g, a * 2, b * 2, 0.5, h, c, mat(color, { map: tx.cloth }).clone());
-        faces([[[a + 0.4, 0.6, -8], [a + 0.4, 0.6, 8], [a + 0.4, 20, 0]]], mat(0x14100b), g);       // porta
-        beam(g, [-a - 1, h + 0.5, 0], [a + 1, h + 0.5, 0], 1.1, dark());
-        for (const x of [-a, a]) for (const z of [-b - 10, b + 10]) { beam(g, [x, h, 0], [x * 1.35, 0, z], 0.35, mat(0xd8cda8)); add(g, cyl(1, 1, 5, 5), dark(), x * 1.35, 2, z); }
-        crate(g, -a + 4, b + 8, 9);
-      },
-      cabin(g) {
-        const wall = mat(0xffffff, { map: tx.logs });
-        add(g, boxg(64, 30, 46), wall, 0, 15, 0);
-        for (const x of [-33, 33]) for (const z of [-23, 23]) add(g, cyl(3.4, 3.4, 32, 8), dark(), x, 16, z);
-        roof(g, 74, 58, 29, 22, mat(0xffffff, { map: tx.shingle }).clone(), mat(0xffffff, { map: tx.logs }).clone());
-        add(g, boxg(2, 22, 13), mat(0x2a1c10), 33, 11, 0);
-        for (const x of [-14, 12]) add(g, boxg(11, 11, 2), mat(0x1c2730, { roughness: 0.25, metalness: 0.3 }), x, 17, 23.5);
-        add(g, boxg(9, 34, 9), stone(), -20, 40, -10);
-        add(g, boxg(12, 4, 18), wood(), 40, 2, 0);
-      },
-      house(g, it) {
-        const { w, h } = it, wall = mat(0xc9bc9d, { map: tx.cloth });
-        add(g, boxg(w, 46, h), wall, 0, 23, 0);
-        add(g, boxg(w + 3, 6, h + 3), stone(), 0, 3, 0);
-        roof(g, w + 16, h + 18, 45, 36, mat(0xffffff, { map: tx.tile }).clone(), mat(0xc9bc9d, { map: tx.cloth }).clone());
-        for (let x = -w / 2 + 22; x < w / 2 - 12; x += 34) {
-          const broken = r() < 0.35;
-          add(g, boxg(17, 20, 2), mat(0x151b20, { roughness: 0.2, metalness: 0.4 }), x, 26, h / 2 + 0.6);
-          add(g, boxg(19, 2.4, 3), dark(), x, 37, h / 2 + 1); add(g, boxg(19, 2.4, 3), dark(), x, 15, h / 2 + 1);
-          if (broken) { const plank = add(g, boxg(22, 3.4, 1.6), wood(), x, 25, h / 2 + 2.4); plank.rotation.z = r() - 0.5; }
+      /* casa, galpão, escola, loja ou anexo: construção antiga, remendada e habitada */
+      building(g, it) {
+        const { w, h, tall } = it;
+        const wall = mat(it.wall, { map: it.barn && it.wall < 0x990000 ? tx.logs : tx.cloth });
+        add(g, boxg(w, tall, h), wall, 0, tall / 2, 0);
+        add(g, boxg(w + 3, 5, h + 3), stone(), 0, 2.5, 0);
+        const rise = Math.min(34, h * 0.36), metalRoof = () => mat(0xffffff, { map: tx.rust, roughness: 0.55, metalness: 0.2 }).clone();
+        if (it.roof === 'flat') {
+          add(g, boxg(w + 8, 4, h + 8), mat(0x9a958a, { map: tx.cloth }), 0, tall + 2, 0);
+          for (const z of [-h / 2 - 3, h / 2 + 3]) add(g, boxg(w + 8, 7, 3), mat(0x8d8578), 0, tall + 6, z);
+        } else {
+          const skin = it.roof === 'metal' ? metalRoof() : mat(0xffffff, { map: it.roof === 'tile' ? tx.tile : tx.shingle }).clone();
+          roof(g, w + 12, h + 14, tall - 1, rise, skin, wall.clone());
+          const slope = Math.atan2(rise + 1, (h + 14) / 2);
+          for (let i = 0; i < 3; i++) if (r() < 0.7) {                      // remendos de chapa
+            const side = r() < 0.5 ? 1 : -1, t = 0.3 + r() * 0.45;
+            const patchSheet = add(g, boxg(14 + r() * 20, 0.8, 12 + r() * 12), mat([0x8f9896, 0x9a5a38, 0x4d6c7a][i], { roughness: 0.6, metalness: 0.3 }), (r() - 0.5) * w * 0.8, tall - 1 + rise * t + 1.4, side * (h + 14) / 2 * (1 - t));
+            patchSheet.rotation.x = side * slope;
+          }
+          if (L.powered && w > 90) {                                       // placas solares reaproveitadas no telhado
+            for (let x = -w * 0.3; x < w * 0.1; x += 24) { const panel = add(g, boxg(21, 1.4, h * 0.34), mat(0x1c2e4a, { roughness: 0.18, metalness: 0.55 }), x, tall + rise * 0.5 + 2, (h + 14) * 0.25); panel.rotation.x = slope; }
+          }
         }
-        add(g, boxg(16, 28, 3), mat(0x3a2716, { map: tx.wood }), 0, 14, h / 2 + 1);
-        /* buraco no telhado, com os caibros à mostra */
-        const slope = Math.atan2(36, (h + 18) / 2), hole = new T.Group();
-        hole.position.set(w * 0.22, 45 + 36 * 0.5 + 0.8, (h + 18) * 0.25); hole.rotation.x = slope; g.add(hole);
-        const shape = new T.Shape([[-28, -14], [-8, -20], [22, -12], [30, 6], [8, 18], [-20, 12]].map(p => new T.Vector2(...p)));
-        add(hole, new T.ShapeGeometry(shape).rotateX(-Math.PI / 2), mat(0x0e0a07), 0, 0.3, 0);
-        for (let x = -20; x <= 22; x += 10) add(hole, boxg(2.4, 1.6, 30), dark(), x, 1, 0);
-        for (const x of [-w * 0.33, w * 0.38]) { add(g, boxg(14, 26, 14), mat(0x8a5542, { map: tx.cloth }), x, 82, -8); add(g, boxg(10, 2, 10), mat(0x120d09), x, 95.5, -8); }
-        add(g, boxg(w * 0.42, 4, 24), wood(), 0, 2, h / 2 + 13);                      // varanda
-        for (const x of [-w * 0.2, 0.01, w * 0.2]) if (x !== 0.01) add(g, cyl(2, 2, 34, 8), wood(), x, 17, h / 2 + 23);
-        const porch = add(g, boxg(w * 0.44, 2.5, 28), mat(0xffffff, { map: tx.rust, roughness: 0.6 }), 0, 35, h / 2 + 12); porch.rotation.x = 0.16;
-        barrel(g, -w * 0.3, h / 2 + 12); crate(g, w * 0.32, h / 2 + 11, 14);
+        const front = h / 2 + 0.7, lit = () => L.powered ? mat(0x2a2410, { emissive: 0xffc860, emissiveIntensity: 0.55 }) : mat(0x151b20, { roughness: 0.2, metalness: 0.4 });
+        if (it.barn) {
+          for (const s of [-1, 1]) { add(g, boxg(Math.min(26, w * 0.22), tall * 0.72, 2), mat(0x5a3b24, { map: tx.wood }), s * Math.min(14, w * 0.12), tall * 0.36, front); }
+          add(g, boxg(Math.min(58, w * 0.5), 3, 3), dark(), 0, tall * 0.75, front + 1);
+        } else {
+          for (let x = -w / 2 + 16; x < w / 2 - 10; x += it.school ? 26 : 32) {
+            if (Math.abs(x) < 13) continue;
+            add(g, boxg(14, 15, 1.6), r() < 0.55 ? lit() : mat(0x151b20), x, tall * 0.56, front);
+            add(g, boxg(17, 2, 3), dark(), x, tall * 0.56 - 9, front + 0.6);
+            if (r() < 0.25) { const board = add(g, boxg(19, 3.4, 1.6), wood(), x, tall * 0.56, front + 1.6); board.rotation.z = r() - 0.5; }
+          }
+          add(g, boxg(14, tall * 0.66, 2.4), mat(0x6b4a2c, { map: tx.wood }), 0, tall * 0.33, front);
+        }
+        if (it.porch) {
+          add(g, boxg(w * 0.7, 3, 22), wood(), 0, 1.5, h / 2 + 12);
+          for (const x of [-w * 0.33, -w * 0.11, w * 0.11, w * 0.33]) add(g, cyl(1.8, 2, tall * 0.72, 8), wood(), x, tall * 0.36, h / 2 + 22);
+          const cover = add(g, boxg(w * 0.74, 2.2, 27), metalRoof(), 0, tall * 0.75, h / 2 + 12); cover.rotation.x = 0.18;
+        }
+        if (it.shop) { const awning = add(g, boxg(w * 0.85, 2, 18), mat(0xffffff, { map: tx.stripes }), 0, tall * 0.8, h / 2 + 8); awning.rotation.x = 0.3; }
+        if (it.chimney) { add(g, boxg(10, rise + 14, 10), mat(0x8a5542, { map: tx.cloth }), w * 0.32, tall + rise * 0.6, -h * 0.14); add(g, boxg(7, 1, 7), mat(0x120d09), w * 0.32, tall + rise * 1.1 + 8, -h * 0.14); }
+        if (it.cross) { const slope = Math.atan2(rise, (h + 14) / 2); for (const [cw, cd] of [[6, 16], [18, 5]]) { const m = add(g, boxg(cw, 0.8, cd), mat(0x2f8a4a), 0, tall + rise * 0.5 + 1.6, (h + 14) * 0.25); m.rotation.x = slope; } }
+        if (L.has('shelter')) for (let i = -2; i <= 2; i++) add(g, boxg(9, 5, 6), mat(0x9b8a62, { map: tx.cloth }), 22 + i * 9, 2.5, h / 2 + 5);
       },
+      container(g, it) {
+        const color = (it.plain ? [0x6e463a, 0x46555c, 0x585c48, 0x76664a] : [0x8a4632, 0x3f6070, 0x67704a, 0xa07a3c])[it.tone % 4], c = mat(color, { map: tx.rust, roughness: 0.65, metalness: 0.15 });
+        add(g, boxg(86, 32, 36), c, 0, 16, 0);
+        add(g, boxg(90, 2.5, 40), mat(color, { roughness: 0.7 }), 0, 33, 0);
+        if (it.plain) { for (let x = -39; x <= 39; x += 13) add(g, boxg(2, 31, 38), mat(0x3b332c, { metalness: 0.4 }), x, 16, 0); return; }   // no muro: fechado
+        add(g, boxg(13, 23, 2), mat(0x2b1d12, { map: tx.wood }), -18, 12, 18.6);
+        add(g, boxg(16, 11, 2), L.powered ? mat(0x2a2410, { emissive: 0xffc860, emissiveIntensity: 0.5 }) : mat(0x151b20), 16, 19, 18.6);
+        add(g, cyl(2.4, 2.4, 14, 8), dark(), 30, 40, -8);
+        const awning = add(g, boxg(34, 1.4, 18), mat(0x6d6a55, { map: tx.cloth }), -18, 27, 27); awning.rotation.x = 0.25;
+      },
+      pool(g) {
+        add(g, boxg(96, 4, 60), mat(0xc4bba6, { map: tx.cloth }), 0, 2, 0);
+        const water = add(g, boxg(80, 1, 44), mat(0x2f6a74, { roughness: 0.12, metalness: 0.35 }), 0, 4.4, 0); water.castShadow = false;
+        for (let i = 0; i < 14; i++) add(g, new T.CircleGeometry(1.5 + r() * 3, 8).rotateX(-Math.PI / 2), mat(0x52702f), (r() - 0.5) * 70, 5.1, (r() - 0.5) * 38);
+        beam(g, [40, 12, 0], [66, 20, 8], 1.6, mat(0x50565a, { metalness: 0.5 })); add(g, boxg(12, 12, 10), mat(0x55606a, { metalness: 0.4 }), 56, 6, 10);
+      },
+      orchard(g) {
+        for (let x = -48; x <= 48; x += 32) for (let z = -26; z <= 26; z += 26) {
+          add(g, cyl(1.8, 2.4, 14, 6), mat(0x4a3524), x, 7, z);
+          const crown = add(g, new T.IcosahedronGeometry(11 + r() * 3, 1), mat(0x4f7a2e, { flatShading: true }), x, 20, z); crown.scale.y = 0.75;
+          for (let i = 0; i < 6; i++) add(g, new T.SphereGeometry(1.8, 6, 4), mat(0xd9822b), x + (r() - 0.5) * 18, 22 + r() * 6, z + (r() - 0.5) * 18);
+        }
+      },
+      silo(g) {
+        add(g, cyl(27, 27, 96, 20), mat(0xbfc3bd, { map: tx.rust, roughness: 0.5, metalness: 0.35 }), 0, 48, 0);
+        add(g, new T.SphereGeometry(27, 20, 8, 0, TAU, 0, Math.PI / 2), mat(0x8d938f, { roughness: 0.45, metalness: 0.45 }), 0, 96, 0);
+        for (let y = 6; y < 96; y += 8) beam(g, [-6, y, 28], [6, y, 28], 0.7, dark());
+      },
+      corral(g) {
+        add(g, new T.PlaneGeometry(130, 82).rotateX(-Math.PI / 2), mat(0x8a6a48, { map: tx.cloth }), 0, 0.6, 0).castShadow = false;
+        const pts = [[-65, -41], [65, -41], [65, 41], [-65, 41], [-65, -41]];
+        for (let i = 0; i < 4; i++) { const [ax, az] = pts[i], [bx, bz] = pts[i + 1]; for (let k = 0; k <= 5; k++) add(g, cyl(2.2, 2.4, 20, 6), dark(), ax + (bx - ax) * k / 5, 10, az + (bz - az) * k / 5); for (const y of [8, 16]) beam(g, [ax, y, az], [bx, y, bz], 1.2, wood()); }
+        for (const [x, z, color] of [[-30, -10, 0x6b4128], [8, 12, 0xd8cdb8], [34, -14, 0x3b2a1e]]) {   // gado e cavalos
+          add(g, boxg(26, 13, 12), mat(color), x, 16, z); add(g, boxg(9, 9, 8), mat(color), x + 16, 23, z);
+          for (const dx of [-9, 9]) for (const dz of [-4, 4]) add(g, cyl(1.6, 1.6, 11, 6), mat(color), x + dx, 5, z + dz);
+        }
+        add(g, boxg(34, 7, 10), wood(), -42, 4, 28);
+      },
+      court(g) {
+        add(g, boxg(136, 1.6, 86), mat(0x7d8a86, { map: tx.cloth }), 0, 0.8, 0);
+        const line = mat(0xe4e0d0);
+        for (const [x, z, lw, ld] of [[0, -38, 124, 2], [0, 38, 124, 2], [-62, 0, 2, 78], [62, 0, 2, 78], [0, 0, 2, 78]]) add(g, boxg(lw, 0.6, ld), line, x, 1.9, z);
+        add(g, new T.TorusGeometry(14, 1, 6, 24).rotateX(Math.PI / 2), line, 0, 2, 0);
+        for (const s of [-1, 1]) { for (const z of [-12, 12]) add(g, cyl(1.4, 1.4, 22, 6), line, s * 60, 11, z); beam(g, [s * 60, 22, -12], [s * 60, 22, 12], 1.4, line); }
+      },
+      canopy(g) {
+        for (const x of [-52, 52]) add(g, cyl(4, 4, 46, 10), mat(0xc7c2b4), x, 23, 0);
+        add(g, boxg(140, 9, 74), mat(0xd6d0c0, { map: tx.cloth }), 0, 50, 0);
+        add(g, boxg(142, 4, 76), mat(0xb4432f), 0, 45, 0);
+        for (let i = 0; i < 9; i++) add(g, boxg(8 + r() * 16, 0.8, 8 + r() * 14), mat(0x8a5a3c), (r() - 0.5) * 110, 55, (r() - 0.5) * 55);
+        for (const x of [-24, 24]) { add(g, boxg(16, 4, 30), stone(), x, 2, 14); add(g, boxg(11, 24, 8), mat(0x9d3f2c, { map: tx.rust }), x, 15, 46); }
+      },
+      tank(g) {
+        for (const [x, z] of [[-13, -13], [13, -13], [13, 13], [-13, 13]]) beam(g, [x * 1.2, 0, z * 1.2], [x, 54, z], 2, wood());
+        add(g, cyl(19, 19, 30, 18), mat(0x3f6f9a, { roughness: 0.5 }), 0, 70, 0); add(g, cyl(5, 19.5, 6, 18), mat(0x35607f), 0, 88, 0);
+        beam(g, [16, 56, 0], [20, 0, 8], 1.4, mat(0x44484c, { metalness: 0.6 }));
+      },
+      generator(g) {
+        for (const [x, z] of [[-24, -16], [24, -16], [-24, 16], [24, 16]]) add(g, cyl(2, 2, 28, 6), dark(), x, 14, z);
+        const top = add(g, boxg(58, 2, 40), mat(0xffffff, { map: tx.rust, roughness: 0.55, metalness: 0.2 }), 0, 30, -8); top.rotation.x = 0.12;
+        add(g, boxg(28, 17, 17), mat(0xc58a1f, { roughness: 0.5, metalness: 0.3 }), -4, 10, 8);
+        add(g, cyl(8, 8, 14, 12), mat(0x2b2d30, { metalness: 0.6 }), 14, 10, 8).rotation.z = Math.PI / 2;
+        add(g, cyl(2, 2, 22, 8), mat(0x26272a), -14, 26, 4);
+        barrel(g, 34, 10); barrel(g, 36, -6);
+      },
+      solar(g) {
+        for (let x = -28; x <= 28; x += 28) for (const z of [-20, 16]) {
+          add(g, cyl(1.6, 1.6, 12, 6), mat(0x5a5f62, { metalness: 0.6 }), x, 6, z);
+          const panel = add(g, boxg(25, 1.6, 28), mat(0x1b3052, { roughness: 0.16, metalness: 0.6 }), x, 15, z); panel.rotation.x = 0.42;
+          const frame = add(g, boxg(27, 1, 30), mat(0xb9bdbd, { metalness: 0.7, roughness: 0.4 }), x, 14, z); frame.rotation.x = 0.42;
+        }
+      },
+      windmill(g) {
+        for (const [x, z] of [[-14, -14], [14, -14], [14, 14], [-14, 14]]) beam(g, [x, 0, z], [x * 0.2, 120, z * 0.2], 1.4, mat(0x6d7275, { metalness: 0.6, roughness: 0.5 }));
+        add(g, cyl(4, 4, 8, 8), dark(), 0, 122, 0);
+        for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, blade = add(g, boxg(6, 22, 1), mat(0xc8ccc8, { metalness: 0.5, roughness: 0.45 }), Math.cos(a) * 16, 122 + Math.sin(a) * 16, 5); blade.rotation.z = a - Math.PI / 2; }
+        add(g, boxg(2, 14, 22), mat(0x9a5a38), 0, 122, -16);
+      },
+      car(g, it) { vehicle(g, it.color, it.wreck); },
+      truck(g) {
+        const paint = mat(0x6d5b3a, { roughness: 0.55, metalness: 0.3 });
+        add(g, boxg(32, 28, 34), paint, 34, 23, 0); add(g, boxg(2, 11, 28), mat(0x1c2a30, { roughness: 0.2, metalness: 0.5 }), 50.5, 29, 0);
+        add(g, boxg(70, 6, 36), dark(), -18, 14, 0);
+        add(g, boxg(66, 24, 34), mat(0x6a7052, { map: tx.cloth }), -20, 29, 0);
+        for (const x of [-40, -18, 34]) for (const z of [-18, 18]) wheel(g, x, z, 10);
+        for (const z of [-10, 10]) beam(g, [52, 9, z], [62, 14, z * 1.5], 2, mat(0x3a3c3e, { metalness: 0.6 }));
+      },
+      moto(g) {
+        for (const x of [-12, 12]) { const t = add(g, new T.TorusGeometry(6.5, 2.2, 8, 16), mat(0x17161a), x, 8, 0); t.castShadow = true; }
+        beam(g, [-12, 8, 0], [0, 15, 0], 2, mat(0x8d3b2b, { metalness: 0.4 })); beam(g, [0, 15, 0], [12, 8, 0], 2, mat(0x8d3b2b, { metalness: 0.4 }));
+        add(g, boxg(13, 4, 5), mat(0x1d1712), -3, 18, 0); beam(g, [12, 8, 0], [9, 23, 0], 1.2, dark()); beam(g, [9, 23, -7], [9, 23, 7], 1, dark());
+      },
+      tires(g) { for (const [x, z, n] of [[0, 0, 3], [14, 5, 2]]) for (let i = 0; i < n; i++) add(g, new T.TorusGeometry(6, 2.6, 8, 14).rotateX(Math.PI / 2), mat(0x1b1a1d), x, 3 + i * 5, z); },
       fire(g, it) {
         for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; const s = add(g, new T.DodecahedronGeometry(4 + r() * 1.6), stone(), Math.cos(a) * 14, 2.5, Math.sin(a) * 14); s.rotation.set(r() * 3, r() * 3, 0); }
         for (const a of [0.3, 1.9, 4]) beam(g, [Math.cos(a) * 11, 2, Math.sin(a) * 11], [-Math.cos(a) * 3, 9, -Math.sin(a) * 3], 2.4, mat(0x33200f));
@@ -365,31 +474,48 @@ window.Camp3D = (() => {
       g.position.set(X(it.x), 0, Z(it.y));
       g.rotation.y = -it.a;
       ART[it.type](g, it);
-      if (L.has('shelter') && it.type === 'tent') { const tarp = add(g, boxg(34, 1.2, 46), mat(0x2f6682, { map: tx.cloth }), -18, 33, 0); tarp.rotation.z = 0.12; for (const z of [-21, 21]) add(g, cyl(1.2, 1.4, 32, 6), dark(), -34, 16, z); }
       scene.add(g);
     }
 
-    /* paliçada ou cerca */
+    /* muro de sucata (chapas, tábuas e carcaças) ou cerca de arame */
     if (L.defense) {
-      const rx = L.rx * 1.08, ry = L.ry * 1.1, wall = L.defense === 'wall', logs = [], tips = [];
-      const steps = Math.round(Math.PI * (rx + ry) / (wall ? 4.7 : 17));
-      let prev = null;
-      for (let i = 0; i <= steps; i++) {
-        const t = i / steps * TAU, x = L.cx + Math.cos(t) * rx, y = L.cy + Math.sin(t) * ry;
-        if (Math.abs(t - Math.PI) < 0.13 || CampArt.wetness(L, x, y) > -4 || (!wall && r() < 0.08)) { prev = null; continue; }
-        const h = wall ? 26 + r() * 8 : 15 + r() * 4, s = wall ? 4.4 + r() * 1.2 : 1.9, tone = new T.Color(wall ? 0xd2a878 : 0x9a7652).multiplyScalar(0.75 + r() * 0.5);
-        logs.push([X(x), h / 2, Z(y), s, h, s, r() * TAU, tone]);
-        if (wall) tips.push([X(x), h + 3, Z(y), s, 6, s, r() * TAU, new T.Color(0xb08a5c).multiplyScalar(0.8 + r() * 0.35)]);
-        else if (prev) for (const hy of [6, 12]) beam(scene, [X(prev[0]), hy + r() * 1.5, Z(prev[1])], [X(x), hy + r() * 1.5, Z(y)], 0.9, mat(0x80613f));
-        prev = [x, y];
+      const wall = L.defense === 'wall';
+      for (const [a, b] of L.edges) {
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / len, uy = (b[1] - a[1]) / len, angle = -Math.atan2(uy, ux);
+        const panel = (from, size, paint) => {
+          const x = a[0] + ux * (from + size / 2), y = a[1] + uy * (from + size / 2);
+          if (CampArt.wetness(L, x, y) > -4) return;
+          const g = new T.Group(); g.position.set(X(x), 0, Z(y)); g.rotation.y = angle; scene.add(g);
+          paint(g, size);
+        };
+        for (let d = 0; d < len - 4;) {
+          const roll = r(), size = Math.min(len - d, wall ? (roll < 0.14 && len - d > 88 ? 88 : 30 + r() * 22) : 34);
+          if (wall && size === 88) panel(d, size, g => ART.container(g, { tone: Math.floor(r() * 4), plain: true }));
+          else if (wall && roll < 0.24 && size > 34) panel(d, size, g => { vehicle(g, 0x8a4a30, true); add(g, boxg(size, 8, 6), wood(), 0, 30, 0); });
+          else if (wall) panel(d, size, (g, w) => {
+            const metal = r() < 0.6, height = 28 + r() * 10;
+            add(g, boxg(w - 1, height, 5), mat(metal ? [0xc9cdc9, 0xb58a70, 0x8fa6ae][Math.floor(r() * 3)] : 0xc19a70, { map: metal ? tx.rust : tx.wood, roughness: 0.75 }), 0, height / 2, 0);
+            for (const x of [-w / 2 + 2, w / 2 - 2]) add(g, cyl(2.6, 3, height + 8, 8), dark(), x, (height + 8) / 2, 0);
+            for (let x = -w / 2; x < w / 2; x += 9) beam(g, [x, height + 2, 0], [x + 5, height + 7, 0], 0.5, mat(0x55585c, { metalness: 0.7 }));
+          });
+          else panel(d, size, (g, w) => { add(g, cyl(2.2, 2.4, 20, 7), dark(), -w / 2, 10, 0); for (const y of [7, 12, 17]) beam(g, [-w / 2, y, 0], [w / 2, y, 0], 0.45, mat(0x7c7468, { metalness: 0.5 })); });
+          d += size;
+        }
       }
-      instances(cyl(0.92, 1, 1, 8), mat(0xffffff, { map: tx.logs }), logs);
-      instances(new T.ConeGeometry(0.92, 1, 8), mat(0xffffff), tips);
-      if (wall) for (const s of [-1, 1]) {
-        const g = new T.Group(); g.position.set(X(L.cx - rx), 0, Z(L.cy + s * ry * 0.135)); scene.add(g);
-        add(g, cyl(8, 9, 54, 10), mat(0x6e5034, { map: tx.logs }), 0, 27, 0);
-        const leaf = add(g, boxg(42, 34, 4), wood(), -20, 18, s * 5); leaf.rotation.y = s * 0.5;
+      const gx = L.cx - L.rx * 1.05;                              // portão: duas folhas de chapa entreabertas
+      for (const s of [-1, 1]) {
+        const g = new T.Group(); g.position.set(X(gx), 0, Z(L.cy + s * 36)); scene.add(g);
+        add(g, cyl(5, 6, wall ? 48 : 30, 10), mat(0x6e5034, { map: tx.logs }), 0, wall ? 24 : 15, 0);
+        const leaf = add(g, boxg(34, wall ? 32 : 18, 3), wall ? mat(0xb9bcb8, { map: tx.rust, roughness: 0.7 }) : wood(), -15, wall ? 17 : 10, -s * 6);
+        leaf.rotation.y = -s * 0.45;
       }
+    }
+    /* fiação entre a fonte de energia e as construções */
+    const source = L.items.find(i => i.type === 'generator' || i.type === 'solar' || i.type === 'windmill');
+    if (source) for (const it of L.items.filter(i => i.type === 'building' || i.type === 'container')) {
+      const mx = (source.x + it.x) / 2, my = (source.y + it.y) / 2, high = it.tall || 32;
+      beam(scene, [X(source.x), 42, Z(source.y)], [X(mx), 34, Z(my)], 0.45, mat(0x14120f));
+      beam(scene, [X(mx), 34, Z(my)], [X(it.x), high, Z(it.y)], 0.45, mat(0x14120f));
     }
     if (L.has('traps')) for (let i = 0; i < 9; i++) {
       const t = r() * TAU, x = L.cx + Math.cos(t) * L.rx * 1.19, y = L.cy + Math.sin(t) * L.ry * 1.21;

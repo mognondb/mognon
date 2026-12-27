@@ -21,18 +21,31 @@ const Camp = (() => {
     craft: { name: 'Oficina e consertos', parts: 1, text: '+1 material por dia' }
   };
   const WATER = { river: { name: 'Rio', water: 3 }, spring: { name: 'Nascente', water: 2 }, well: { name: 'Poço', built: 'well' }, rain: { name: 'Chuva', built: 'rain' }, none: { name: 'Nenhuma por perto' } };
-  const SHELTER = { tents: 'Barracas', cabins: 'Cabanas de madeira', house: 'Casarão abandonado' };
-  const DEFENSE = { none: 'Nenhuma', fence: 'Cerca improvisada', wall: 'Paliçada' };
+  /* O que já existia e o grupo ocupou. */
+  const BASES = {
+    chacara: { name: 'Chácara', text: 'Casa sede, galpão, pomar e a piscina virando cisterna.' },
+    rancho: { name: 'Rancho', text: 'Casa, celeiro grande, silo e curral.' },
+    vila: { name: 'Grupo de casas', text: 'Algumas casas vizinhas cercadas num só terreno.' },
+    escola: { name: 'Escola rural', text: 'Salas viram dormitórios e a quadra, área comum.' },
+    posto: { name: 'Posto de estrada', text: 'Loja, cobertura das bombas e borracharia.' }
+  };
+  const ENERGY = { generator: 'Gerador a combustível', solar: 'Painéis solares', wind: 'Cata-vento' };
+  const VEHICLES = {
+    none: { name: 'Nenhum', fuel: 0 }, moto: { name: 'Motos', fuel: 1, loot: 0.7 },
+    car: { name: 'Caminhonete', fuel: 2, loot: 1.2 }, truck: { name: 'Caminhão e caminhonete', fuel: 4, loot: 1.8 }
+  };
+  const DEFENSE = { none: 'Nenhuma', fence: 'Cerca de arame', wall: 'Muro de sucata e chapas' };
   const ROLES = ['Caça', 'Medicina', 'Mecânica', 'Cultivo', 'Vigia', 'Batedor', 'Cozinha', 'Construção', 'Sem função'];
   const HEALTH = ['Saudável', 'Ferido', 'Doente', 'Morto'];
   const STRUCTURES = {
-    shelter: { name: 'Abrigos reforçados', cost: 8, stamp: 'camp', text: 'O moral não cai com o mau tempo.' },
+    shelter: { name: 'Reforço das construções', cost: 8, stamp: 'camp', text: 'O moral não cai com o mau tempo.' },
+    solar: { name: 'Painéis solares', cost: 14, stamp: 'square', text: 'Energia sem gastar combustível.' },
     garden: { name: 'Horta', cost: 6, stamp: 'tree', text: '+2 comida por dia.' },
     traps: { name: 'Armadilhas', cost: 4, stamp: 'barricade', text: '+1 comida por dia.' },
     rain: { name: 'Coletor de chuva', cost: 5, stamp: 'chest', text: 'Metade dos dias, +4 água.' },
     well: { name: 'Poço', cost: 14, stamp: 'ring', text: '+3 água por dia.' },
     infirmary: { name: 'Enfermaria', cost: 10, stamp: 'bed', text: 'Feridos e doentes se recuperam mais rápido.' },
-    palisade: { name: 'Paliçada', cost: 16, stamp: 'barricade', text: 'Evita ataques noturnos.' },
+    palisade: { name: 'Muro reforçado', cost: 16, stamp: 'barricade', text: 'Evita ataques noturnos.' },
     tower: { name: 'Torre de vigia', cost: 9, stamp: 'tower', text: 'Avisa da chegada de estranhos.' }
   };
   const TARGETS = {
@@ -51,16 +64,16 @@ const Camp = (() => {
   const pick = list => list[Math.floor(Math.random() * list.length)];
 
   const startBuilt = a => [a.income.includes('farm') && 'garden', WATER[a.water]?.built, a.defense === 'wall' && 'palisade'].filter(Boolean);
-  const DEFAULTS = { name: 'Refúgio', size: 'medium', place: 'Mata fechada', travel: 2, people: 10, income: ['hunt'], water: 'river', shelter: 'tents', defense: 'fence' };
+  const DEFAULTS = { name: 'Refúgio', size: 'medium', place: 'Mata fechada', travel: 2, people: 10, income: ['farm'], water: 'well', base: 'chacara', energy: ['generator'], vehicle: 'car', defense: 'wall' };
 
   function create(answers) {
     const a = { ...DEFAULTS, ...answers }, { name, place, travel, people } = a;
     const names = [...NAMES].sort(() => Math.random() - 0.5).slice(0, people);
     return {
       name, place, travel, day: 1, morale: 70, built: startBuilt(a), trips: [], mapId: null, previous: null,
-      size: a.size, income: a.income, water: a.water, shelter: a.shelter, defense: a.defense,
+      size: a.size, income: a.income, water: a.water, base: a.base, energy: a.energy, vehicle: a.vehicle, defense: a.defense,
       people: names.map((n, i) => ({ id: Store.uid(), name: n, role: ROLES[i % (ROLES.length - 1)], health: HEALTH[0] })),
-      stock: { food: people * 7, water: people * 6, meds: 3, ammo: 20, fuel: 4, parts: 12 },
+      stock: { food: people * 7, water: people * 6, meds: 3, ammo: 20, fuel: 16, parts: 12 },
       log: ['Dia 1: o grupo se estabeleceu no acampamento.']
     };
   }
@@ -87,7 +100,7 @@ const Camp = (() => {
     c => { if (c.built.includes('palisade')) return 'Algo rondou a paliçada durante a noite e foi embora.'; const n = Math.min(c.stock.ammo, int([2, 8])); c.stock.ammo -= n; c.morale -= 8; return `Ataque noturno. Gastaram ${n} de munição.`; },
     c => c.built.includes('tower') ? 'A torre avistou fumaça ao longe. Há mais alguém por perto?' : 'Um estranho ferido apareceu pedindo abrigo.',
     () => 'O rádio chiou uma voz por alguns segundos e sumiu.',
-    c => { if (c.built.includes('shelter')) return 'Temporal durante a noite, mas os abrigos aguentaram.'; c.morale -= 6; return 'Um temporal derrubou barracas. O moral caiu.'; }
+    c => { if (c.built.includes('shelter')) return 'Temporal durante a noite, mas os reforços aguentaram.'; c.morale -= 6; return 'Um temporal arrancou chapas dos telhados. O moral caiu.'; }
   ];
 
   function passDay(c) {
@@ -102,6 +115,12 @@ const Camp = (() => {
       c.stock[k] += Math.floor(rate) + (Math.random() < rate % 1 ? 1 : 0);
     }
     let hungry = false;
+    const energy = c.energy || [];
+    if (energy.includes('solar') || energy.includes('wind') || c.built.includes('solar')) c.morale += 1;
+    else if (energy.includes('generator')) {
+      if (c.stock.fuel > 0) { c.stock.fuel--; c.morale += 1; }
+      else { c.morale -= 3; note(c, 'O gerador parou: acabou o combustível.'); }
+    }
     for (const k of ['food', 'water']) {
       if (c.stock[k] < eaters) { hungry = true; note(c, `${STOCK[k]} não deu para todos.`); c.morale -= k === 'water' ? 15 : 10; c.stock[k] = 0; }
       else c.stock[k] -= eaters;
@@ -123,12 +142,20 @@ const Camp = (() => {
     return c;
   }
 
+  /* Com veículo e combustível a viagem encurta. */
+  function plan(c) {
+    const v = VEHICLES[c.vehicle] || VEHICLES.none, fuel = v.fuel * c.travel;
+    const drive = fuel > 0 && c.stock.fuel >= fuel;
+    return { drive, fuel: drive ? fuel : 0, days: drive ? c.travel + 1 : c.travel * 2 + 1, loot: drive ? v.loot : 1 };
+  }
+
   function send(c, { target, type, members }) {
-    const days = c.travel * 2 + 1, need = members.length * days;
+    const { days, fuel, loot } = plan(c), need = members.length * days;
+    c.stock.fuel -= fuel;
     const food = Math.min(c.stock.food, need), water = Math.min(c.stock.water, need);
     c.stock.food -= food; c.stock.water -= water;
-    c.trips.push({ id: Store.uid(), target, type, members, days, left: days, short: food < need || water < need });
-    note(c, `Expedição partiu para ${target} (${days} dias, levando ${food} comida e ${water} água).`);
+    c.trips.push({ id: Store.uid(), target, type, members, days, left: days, loot, short: food < need || water < need });
+    note(c, `Expedição partiu para ${target} (${days} dias, levando ${food} comida e ${water} água${fuel ? `, usando ${fuel} de combustível` : ''}).`);
     c.previous = null;
   }
   function comeBack(c, trip, loot) {
@@ -136,7 +163,7 @@ const Camp = (() => {
     if (!loot) return note(c, `A expedição de ${trip.target} voltou. Resultado decidido na mesa.`);
     const found = [];
     for (const [k, range] of Object.entries(TARGETS[trip.type] || TARGETS.Outro)) {
-      const n = int(range);
+      const n = Math.round(int(range) * (trip.loot || 1));
       if (n) { c.stock[k] += n; found.push(`${n} ${STOCK[k].toLowerCase()}`); }
     }
     const hurt = [];
@@ -168,10 +195,11 @@ const Camp = (() => {
     const options = (list, value) => list.map(v => el('option', { value: v, textContent: v, selected: v === value }));
     const step = (title, ...kids) => el('fieldset', {}, el('legend', { textContent: title }), ...kids.filter(Boolean));
     const c = world.camp;
+    if (c && !c.base) Object.assign(c, { base: 'chacara', energy: ['generator'], vehicle: 'car' });   // acampamentos antigos
 
     if (!c || ctx.editing) {
       const a = { ...DEFAULTS, ...c, people: c ? living(c).length : DEFAULTS.people };
-      a.income = [...a.income];
+      a.income = [...a.income]; a.energy = [...(a.energy || [])];
       const radios = (key, list) => el('div', { className: 'chips' }, ...Object.entries(list).map(([id, v]) => {
         const input = el('input', { type: 'radio', name: key, checked: a[key] === id, value: id });
         input.onchange = () => { a[key] = id; if (key === 'size' && !c) { a.people = SIZES[id].people; people.value = a.people; } };
@@ -196,7 +224,13 @@ const Camp = (() => {
         step('Localização', field('Onde fica', place), hint, field('Dias de caminhada até a civilização', travel)),
         step('Fonte de renda (até duas)', incomes),
         step('De onde vem a água', radios('water', WATER)),
-        step('Moradia e defesa', radios('shelter', SHELTER), el('span', { textContent: 'Defesa' }), radios('defense', DEFENSE)),
+        step('O que o grupo ocupou', radios('base', BASES), el('small', { textContent: Object.values(BASES).map(b => `${b.name}: ${b.text}`).join(' ') })),
+        step('Energia', el('div', { className: 'chips' }, ...Object.entries(ENERGY).map(([id, text]) => {
+          const input = el('input', { type: 'checkbox', checked: a.energy.includes(id), value: id });
+          input.onchange = () => { a.energy = input.checked ? [...a.energy, id] : a.energy.filter(x => x !== id); };
+          return el('label', { className: 'chip' }, input, text);
+        }))),
+        step('Veículos e defesa', radios('vehicle', VEHICLES), el('span', { textContent: 'Defesa' }), radios('defense', DEFENSE)),
         el('div', { className: 'row' }, el('button', { type: 'button', textContent: 'Voltar', onclick: () => { if (c) { ctx.editing = false; show(ctx); } else close(); } }),
           el('button', { type: 'submit', className: 'on', textContent: c ? 'Salvar e redesenhar o mapa' : 'Criar acampamento e mapa' })));
       form.onsubmit = e => {
@@ -213,13 +247,13 @@ const Camp = (() => {
         again();
       };
       return page(el('h1', { textContent: c ? `⛺ ${c.name}` : '⛺ Novo acampamento' }),
-        el('p', { className: 'hint', textContent: 'Um refúgio isolado. O que ele produz não sustenta todo mundo: cedo ou tarde alguém terá de sair.' }), form);
+        el('p', { className: 'hint', textContent: `${world.scenario?.years ? `${world.scenario.years} anos depois, ` : ''}um grupo se instalou em construções que já existiam, longe de tudo. O que produzem não sustenta todo mundo: cedo ou tarde alguém terá de sair.` }), form);
     }
 
     /* resumo e alertas */
     const stat = (label, value, warn) => el('div', { className: warn ? 'stat warn' : 'stat' }, el('b', { textContent: value }), el('span', { textContent: label }));
     const lasts = k => { const d = daysLeft(c, k); return d === Infinity ? '∞' : `${d} d`; };
-    const trip = c.travel * 2 + 1;
+    const trip = plan(c).days;
     const alerts = [];
     for (const k of ['food', 'water']) {
       const d = daysLeft(c, k);
@@ -268,7 +302,7 @@ const Camp = (() => {
       ...c.trips.map(t => el('div', { className: 'build' },
         el('div', {}, el('b', { textContent: t.target }), el('small', { textContent: `${t.members.map(id => c.people.find(p => p.id === id)?.name).join(', ')} · volta em ${t.left} dia(s)` })),
         el('button', { textContent: 'Voltou (decidido na mesa)', onclick: () => { comeBack(c, t, false); c.previous = null; again(); } }))),
-      el('p', { className: 'hint', textContent: `Ida, busca e volta: ${trip} dias. Cada pessoa leva 1 comida e 1 água por dia.` }),
+      el('p', { className: 'hint', textContent: `Ida, busca e volta: ${trip} dias${plan(c).drive ? ` de ${VEHICLES[c.vehicle].name.toLowerCase()} (${plan(c).fuel} de combustível)` : ' a pé'}. Cada pessoa leva 1 comida e 1 água por dia.` }),
       field('Para onde', target), list, field('O que há lá', type),
       el('div', { className: 'chips' }, ...checks), problem,
       el('button', { textContent: 'Enviar expedição', onclick: () => {
@@ -282,7 +316,7 @@ const Camp = (() => {
       el('h1', { textContent: `⛺ ${c.name}` }),
       el('p', { className: 'hint', textContent: [`${SIZES[c.size]?.name || 'Médio'}`, c.place, `${c.travel} dia(s) da civilização`,
         `Renda: ${(c.income || []).map(id => INCOME[id]?.name).join(' e ') || 'nenhuma'}`, `Água: ${WATER[c.water]?.name || '—'}`,
-        SHELTER[c.shelter], `Defesa: ${DEFENSE[c.defense] || '—'}`].filter(Boolean).join(' · ') }),
+        BASES[c.base]?.name, `Energia: ${(c.energy || []).map(id => ENERGY[id]).join(', ') || 'nenhuma'}`, `Veículos: ${VEHICLES[c.vehicle]?.name || 'Nenhum'}`, `Defesa: ${DEFENSE[c.defense] || '—'}`].filter(Boolean).join(' · ') }),
       el('div', { className: 'row start' },
         el('button', { textContent: 'Voltar ao mapa', onclick: close }),
         el('button', { textContent: 'Ver mapa do acampamento', onclick: () => ctx.openMap(c) }),

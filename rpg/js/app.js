@@ -348,7 +348,7 @@
       el, world, save: persist, makeMap,
       close: () => { Home.hide(); if (!map) open(world.camp?.mapId); else { mapList(); panel(); draw(); } },
       openMap: c => {
-        if (!campMap(c)?.scene) makeMap(c);
+        if (!campMap(c)?.scene?.base) makeMap(c);
         Home.hide(); open(c.mapId);
       },
       /* a estrutura construída aparece no mapa, em volta da fogueira */

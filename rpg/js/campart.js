@@ -21,98 +21,153 @@ const CampArt = (() => {
   });
 
   /* ---------- onde fica cada coisa ---------- */
+  /* O grupo ocupa uma propriedade que já existia: construções alinhadas, pátio, muro e portão. */
   function layout(map) {
     const o = map.scene, W = map.w * S, H = map.h * S, r = rng(o.seed);
-    const has = id => (o.built || []).includes(id), income = o.income || [];
-    const cx = W * 0.47, cy = H * 0.5, ry = Math.min(W / 2.7, H / 2.3) * 0.8, rx = ry * 1.28;
+    const has = id => (o.built || []).includes(id), income = o.income || [], energy = o.energy || [], base = o.base || 'chacara';
+    const cx = W * 0.47, cy = H * 0.5, ry = Math.min(W / 2.7, H / 2.3) * 0.82, rx = ry * 1.32, k = ry / 260;
     const at = (u, v) => [cx + u * rx, cy + v * ry];
-    const L = { o, W, H, cx, cy, rx, ry, has, taken: [], items: [], labels: [], paths: [], water: {} };
+    const L = { o, W, H, cx, cy, rx, ry, base, has, taken: [], items: [], labels: [], paths: [], water: {} };
 
     const free = (x, y, rad) => L.taken.every(t => Math.hypot(t.x - x, t.y - y) > t.r + rad);
-    const put = (type, [x, y], rad, extra = {}) => { const it = { type, x, y, r: rad, a: (r() - 0.5) * 0.5, ...extra }; L.items.push(it); L.taken.push(it); return it; };
+    const put = (type, [x, y], rad, extra = {}) => { const it = { type, x, y, r: rad, a: (r() - 0.5) * 0.08, ...extra }; L.items.push(it); L.taken.push(it); return it; };
     const label = (text, x, y) => L.labels.push({ text, x, y });
+    /* construção retangular: ocupa o terreno com vários círculos */
+    const building = ([x, y], w, h, extra = {}) => {
+      const it = { type: 'building', x, y, w, h, r: Math.max(w, h) / 2, a: (r() - 0.5) * 0.03, wall: 0xc9bc9d, roof: 'tile', tall: 40, ...extra };
+      L.items.push(it);
+      const along = w >= h, len = along ? w : h, rad = Math.min(w, h) * 0.6, n = Math.max(1, Math.ceil(len / rad / 1.2));
+      for (let i = 0; i < n; i++) { const d = n === 1 ? 0 : (i / (n - 1) - 0.5) * (len - rad); L.taken.push({ x: x + (along ? d : 0), y: y + (along ? 0 : d), r: rad }); }
+      if (it.label) label(it.label, x, y - h / 2 - it.tall * 0.55 - 30);
+      return it;
+    };
 
     /* água */
-    const riverX = Math.min(W - 70, cx + rx + 85);
+    const riverX = Math.min(W - 60, cx + rx * 1.06 + 74);
     if (o.water === 'river') {
-      L.water.river = Array.from({ length: 25 }, (_, i) => [riverX + Math.sin(i * 0.55 + r()) * 26 + (r() - 0.5) * 16, -30 + i * (H + 60) / 24]);
+      L.water.river = Array.from({ length: 25 }, (_, i) => [riverX + Math.sin(i * 0.55 + r()) * 20 + (r() - 0.5) * 12, -30 + i * (H + 60) / 24]);
       label('Rio', riverX + 4, 40);
     } else if (o.water === 'spring') {
-      const [x, y] = at(0.86, -0.62);
-      L.water.pond = [x, y, 40]; label('Nascente', x, y - 54);
+      const [x, y] = at(0.86, -0.82);
+      L.water.pond = [x, y, 36 * k]; label('Nascente', x, y - 50);
     }
-    if (o.place === 'Praia afastada') L.water.beach = H - 105;
-    if (o.place === 'Ilha') L.water.island = [Math.min(W / 2 - 24, rx + 120), Math.min(H / 2 - 20, ry + 95)];
+    if (o.place === 'Praia afastada') L.water.beach = H - 92;
+    if (o.place === 'Ilha') L.water.island = [Math.min(W / 2 - 14, rx * 1.4), Math.min(H / 2 - 12, ry * 1.4)];
 
-    /* saída */
+    /* acesso: estrada de terra até o portão, a oeste */
     if (o.place !== 'Ilha') {
-      L.paths.push({ pts: wander([-20, cy + (r() - 0.5) * 120], [cx - rx * 0.8, cy], 9, 34, r), w: 15 });
-      L.paths.push({ pts: [[cx - rx * 0.8, cy], [cx, cy]], w: 16 });
-      label('Trilha', 46, L.paths[0].pts[0][1] - 30);
+      L.paths.push({ pts: [...wander([-20, cy + (r() - 0.5) * 90], [cx - rx * 1.05, cy], 6, 26, r), [cx - rx * 0.6, cy], [cx, cy]], w: 19 });
+      label('Estrada', 50, L.paths[0].pts[0][1] - 32);
     } else {
       const edge = cx - (L.water.island[0] - 34);
-      L.paths.push({ pts: wander([edge, cy], [cx, cy], 7, 24, r), w: 14 });
+      L.paths.push({ pts: [[edge, cy], [cx - rx * 0.6, cy], [cx, cy]], w: 16 });
       put('dock', [edge - 30, cy], 30, { a: 0 }); put('boat', [edge - 62, cy + 26], 18, { a: 0.2 });
       label('Atracadouro', edge - 6, cy - 34);
     }
 
-    put('fire', at(0, 0), 52);
-    label('Fogueira', cx, cy + 50);
-
-    /* água artificial e renda */
-    if (o.water === 'well' || has('well')) { const p = at(0.3, -0.08); put('well', p, 26); label('Poço', p[0], p[1] + 38); }
-    if (o.water === 'rain' || has('rain')) { const p = at(0.27, 0.27); put('rain', p, 34); label('Coletores de chuva', p[0], p[1] + 38); }
-    if (income.includes('farm') || has('garden')) {
-      const p = at(0.46, 0.5), w = rx * 0.55, h = ry * 0.42;
-      put('farm', p, Math.min(w, h) * 0.62, { w, h, a: -0.05 }); label('Horta', p[0], p[1] + h / 2 + 18);
+    /* a propriedade que foi ocupada */
+    const metal = { roof: 'metal', wall: 0x8f7a62 };
+    if (base === 'chacara') {
+      building(at(-0.12, -0.6), rx * 0.66, ry * 0.36, { label: 'Casa sede', porch: true, chimney: true, wall: 0xd8cbaa });
+      building(at(0.6, -0.56), rx * 0.42, ry * 0.4, { ...metal, label: 'Galpão', barn: true, tall: 46 });
+      put('pool', at(-0.72, -0.5), 46 * k, { a: 0 }); label('Piscina (cisterna)', ...at(-0.72, -0.78));
+      put('orchard', at(0.5, 0.55), 54 * k, { a: 0 });
+    } else if (base === 'rancho') {
+      building(at(-0.55, -0.58), rx * 0.44, ry * 0.32, { label: 'Casa do rancho', porch: true, chimney: true });
+      building(at(0.18, -0.57), rx * 0.62, ry * 0.46, { label: 'Celeiro', barn: true, roof: 'metal', wall: 0x8c4a38, tall: 52 });
+      put('silo', at(0.72, -0.62), 32 * k, { a: 0 }); label('Silo', ...at(0.72, -0.9));
+      put('corral', at(0.55, 0.52), 62 * k, { a: 0 }); label('Curral', ...at(0.55, 0.84));
+    } else if (base === 'vila') {
+      const walls = [0xd8cbaa, 0xbfa98a, 0xa9b4b0, 0xc8a08a, 0xcfc6ae];
+      [[-0.66, -0.57], [-0.12, -0.6], [0.42, -0.57], [-0.5, 0.6], [0.08, 0.62]].slice(0, o.size === 'small' ? 3 : 5).forEach((p, i) =>
+        building(at(...p), rx * 0.36, ry * 0.32, { wall: walls[i], roof: ['tile', 'shingle', 'metal'][i % 3], chimney: i % 2 === 0, porch: i === 1, label: i === 1 ? 'Casa comum' : '' }));
+    } else if (base === 'escola') {
+      building(at(0, -0.66), rx * 1.3, ry * 0.3, { label: 'Escola', wall: 0xd9c690, school: true });
+      building(at(-0.74, -0.34), rx * 0.26, ry * 0.3, { wall: 0xd9c690 });
+      building(at(0.74, -0.34), rx * 0.26, ry * 0.3, { wall: 0xd9c690 });
+      put('court', at(0.5, 0.52), 62 * k, { a: 0 }); label('Quadra', ...at(0.5, 0.86));
+    } else {
+      building(at(-0.35, -0.62), rx * 0.54, ry * 0.3, { label: 'Loja (moradia)', roof: 'flat', wall: 0xcfc8b4, shop: true, tall: 34 });
+      put('canopy', at(0.34, -0.52), 70 * k, { a: 0 }); label('Antigas bombas', ...at(0.34, -0.9));
+      building(at(0.76, -0.56), rx * 0.3, ry * 0.3, { ...metal, label: 'Borracharia', barn: true });
     }
-    if (income.includes('craft')) { const p = at(0.6, -0.4); put('shed', p, 48, { a: 0.06 }); label('Oficina', p[0], p[1] - 66); }
-    if (income.includes('trade')) { const p = at(-0.74, -0.14); put('stall', p, 34); label('Trocas', p[0], p[1] - 36); }
-    if (income.includes('hunt')) { const p = at(-0.55, 0.52); put('smoker', p, 34); label('Defumador', p[0], p[1] + 42); }
-    if (income.includes('gather')) { const p = at(-0.8, 0.24); put('baskets', p, 22); label('Coleta', p[0], p[1] + 30); }
-    if (has('infirmary')) { const p = at(-0.2, 0.34); put('infirmary', p, 36); label('Enfermaria', p[0], p[1] + 44); }
-    if (has('tower')) { const p = at(-0.9, -0.36); put('tower', p, 30, { a: 0 }); label('Torre', p[0], p[1] - 74); }
+
+    put('fire', at(-0.06, 0.04), 40 * k);
+    label('Pátio', cx - 0.06 * rx, cy + 0.04 * ry + 50);
+
+    /* água, renda e melhorias */
+    if (o.water === 'well' || has('well')) { const p = at(0.22, -0.1); put('well', p, 24); label('Poço', p[0], p[1] + 38); }
+    if (o.water === 'rain' || has('rain')) { const p = at(0.24, 0.2); put('rain', p, 32); label('Coleta de chuva', p[0], p[1] + 38); }
+    if (o.water !== 'none') put('tank', at(-0.42, -0.34), 24 * k, { a: 0 });
+    if (income.includes('farm') || has('garden')) {
+      const p = base === 'escola' ? at(-0.45, 0.62) : base === 'rancho' || base === 'chacara' ? at(0.06, 0.62) : at(0.55, 0.45), w = rx * 0.46, h = ry * 0.36;
+      put('farm', p, Math.min(w, h) * 0.62, { w, h, a: 0 }); label('Horta', p[0], p[1] + h / 2 + 18);
+      for (const dx of [-0.34, 0.34]) L.taken.push({ x: p[0] + dx * w, y: p[1], r: h * 0.55 });
+    }
+    if (income.includes('craft')) { const p = at(0.56, -0.14); put('shed', p, 46 * k, { a: 0 }); label('Oficina', p[0], p[1] - 62); }
+    if (income.includes('trade')) { const p = base === 'escola' ? at(-0.34, -0.24) : at(-0.78, -0.2); put('stall', p, 32); label('Trocas', p[0], p[1] - 40); }
+    if (income.includes('hunt')) { const p = at(-0.2, 0.36); put('smoker', p, 32); label('Defumador', p[0], p[1] + 42); }
+    if (income.includes('gather')) { const p = at(-0.44, 0.24); put('baskets', p, 20); label('Coleta', p[0], p[1] + 30); }
+    if (has('infirmary')) { const p = [[0.14, 0.34], [-0.25, 0.3], [0.3, 0.14], [0.55, 0.16], [-0.45, -0.1]].map(q => at(...q)).find(q => free(q[0], q[1], 30 * k)) || at(0.14, 0.34); building(p, rx * 0.22, ry * 0.2, { wall: 0xe6e0cc, roof: 'metal', cross: true, tall: 28 }); label('Enfermaria', p[0], p[1] + 44); }
+    if (has('tower')) { const p = at(-0.9, -0.82); put('tower', p, 28, { a: 0 }); label('Torre de vigia', p[0], p[1] - 74); }
     if (income.includes('fish')) {
       let p;
-      if (L.water.river) p = [riverX - 34, cy + ry * 0.45];
-      else if (L.water.beach) p = [cx - rx * 0.25, L.water.beach + 66];
+      if (L.water.river) p = [riverX - 30, cy + ry * 0.45];
+      else if (L.water.beach) p = [cx - rx * 0.25, L.water.beach + 58];
       else if (L.water.island) p = [cx + L.water.island[0] - 6, cy];
-      else { p = at(0.9, 0.35); L.water.fish = [p[0] + 34, p[1], 46]; }
+      else { p = at(0.94, 0.3); L.water.fish = [p[0] + 34, p[1], 40]; }
       const vertical = !!L.water.beach;
       L.items.push({ type: 'dock', x: p[0], y: p[1], a: vertical ? Math.PI / 2 : 0 });
       L.items.push({ type: 'boat', x: p[0] + (vertical ? 30 : 26), y: p[1] + (vertical ? 14 : 34), a: vertical ? 1.4 : 1.7 });
       label('Pesca', p[0], p[1] - 34);
     }
 
-    /* moradia */
-    const count = { small: [3, 2], medium: [5, 4], large: [8, 6] }[o.size] || [5, 4];
-    const spots = [[-0.5, -0.45], [0, -0.68], [0.42, -0.6], [-0.4, 0.62], [0.05, 0.7], [-0.72, -0.5], [0.72, -0.05], [-0.28, -0.24], [0.68, 0.18], [0.3, -0.34], [-0.55, 0.2]];
-    let houses = [];
-    if (o.shelter === 'house') {
-      const p = at(-0.22, -0.5), w = rx * 0.92, h = ry * 0.46;
-      const house = { type: 'house', x: p[0], y: p[1], w, h, a: 0.03, beds: count[0] };
-      L.items.push(house); houses = [house];
-      for (const dx of [-0.3, 0, 0.3]) L.taken.push({ x: p[0] + dx * w, y: p[1], r: h * 0.62 });
-      label('Casarão', p[0], p[1] - h / 2 - 62);
-    } else {
-      const cabins = o.shelter === 'cabins';
-      for (const s of spots) {
-        if (houses.length >= (cabins ? count[1] : count[0])) break;
-        const p = at(...s), rad = cabins ? 46 : 32;
-        if (free(p[0], p[1], rad * 0.8)) houses.push(put(cabins ? 'cabin' : 'tent', p, rad, { a: Math.atan2(cy - p[1], cx - p[0]) + (r() - 0.5) * 0.5, tone: Math.floor(r() * 5) }));
-      }
+    /* energia */
+    if (energy.includes('generator')) { const p = at(0.84, -0.26); put('generator', p, 30 * k, { a: 0 }); label('Gerador', p[0], p[1] + 40); }
+    if (energy.includes('solar') || has('solar')) { const p = at(0.82, 0.24); put('solar', p, 40 * k, { a: 0 }); label('Painéis solares', p[0], p[1] + 46); }
+    if (energy.includes('wind')) { const p = at(-0.92, 0.78); put('windmill', p, 24, { a: 0 }); label('Cata-vento', p[0], p[1] - 92); }
+    L.powered = energy.length > 0 || has('solar');
+
+    /* veículos estacionados perto do portão; carcaças abandonadas na estrada */
+    if (o.vehicle && o.vehicle !== 'none') {
+      const p = at(-0.68, 0.28);
+      if (o.vehicle === 'moto') { put('moto', p, 16, { a: -0.2 }); put('moto', [p[0] + 34, p[1] + 8], 16, { a: 0.15 }); }
+      else put('car', p, 34, { a: -0.12, color: 0x4f6b58 });
+      if (o.vehicle === 'truck') put('truck', at(-0.6, 0.45), 50 * k, { a: 0.06 });
+      label('Veículos', p[0], p[1] - 34);
     }
-    /* trilhas gastas entre a fogueira e cada lugar */
-    for (const it of L.items) if (!['fire', 'dock', 'boat', 'tower'].includes(it.type)) {
-      L.paths.push({ pts: wander([cx, cy], [it.x, it.y + (it.type === 'house' ? it.h / 2 : 0)], 5, 22, r), w: 8 });
+    if (o.place !== 'Ilha') for (let i = 0; i < 2; i++) {
+      const x = 40 + i * 70 + r() * 20, y = cy + (i ? 58 : -66);
+      if (x < cx - rx * 1.1 - 20) put('car', [x, y], 30, { a: r() * 1.4 - 0.7, wreck: true, color: [0x8a4a30, 0x6f7270][i] });
+    }
+
+    /* casas anexas e contêineres para quem não cabe na construção principal */
+    const annexes = { small: 0, medium: 2, large: 5 }[o.size] ?? 2;
+    for (const p of [[-0.42, 0.66], [0.04, 0.68], [0.8, -0.04], [-0.76, 0.68], [0.82, 0.62], [0.42, -0.2], [-0.45, -0.22]]) {
+      if (L.items.filter(i => i.annex).length >= annexes) break;
+      const [x, y] = at(...p);
+      if (!free(x, y, 34 * k)) continue;
+      const n = L.items.filter(i => i.annex).length;
+      if (n % 2) put('container', [x, y], 40 * k, { annex: true, tone: n, a: (r() - 0.5) * 0.12 });
+      else building([x, y], rx * 0.24, ry * 0.22, { annex: true, roof: n ? 'metal' : 'shingle', wall: 0xbfa98a, tall: 30 });
+    }
+
+    /* trilhas gastas do pátio até cada lugar */
+    const hub = [cx - 0.06 * rx, cy + 0.04 * ry];
+    for (const it of L.items) if (['building', 'shed', 'well', 'corral', 'generator', 'farm', 'container'].includes(it.type)) {
+      L.paths.push({ pts: wander(hub, [it.x, it.y + (it.h ? it.h / 2 : 0)], 4, 14, r), w: 8 });
     }
     /* miudezas */
-    for (let i = 0, tries = 0; i < 14 && tries < 300; tries++) {
-      const p = at((r() - 0.5) * 1.6, (r() - 0.5) * 1.6), type = ['crate', 'crate', 'barrel', 'logs', 'stump', 'clothes'][Math.floor(r() * 6)];
+    for (let i = 0, tries = 0; i < 16 && tries < 400; tries++) {
+      const p = at((r() - 0.5) * 1.8, (r() - 0.5) * 1.8), type = ['crate', 'barrel', 'barrel', 'logs', 'tires', 'clothes'][Math.floor(r() * 6)];
       const rad = type === 'clothes' ? 30 : 13;
-      if (free(p[0], p[1], rad) && toLine(p[0], p[1], L.paths[0].pts) > 24) { put(type, p, rad, { a: r() * TAU }); i++; }
+      if (free(p[0], p[1], rad) && toLine(p[0], p[1], L.paths[0].pts) > 30) { put(type, p, rad, { a: type === 'clothes' ? 0 : r() * TAU }); i++; }
     }
+
+    /* perímetro: retângulo com portão a oeste */
     L.defense = o.defense === 'wall' || has('palisade') ? 'wall' : o.defense === 'fence' ? 'fence' : null;
+    const x0 = cx - rx * 1.05, x1 = cx + rx * 1.05, y0 = cy - ry * 1.07, y1 = cy + ry * 1.07;
+    L.edges = [[[x0, cy - 34], [x0, y0]], [[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, cy + 34]]];
     return L;
   }
 
@@ -126,7 +181,7 @@ const CampArt = (() => {
     if (w.island) d = Math.max(d, (Math.hypot((x - L.cx) / w.island[0], (y - L.cy) / w.island[1]) - 0.96 + (fbm(x / 90, y / 90, 91) - 0.5) * 0.18) * Math.min(...w.island));
     return d;
   }
-  const inClearing = (L, x, y) => Math.hypot((x - L.cx) / L.rx, (y - L.cy) / L.ry) + (fbm(x / 80, y / 80, L.o.seed % 97) - 0.5) * 0.42;
+  const inClearing = (L, x, y) => Math.pow(Math.abs((x - L.cx) / L.rx) ** 5 + Math.abs((y - L.cy) / L.ry) ** 5, 0.2) + (fbm(x / 80, y / 80, L.o.seed % 97) - 0.5) * 0.3;
 
   function ground(ctx, L) {
     const step = 2, w = Math.ceil(L.W / step), h = Math.ceil(L.H / step), seed = L.o.seed % 991;
@@ -201,6 +256,7 @@ const CampArt = (() => {
     const r = rng(L.o.seed + 17), trees = [], rocky = L.o.place === 'Serra' || L.o.place === 'Alto de um morro';
     for (let y = -10; y < L.H + 30; y += 25) for (let x = -10; x < L.W + 30; x += 25) {
       const px = x + (r() - 0.5) * 24, py = y + (r() - 0.5) * 24, size = 17 + r() * 13, v = r() < 0.04 ? 4 : Math.floor(r() * 4), skip = r();
+      if (Math.abs(px - L.cx) < L.rx * 1.05 + size && Math.abs(py - L.cy) < L.ry * 1.07 + size) continue;
       if (inClearing(L, px, py) < 1.14 + size / 400 || wetness(L, px, py) > -size * 0.8) continue;
       if (L.water.beach && py > L.water.beach - size * 0.6) continue;
       if (L.paths.some(p => toLine(px, py, p.pts) < p.w + size * 0.45)) continue;
@@ -249,38 +305,10 @@ const CampArt = (() => {
   }
 
   const ART = {
-    tent(ctx, it) {
-      const color = [[126, 118, 80], [88, 104, 90], [150, 110, 72], [96, 100, 112], [164, 146, 108]][it.tone || 0], w = 52, h = 36;
-      for (const [x, y] of [[-w / 2 - 9, -h / 2 - 8], [w / 2 + 9, -h / 2 - 8], [-w / 2 - 9, h / 2 + 8], [w / 2 + 9, h / 2 + 8]]) { stick(ctx, x * 0.66, y * 0.66, x, y, 0.7, 'rgba(230,220,190,.55)'); disc(ctx, x, y, 1.6, '#4a3825'); }
-      shadow(ctx, it.a, w, h * 0.8, 13);
-      const t = k => `rgb(${color.map(v => Math.round(clamp(v * k, 0, 255)))})`, lit = Math.cos(it.a) >= 0;
-      poly(ctx, [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2 - 5, 0], [-w / 2 + 5, 0]], t(lit ? 1.2 : 0.75));
-      poly(ctx, [[-w / 2 + 5, 0], [w / 2 - 5, 0], [w / 2, h / 2], [-w / 2, h / 2]], t(lit ? 0.75 : 1.18));
-      poly(ctx, [[-w / 2, -h / 2], [-w / 2 + 5, 0], [-w / 2, h / 2]], t(0.9));
-      poly(ctx, [[w / 2, -h / 2], [w / 2, h / 2], [w / 2 - 5, 0]], '#2a2118');               // entrada, virada para a fogueira
-      stick(ctx, -w / 2 + 5, 0, w / 2 - 5, 0, 1.6, t(1.35));
-      for (const x of [-12, 4]) stick(ctx, x, -h / 2 + 2, x + 3, h / 2 - 2, 0.8, 'rgba(20,14,8,.22)');
-    },
-    cabin(ctx, it, L, r) {
-      shadow(ctx, it.a, 74, 58, 22);
-      box(ctx, -37, -29, 74, 58, '#3d2b1c');
-      gable(ctx, it.a, 70, 54, [134, 96, 62], 6, r);
-      box(ctx, -22, -20, 9, 9, '#77736a'); box(ctx, -20, -18, 5, 5, '#211b14', null);
-      box(ctx, 37, -8, 9, 16, '#9b7a50');                                                      // degrau da porta
-    },
-    house(ctx, it, L, r) {
-      const { w, h } = it;
-      shadow(ctx, it.a, w, h, 34);
-      box(ctx, -w / 2 - 3, -h / 2 - 3, w + 6, h + 6, '#8d8576');
-      gable(ctx, it.a, w, h, [150, 82, 58], 7, r);
-      const hx = w * 0.18, hy = h * 0.08;                                                     // buraco no telhado
-      const hole = [[hx, hy], [hx + w * 0.1, hy - 4], [hx + w * 0.19, hy + h * 0.1], [hx + w * 0.14, hy + h * 0.3], [hx + w * 0.02, hy + h * 0.24], [hx - 6, hy + h * 0.14]];
-      poly(ctx, hole, '#1d1610');
-      for (let x = hx + 4; x < hx + w * 0.16; x += 13) stick(ctx, x, hy + 2, x - 3, hy + h * 0.24, 2.4, '#6b4e33');
-      for (const [x, y] of [[-w * 0.34, -h * 0.26], [w * 0.38, -h * 0.2]]) { box(ctx, x + 5, y + 6, 14, 14, 'rgba(15,10,5,.35)', null); box(ctx, x, y, 14, 14, '#8a5a46'); box(ctx, x + 3, y + 3, 8, 8, '#1c140e', null); }
-      for (let i = 0; i < 30; i++) disc(ctx, -w / 2 + r() * w * 0.34, h / 2 - r() * h * 0.3, 1 + r() * 4, `rgba(88,112,52,${0.35 + r() * 0.4})`); // musgo
-      box(ctx, -w * 0.18, h / 2 + 3, w * 0.36, 17, '#8f6e48');
-      for (let x = -w * 0.18 + 6; x < w * 0.18; x += 8) stick(ctx, x, h / 2 + 4, x, h / 2 + 19, 0.8, 'rgba(40,25,12,.5)');
+    building(ctx, it, L, r) {
+      shadow(ctx, it.a, it.w, it.h, it.tall * 0.7);
+      gable(ctx, it.a, it.w, it.h, { tile: [160, 88, 62], shingle: [128, 94, 66], metal: [146, 150, 146], flat: [150, 146, 136] }[it.roof], 7, r);
+      if (it.cross) { box(ctx, -4, -12, 8, 24, '#3f8a52', null); box(ctx, -12, -4, 24, 8, '#3f8a52', null); }
     },
     fire(ctx, it, L, r) {
       const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 62);
@@ -393,23 +421,13 @@ const CampArt = (() => {
 
   function defense(ctx, L) {
     if (!L.defense) return;
-    const r = rng(L.o.seed + 29), rx = L.rx * 1.08, ry = L.ry * 1.1;
-    const steps = Math.round(Math.PI * (rx + ry) / (L.defense === 'wall' ? 8 : 24));
-    let last = null;
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps * TAU, x = L.cx + Math.cos(t) * rx, y = L.cy + Math.sin(t) * ry;
-      const open = Math.abs(t - Math.PI) < 0.13 || wetness(L, x, y) > -4 || (L.defense === 'fence' && r() < 0.08);
-      if (open) { last = null; continue; }
-      if (L.defense === 'wall') {                              // toras fincadas, vistas de cima
-        const s = 5.4 + r() * 1.4;
-        disc(ctx, x + 8, y + 8, s, 'rgba(15,10,5,.3)'); disc(ctx, x, y, s, '#4f3823'); disc(ctx, x - 0.7, y - 0.7, s * 0.66, r() < 0.5 ? '#a9845a' : '#8f6d47');
-      } else {
-        if (last) for (const d of [0, 4]) stick(ctx, last[0], last[1] + d, x, y + d, 1.3, d ? '#5f4a32' : '#8c7150');
-        disc(ctx, x + 5, y + 5, 3, 'rgba(15,10,5,.3)'); disc(ctx, x, y, 3.4, '#6a4c30');
-        last = [x, y];
-      }
+    ctx.save();
+    ctx.setLineDash(L.defense === 'wall' ? [] : [3, 9]);
+    for (const [a, b] of L.edges) if (wetness(L, ...b) <= -4) {
+      stick(ctx, a[0] + 6, a[1] + 6, b[0] + 6, b[1] + 6, 9, 'rgba(15,10,5,.3)');
+      stick(ctx, ...a, ...b, L.defense === 'wall' ? 9 : 4, L.defense === 'wall' ? '#7b5f45' : '#6a4c30');
     }
-    if (L.defense === 'wall') for (const y of [-1, 1]) { const gx = L.cx - rx, gy = L.cy + y * ry * 0.135; box(ctx, gx - 9, gy - 9, 18, 18, '#6e5034'); disc(ctx, gx, gy, 4, '#3d2b1b'); }
+    ctx.restore();
   }
 
   function terrain(ctx, map) {
@@ -418,7 +436,10 @@ const CampArt = (() => {
     ground(ctx, L);
     const paint = it => {
       const r = rng(L.o.seed + Math.round(it.x * 7 + it.y * 13));
-      ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.a); ART[it.type](ctx, it, L, r); ctx.restore();
+      ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.a);
+      if (ART[it.type]) ART[it.type](ctx, it, L, r);
+      else { shadow(ctx, it.a, it.r * 1.4, it.r, 10); box(ctx, -it.r * 0.7, -it.r / 2, it.r * 1.4, it.r, '#8a8578'); }
+      ctx.restore();
     };
     const order = ['farm', 'dock', 'boat'];
     L.items.filter(it => order.includes(it.type)).forEach(paint);
@@ -433,10 +454,6 @@ const CampArt = (() => {
     }
     forest(ctx, L);
     L.items.filter(it => !order.includes(it.type)).sort((a, b) => a.y - b.y).forEach(paint);
-    if (L.has('shelter')) {                                   // lonas e toras extras sobre a moradia
-      for (const it of L.items.filter(i => i.type === 'tent')) { ctx.save(); ctx.translate(it.x, it.y); ctx.rotate(it.a); poly(ctx, [[-30, -21], [8, -21], [2, 0], [-30, 0]], 'rgba(52,96,120,.8)'); stick(ctx, -28, -19, -2, -3, 3, '#6b4a2c'); ctx.restore(); }
-    }
-
     /* luz de fim de tarde e bordas escurecidas */
     ctx.save();
     ctx.globalCompositeOperation = 'soft-light';
