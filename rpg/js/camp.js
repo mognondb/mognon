@@ -34,6 +34,7 @@ const Camp = (() => {
     none: { name: 'Nenhum', fuel: 0 }, moto: { name: 'Motos', fuel: 1, loot: 0.7 },
     car: { name: 'Caminhonete', fuel: 2, loot: 1.2 }, truck: { name: 'Caminhão e caminhonete', fuel: 4, loot: 1.8 }
   };
+  const age = years => years < 8 ? 'Ocupação recente' : years < 20 ? 'Acampamento adaptado' : 'Povoado consolidado';
   const DEFENSE = { none: 'Nenhuma', fence: 'Cerca de arame', wall: 'Muro de sucata e chapas' };
   const ROLES = ['Caça', 'Medicina', 'Mecânica', 'Cultivo', 'Vigia', 'Batedor', 'Cozinha', 'Construção', 'Sem função'];
   const HEALTH = ['Saudável', 'Ferido', 'Doente', 'Morto'];
@@ -314,7 +315,7 @@ const Camp = (() => {
 
     page(
       el('h1', { textContent: `⛺ ${c.name}` }),
-      el('p', { className: 'hint', textContent: [`${SIZES[c.size]?.name || 'Médio'}`, c.place, `${c.travel} dia(s) da civilização`,
+      el('p', { className: 'hint', textContent: [world.scenario?.years != null ? `${age(world.scenario.years)} (${world.scenario.years} anos)` : null, `${SIZES[c.size]?.name || 'Médio'}`, c.place, `${c.travel} dia(s) da civilização`,
         `Renda: ${(c.income || []).map(id => INCOME[id]?.name).join(' e ') || 'nenhuma'}`, `Água: ${WATER[c.water]?.name || '—'}`,
         BASES[c.base]?.name, `Energia: ${(c.energy || []).map(id => ENERGY[id]).join(', ') || 'nenhuma'}`, `Veículos: ${VEHICLES[c.vehicle]?.name || 'Nenhum'}`, `Defesa: ${DEFENSE[c.defense] || '—'}`].filter(Boolean).join(' · ') }),
       el('div', { className: 'row start' },

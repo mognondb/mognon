@@ -25,9 +25,10 @@ const CampArt = (() => {
   function layout(map) {
     const o = map.scene, W = map.w * S, H = map.h * S, r = rng(o.seed);
     const has = id => (o.built || []).includes(id), income = o.income || [], energy = o.energy || [], base = o.base || 'chacara';
+    const years = o.years ?? 30, stage = years < 8 ? 0 : years < 20 ? 1 : 2;   // recente, adaptado, consolidado
     const cx = W * 0.47, cy = H * 0.5, ry = Math.min(W / 2.7, H / 2.3) * 0.82, rx = ry * 1.32, k = ry / 260;
     const at = (u, v) => [cx + u * rx, cy + v * ry];
-    const L = { o, W, H, cx, cy, rx, ry, base, has, taken: [], items: [], labels: [], paths: [], water: {} };
+    const L = { o, W, H, cx, cy, rx, ry, base, has, years, stage, taken: [], items: [], labels: [], paths: [], water: {} };
 
     const free = (x, y, rad) => L.taken.every(t => Math.hypot(t.x - x, t.y - y) > t.r + rad);
     const put = (type, [x, y], rad, extra = {}) => { const it = { type, x, y, r: rad, a: (r() - 0.5) * 0.08, ...extra }; L.items.push(it); L.taken.push(it); return it; };
@@ -56,7 +57,8 @@ const CampArt = (() => {
 
     /* acesso: estrada de terra até o portão, a oeste */
     if (o.place !== 'Ilha') {
-      L.paths.push({ pts: [...wander([-20, cy + (r() - 0.5) * 90], [cx - rx * 1.05, cy], 6, 26, r), [cx - rx * 0.6, cy], [cx, cy]], w: 19 });
+      L.paths.push({ pts: [...wander([-20, cy + (r() - 0.5) * 90], [cx - rx * 1.05, cy], 6, [8, 26, 34][stage], r), [cx - rx * 0.6, cy], [cx, cy]], w: [25, 19, 13][stage] });
+      L.asphalt = [1, 0.5, 0][stage];
       label('Estrada', 50, L.paths[0].pts[0][1] - 32);
     } else {
       const edge = cx - (L.water.island[0] - 34);
@@ -136,19 +138,30 @@ const CampArt = (() => {
       if (o.vehicle === 'truck') put('truck', at(-0.6, 0.45), 50 * k, { a: 0.06 });
       label('Veículos', p[0], p[1] - 34);
     }
-    if (o.place !== 'Ilha') for (let i = 0; i < 2; i++) {
-      const x = 40 + i * 70 + r() * 20, y = cy + (i ? 58 : -66);
-      if (x < cx - rx * 1.1 - 20) put('car', [x, y], 30, { a: r() * 1.4 - 0.7, wreck: true, color: [0x8a4a30, 0x6f7270][i] });
+    if (o.place !== 'Ilha') for (let i = 0; i < [4, 2, 2][stage]; i++) {
+      const x = 40 + (i % 2) * 70 + (i > 1 ? 34 : 0) + r() * 20, y = cy + (i % 2 ? 58 : -66) * (i > 1 ? 1.6 : 1);
+      if (x < cx - rx * 1.1 - 20) put('car', [x, y], 30, { a: r() * 1.4 - 0.7, wreck: true, color: (stage ? [0x8a4a30, 0x6f7270] : [0x9a3b34, 0x3d5f8a, 0xd0cdc4, 0x44474a])[i % (stage ? 2 : 4)] });
+    }
+    /* depois de duas décadas há tração animal e mais plantação */
+    if (stage === 2) {
+      const slot = list => list.map(q => at(...q)).find(q => free(q[0], q[1], 30 * k));
+      put('cart', slot([[-0.5, 0.42], [-0.3, 0.5], [-0.6, -0.05]]) || at(-0.5, 0.42), 24, { a: 0.3 });
+      const stable = base !== 'rancho' && slot([[0.8, 0.52], [-0.8, 0.66], [0.34, 0.14], [-0.55, -0.14]]);
+      if (stable) { put('corral', stable, 40 * k, { a: 0, s: 0.62 }); label('Estrebaria', stable[0], stable[1] + 40); }
+      const extra = income.includes('farm') && slot([[0.62, 0.2], [0.34, 0.2], [-0.5, 0.45]]);
+      if (extra) put('farm', extra, 34 * k, { w: rx * 0.26, h: ry * 0.22, a: 0 });
     }
 
     /* casas anexas e contêineres para quem não cabe na construção principal */
-    const annexes = { small: 0, medium: 2, large: 5 }[o.size] ?? 2;
+    const annexes = ({ small: 0, medium: 2, large: 5 }[o.size] ?? 2) + (stage === 0 ? 1 : 0);
     for (const p of [[-0.42, 0.66], [0.04, 0.68], [0.8, -0.04], [-0.76, 0.68], [0.82, 0.62], [0.42, -0.2], [-0.45, -0.22]]) {
       if (L.items.filter(i => i.annex).length >= annexes) break;
       const [x, y] = at(...p);
       if (!free(x, y, 34 * k)) continue;
       const n = L.items.filter(i => i.annex).length;
-      if (n % 2) put('container', [x, y], 40 * k, { annex: true, tone: n, a: (r() - 0.5) * 0.12 });
+      if (stage === 0 && !(n % 2)) put('tent', [x, y], 32 * k, { annex: true, tone: n, a: (r() - 0.5) * 0.3 });
+      else if (stage === 2) building([x, y], rx * 0.25, ry * 0.23, { annex: true, roof: 'shingle', wall: 0xc29460, timber: true, chimney: true, tall: 32 });
+      else if (n % 2) put('container', [x, y], 40 * k, { annex: true, tone: n, a: (r() - 0.5) * 0.12 });
       else building([x, y], rx * 0.24, ry * 0.22, { annex: true, roof: n ? 'metal' : 'shingle', wall: 0xbfa98a, tall: 30 });
     }
 
@@ -197,6 +210,12 @@ const CampArt = (() => {
       let dirt = clamp((0.46 - d + (n - 0.5) * 0.75) * 2.6, 0, 1) * 0.92;                       // chão batido no centro
       for (const p of L.paths) dirt = Math.max(dirt, clamp((p.w * 1.15 - toLine(x, y, p.pts) + (n - 0.5) * 9) / 8, 0, 1) * (p.w > 10 ? 1 : 0.8));
       c = mix(c, mix([140, 112, 78], [172, 144, 104], fbm(x / 14, y / 14, seed + 9)), dirt);
+      if (L.asphalt && x < L.cx - L.rx * 1.05) {                       // o que sobrou do asfalto
+        const road = clamp((L.paths[0].w - toLine(x, y, L.paths[0].pts)) / 5, 0, 1);
+        const whole = fbm(x / 22, y / 22, seed + 13) < 0.25 + L.asphalt * 0.5 ? 1 : 0;
+        const crack = Math.abs(fbm(x / 17, y / 17, seed + 15) - 0.5) < 0.012;
+        c = mix(c, crack ? [40, 40, 38] : [92, 92, 90], road * whole * 0.95);
+      }
       if (rocky && d > 1.05) c = mix(c, mix([112, 108, 98], [156, 150, 138], n), clamp((big - 0.56) * 9, 0, 1));
       const wet = wetness(L, x, y);
       const sand = L.water.beach ? clamp((y - L.water.beach + (n - 0.5) * 40) / 16, 0, 1) : L.water.island || L.water.river || L.water.pond ? clamp((wet + 20) / 10, 0, 1) : 0;
@@ -257,7 +276,7 @@ const CampArt = (() => {
     for (let y = -10; y < L.H + 30; y += 25) for (let x = -10; x < L.W + 30; x += 25) {
       const px = x + (r() - 0.5) * 24, py = y + (r() - 0.5) * 24, size = 17 + r() * 13, v = r() < 0.04 ? 4 : Math.floor(r() * 4), skip = r();
       if (Math.abs(px - L.cx) < L.rx * 1.05 + size && Math.abs(py - L.cy) < L.ry * 1.07 + size) continue;
-      if (inClearing(L, px, py) < 1.14 + size / 400 || wetness(L, px, py) > -size * 0.8) continue;
+      if (inClearing(L, px, py) < [1.24, 1.14, 1.04][L.stage] + size / 400 || wetness(L, px, py) > -size * 0.8) continue;
       if (L.water.beach && py > L.water.beach - size * 0.6) continue;
       if (L.paths.some(p => toLine(px, py, p.pts) < p.w + size * 0.45)) continue;
       if (L.taken.some(t => Math.hypot(t.x - px, t.y - py) < t.r + size * 0.6)) continue;

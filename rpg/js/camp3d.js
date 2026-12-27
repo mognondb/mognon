@@ -200,10 +200,10 @@ window.Camp3D = (() => {
     const tones = [0x7d8f3c, 0x97934a, 0x5f7a2e, 0xb3a366].map(c => new T.Color(c));
     for (let i = 0; i < W * H / 90; i++) {
       const x = r() * W, y = r() * H, d = CampArt.inClearing(L, x, y), wet = CampArt.wetness(L, x, y);
-      if (wet > -5 || (L.water.beach && y > L.water.beach) || busy(x, y, 3) || d < 0.4 || Render.kit.noise(x / 60, y / 60, 8) < (d < 1 ? 0.52 : 0.3)) continue;
+      if (wet > -5 || (L.water.beach && y > L.water.beach) || busy(x, y, 3) || d < 0.4 || Render.kit.noise(x / 60, y / 60, 8) < (d < 1 ? [0.66, 0.52, 0.42][L.stage] : [0.45, 0.3, 0.18][L.stage])) continue;
       const s = 3 + r() * (d > 1 ? 7 : 4);
       grass.push([X(x), heightAt(x, y), Z(y), s, s, s, r() * TAU, tones[Math.floor(r() * 4)]]);
-      if (d > 1.02 && r() < 0.035) { const b = 7 + r() * 8; bushes.push([X(x), heightAt(x, y) + b * 0.45, Z(y), b, b * 0.75, b, r() * TAU, greens[Math.floor(r() * 4)]]); }
+      if (d > 1.02 && r() < [0.01, 0.035, 0.09][L.stage]) { const b = 7 + r() * 8; bushes.push([X(x), heightAt(x, y) + b * 0.45, Z(y), b, b * 0.75, b, r() * TAU, greens[Math.floor(r() * 4)]]); }
     }
     for (let i = 0; i < 700; i++) {
       const x = r() * W, y = r() * H, wet = CampArt.wetness(L, x, y), rocky = L.o.place === 'Serra' || L.o.place === 'Alto de um morro';
@@ -222,7 +222,7 @@ window.Camp3D = (() => {
     const crate = (p, x, z, s, y = 0) => { add(p, boxg(s, s * 0.8, s), wood(), x, y + s * 0.4, z); add(p, boxg(s + 1, 1.6, s + 1), dark(), x, y + s * 0.8, z); };
     const wheel = (g, x, z, radius, flat) => { add(g, cyl(radius, radius, 6, 14).rotateX(Math.PI / 2), mat(0x151417), x, flat ? radius * 0.55 : radius, z); add(g, cyl(radius * 0.45, radius * 0.45, 6.6, 10).rotateX(Math.PI / 2), mat(0x8a8d8f, { metalness: 0.7, roughness: 0.4 }), x, flat ? radius * 0.55 : radius, z); };
     /* caminhonete (ou carcaça enferrujada e tomada pelo mato) */
-    const vehicle = (g, color, wreck) => {
+    const vehicle = (g, color, wreck, stage = 1) => {
       const paint = mat(color, wreck ? { map: tx.rust, roughness: 0.9 } : { roughness: 0.42, metalness: 0.45 });
       const glass = mat(wreck ? 0x0f1010 : 0x1c2a30, { roughness: 0.15, metalness: 0.55 });
       add(g, boxg(66, 11, 29), paint, 0, 13, 0);
@@ -231,7 +231,7 @@ window.Camp3D = (() => {
       add(g, boxg(2, 7, 29), paint, -32, 22, 0); add(g, boxg(3, 5, 30), mat(0x2b2c2e, { metalness: 0.6 }), 34, 11, 0);
       for (const x of [-21, 21]) for (const z of [-15, 15]) wheel(g, x, z, 8.5, wreck);
       if (!wreck) { add(g, boxg(14, 8, 16), wood(), -20, 22, 0); for (const z of [-9, 9]) add(g, boxg(2, 4, 5), mat(0x332b12, { emissive: 0xffd27a, emissiveIntensity: 0.35 }), 33.6, 15, z); }
-      else for (let i = 0; i < 9; i++) { const moss = add(g, new T.IcosahedronGeometry(3 + r() * 5, 0), mat(0x47652a, { flatShading: true }), (r() - 0.5) * 66, 6 + r() * 14, (r() < 0.5 ? -1 : 1) * (13 + r() * 6)); moss.scale.y = 0.6; }
+      else for (let i = 0; i < [0, 9, 26][stage]; i++) { const moss = add(g, new T.IcosahedronGeometry(3 + r() * 5, 0), mat(0x47652a, { flatShading: true }), (r() - 0.5) * 66, 6 + r() * 14, (r() < 0.5 ? -1 : 1) * (13 + r() * 6)); moss.scale.y = 0.6; }
     };
     const ART = {
       /* casa, galpão, escola, loja ou anexo: construção antiga, remendada e habitada */
@@ -248,13 +248,17 @@ window.Camp3D = (() => {
           const skin = it.roof === 'metal' ? metalRoof() : mat(0xffffff, { map: it.roof === 'tile' ? tx.tile : tx.shingle }).clone();
           roof(g, w + 12, h + 14, tall - 1, rise, skin, wall.clone());
           const slope = Math.atan2(rise + 1, (h + 14) / 2);
-          for (let i = 0; i < 3; i++) if (r() < 0.7) {                      // remendos de chapa
+          for (let i = 0; i < [0, 3, 3][L.stage]; i++) if (!it.timber && r() < 0.7) {   // remendos de chapa
             const side = r() < 0.5 ? 1 : -1, t = 0.3 + r() * 0.45;
             const patchSheet = add(g, boxg(14 + r() * 20, 0.8, 12 + r() * 12), mat([0x8f9896, 0x9a5a38, 0x4d6c7a][i], { roughness: 0.6, metalness: 0.3 }), (r() - 0.5) * w * 0.8, tall - 1 + rise * t + 1.4, side * (h + 14) / 2 * (1 - t));
             patchSheet.rotation.x = side * slope;
           }
+          if (L.stage === 2 && !it.timber) for (let i = 0; i < w / 4; i++) {   // musgo no telhado antigo
+            const side = r() < 0.5 ? 1 : -1, t = r() * r();
+            add(g, new T.IcosahedronGeometry(2 + r() * 4, 0), mat(0x55722f, { flatShading: true }), (r() - 0.5) * w, tall - 1 + rise * t, side * (h + 14) / 2 * (1 - t)).scale.y = 0.3;
+          }
           if (L.powered && w > 90) {                                       // placas solares reaproveitadas no telhado
-            for (let x = -w * 0.3; x < w * 0.1; x += 24) { const panel = add(g, boxg(21, 1.4, h * 0.34), mat(0x1c2e4a, { roughness: 0.18, metalness: 0.55 }), x, tall + rise * 0.5 + 2, (h + 14) * 0.25); panel.rotation.x = slope; }
+            for (let x = -w * 0.3; x < w * 0.1; x += 24) { const panel = add(g, boxg(21, 1.4, h * 0.34), mat(L.stage === 2 && r() < 0.25 ? 0x6c7076 : 0x1c2e4a, { roughness: 0.18, metalness: 0.55 }), x, tall + rise * 0.5 + 2, (h + 14) * 0.25); panel.rotation.x = slope; }
           }
         }
         const front = h / 2 + 0.7, lit = () => L.powered ? mat(0x2a2410, { emissive: 0xffc860, emissiveIntensity: 0.55 }) : mat(0x151b20, { roughness: 0.2, metalness: 0.4 });
@@ -266,10 +270,15 @@ window.Camp3D = (() => {
             if (Math.abs(x) < 13) continue;
             add(g, boxg(14, 15, 1.6), r() < 0.55 ? lit() : mat(0x151b20), x, tall * 0.56, front);
             add(g, boxg(17, 2, 3), dark(), x, tall * 0.56 - 9, front + 0.6);
-            if (r() < 0.25) { const board = add(g, boxg(19, 3.4, 1.6), wood(), x, tall * 0.56, front + 1.6); board.rotation.z = r() - 0.5; }
+            if (!it.timber && r() < [0.65, 0.25, 0.05][L.stage]) { const board = add(g, boxg(19, 3.4, 1.6), wood(), x, tall * 0.56, front + 1.6); board.rotation.z = r() - 0.5; }
           }
           add(g, boxg(14, tall * 0.66, 2.4), mat(0x6b4a2c, { map: tx.wood }), 0, tall * 0.33, front);
         }
+        if (L.stage === 2 && !it.timber) for (let i = 0; i < w / 7; i++) {       // trepadeiras subindo pelas paredes
+          const x = (r() < 0.5 ? -1 : 1) * (w / 2 - r() * w * 0.22);
+          add(g, new T.IcosahedronGeometry(2.5 + r() * 4, 0), mat([0x47662a, 0x5a7d33][i % 2], { flatShading: true }), x, r() * r() * tall, h / 2 + 1);
+        }
+        if (it.timber) for (const x of [-w / 2, -w / 6, w / 6, w / 2]) add(g, boxg(3, tall, 3), dark(), x, tall / 2, h / 2 + 1);
         if (it.porch) {
           add(g, boxg(w * 0.7, 3, 22), wood(), 0, 1.5, h / 2 + 12);
           for (const x of [-w * 0.33, -w * 0.11, w * 0.11, w * 0.33]) add(g, cyl(1.8, 2, tall * 0.72, 8), wood(), x, tall * 0.36, h / 2 + 22);
@@ -358,7 +367,24 @@ window.Camp3D = (() => {
         for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, blade = add(g, boxg(6, 22, 1), mat(0xc8ccc8, { metalness: 0.5, roughness: 0.45 }), Math.cos(a) * 16, 122 + Math.sin(a) * 16, 5); blade.rotation.z = a - Math.PI / 2; }
         add(g, boxg(2, 14, 22), mat(0x9a5a38), 0, 122, -16);
       },
-      car(g, it) { vehicle(g, it.color, it.wreck); },
+      car(g, it) {
+        vehicle(g, it.wreck ? it.color : [0x9a3b34, 0x4f6b58, 0x6a6248][L.stage], it.wreck, L.stage);
+        if (!it.wreck && L.stage === 2) for (const z of [-15.6, 15.6]) add(g, boxg(30, 9, 1.6), wood(), -14, 15, z);   // lataria refeita com tábuas
+      },
+      tent(g, it) {
+        const color = [0x85805a, 0x5d715f, 0x9a7049, 0x666b78][it.tone % 4], c = mat(color, { map: tx.cloth });
+        roof(g, 52, 40, 0.5, 29, c, mat(color, { map: tx.cloth }).clone());
+        faces([[[26.4, 0.6, -8], [26.4, 0.6, 8], [26.4, 20, 0]]], mat(0x14100b), g);
+        for (const x of [-26, 26]) for (const z of [-30, 30]) beam(g, [x, 29, 0], [x * 1.35, 0, z], 0.35, mat(0xd8cda8));
+        crate(g, -22, 30, 10);
+      },
+      cart(g) {
+        add(g, boxg(42, 3, 24), wood(), 0, 13, 0);
+        for (const z of [-12, 12]) add(g, boxg(42, 9, 2), wood(), 0, 19, z);
+        for (const z of [-15, 15]) add(g, new T.TorusGeometry(9, 1.8, 6, 16), mat(0x3a2717), -4, 11, z);
+        for (const z of [-8, 8]) beam(g, [21, 13, z], [48, 4, z], 1.3, dark());
+        for (let i = 0; i < 5; i++) add(g, boxg(10, 7, 9), mat(0xb6a06a, { map: tx.cloth }), -12 + i * 6, 19, (r() - 0.5) * 12);
+      },
       truck(g) {
         const paint = mat(0x6d5b3a, { roughness: 0.55, metalness: 0.3 });
         add(g, boxg(32, 28, 34), paint, 34, 23, 0); add(g, boxg(2, 11, 28), mat(0x1c2a30, { roughness: 0.2, metalness: 0.5 }), 50.5, 29, 0);
@@ -473,6 +499,7 @@ window.Camp3D = (() => {
       const g = new T.Group();
       g.position.set(X(it.x), 0, Z(it.y));
       g.rotation.y = -it.a;
+      if (it.s) g.scale.setScalar(it.s);
       ART[it.type](g, it);
       scene.add(g);
     }
@@ -489,9 +516,18 @@ window.Camp3D = (() => {
           paint(g, size);
         };
         for (let d = 0; d < len - 4;) {
-          const roll = r(), size = Math.min(len - d, wall ? (roll < 0.14 && len - d > 88 ? 88 : 30 + r() * 22) : 34);
-          if (wall && size === 88) panel(d, size, g => ART.container(g, { tone: Math.floor(r() * 4), plain: true }));
-          else if (wall && roll < 0.24 && size > 34) panel(d, size, g => { vehicle(g, 0x8a4a30, true); add(g, boxg(size, 8, 6), wood(), 0, 30, 0); });
+          const roll = r() * [0.55, 1, 1][L.stage], size = Math.min(len - d, wall ? (L.stage === 2 ? 40 : roll < 0.14 && len - d > 88 ? 88 : 30 + r() * 22) : 34);
+          if (wall && L.stage === 2) panel(d, size, (g, w) => {       // paliçada sobre alicerce de pedra
+            for (let x = -w / 2; x < w / 2; x += 9) {
+              add(g, boxg(9.4, 9 + r() * 3, 11), stone(), x + 4.5, 5, 0);
+              const h = 28 + r() * 5;
+              add(g, cyl(4.2, 4.6, h, 8), mat(0xd2a878, { map: tx.logs }), x + 4.5, 8 + h / 2, 0);
+              add(g, new T.ConeGeometry(4.2, 6, 8), mat(0xb89066), x + 4.5, 11 + h, 0);
+            }
+            beam(g, [-w / 2, 26, 6], [w / 2, 26, 6], 1.6, dark());
+          });
+          else if (wall && size === 88) panel(d, size, g => ART.container(g, { tone: Math.floor(r() * 4), plain: true }));
+          else if (wall && roll < 0.24 && size > 34) panel(d, size, g => { vehicle(g, L.stage ? 0x8a4a30 : 0x3d5f8a, true, L.stage); add(g, boxg(size, 8, 6), wood(), 0, 30, 0); });
           else if (wall) panel(d, size, (g, w) => {
             const metal = r() < 0.6, height = 28 + r() * 10;
             add(g, boxg(w - 1, height, 5), mat(metal ? [0xc9cdc9, 0xb58a70, 0x8fa6ae][Math.floor(r() * 3)] : 0xc19a70, { map: metal ? tx.rust : tx.wood, roughness: 0.75 }), 0, height / 2, 0);
@@ -500,6 +536,17 @@ window.Camp3D = (() => {
           });
           else panel(d, size, (g, w) => { add(g, cyl(2.2, 2.4, 20, 7), dark(), -w / 2, 10, 0); for (const y of [7, 12, 17]) beam(g, [-w / 2, y, 0], [w / 2, y, 0], 0.45, mat(0x7c7468, { metalness: 0.5 })); });
           d += size;
+        }
+        if (wall && L.stage === 0) for (let d = 12; d < len; d += 26) {   // sacos de areia da época do aperto
+          const x = a[0] + ux * d, y = a[1] + uy * d, nx = (L.cx - x) / Math.hypot(L.cx - x, L.cy - y), ny = (L.cy - y) / Math.hypot(L.cx - x, L.cy - y);
+          if (r() < 0.6 && CampArt.wetness(L, x, y) < -12) add(scene, boxg(15, 7, 9), mat(0x9b8a62, { map: tx.cloth }), X(x + nx * 13), 3.5, Z(y + ny * 13)).rotation.y = angle;
+        }
+        if (wall && L.stage === 2) {                                    // plataformas de guarda nos cantos
+          const g = new T.Group(); g.position.set(X(a[0] + ux * 26), 0, Z(a[1] + uy * 26)); scene.add(g);
+          for (const [x, z] of [[-12, -12], [12, -12], [12, 12], [-12, 12]]) add(g, cyl(2, 2.4, 52, 7), dark(), x, 26, z);
+          add(g, boxg(32, 3, 32), wood(), 0, 44, 0);
+          roof(g, 36, 36, 62, 10, mat(0xffffff, { map: tx.shingle }).clone(), mat(0x6b4b30).clone());
+          for (const [x, z] of [[-12, -12], [12, -12], [12, 12], [-12, 12]]) add(g, cyl(1.2, 1.2, 20, 6), dark(), x, 54, z);
         }
       }
       const gx = L.cx - L.rx * 1.05;                              // portão: duas folhas de chapa entreabertas

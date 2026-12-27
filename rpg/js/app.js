@@ -291,8 +291,20 @@
     })))));
   }
 
+  /* Muda o acampamento desenhado e acrescenta ou tira só os nomes afetados. */
+  function changeScene(m, change) {
+    const texts = () => new Set(CampArt.labels(m).map(l => l.text));
+    const before = texts();
+    Object.assign(m.scene, change);
+    const after = texts();
+    m.objects = m.objects.filter(o => !(o.kind === 'label' && before.has(o.text) && !after.has(o.text)));
+    for (const l of CampArt.labels(m)) if (!before.has(l.text)) m.objects.push({ id: Store.uid(), kind: 'label', px: 20, ...l });
+    history.delete(m.id);
+  }
   function open(id) {
     map = world.maps.find(m => m.id === id) || world.maps[0] || null;
+    const years = world.scenario?.years;                       // o acampamento envelhece junto com o cenário
+    if (map?.scene && years != null && map.scene.years !== years) changeScene(map, { years });
     ui.selected = null; ui.baseFor = null;
     mapList(); toolbar(); panel(); buttons(); status(''); fit(); persist();
   }
@@ -339,7 +351,7 @@
       const kept = m ? m.objects.filter(o => o.kind === 'pin' && !structures.includes(o.text)) : [];
       if (!m) { m = Store.newMap('', 'local', w, h); c.mapId = m.id; world.maps.push(m); }
       Object.assign(m, { name: `Acampamento: ${c.name}`, w, h });
-      Generate.camp(m, Math.floor(Math.random() * 1e9), c);
+      Generate.camp(m, Math.floor(Math.random() * 1e9), { ...c, years: world.scenario?.years });
       m.objects.push(...kept);
       history.delete(m.id);
       mapList();
@@ -355,11 +367,7 @@
       addToMap: (c, structure) => {
         const m = campMap(c);
         if (!m) return;
-        if (!m.scene) return;
-        const had = new Set(CampArt.labels(m).map(l => l.text));
-        m.scene.built = [...c.built];
-        for (const l of CampArt.labels(m)) if (!had.has(l.text)) m.objects.push({ id: Store.uid(), kind: 'label', px: 20, ...l });
-        history.delete(m.id);
+        if (m.scene) changeScene(m, { built: [...c.built] });
       }
     });
   }
