@@ -490,7 +490,7 @@ const CampPaint = (() => {
     for (let i = 0; i < 9000; i++) {                             // moitas em manchas pela clareira e pela mata
       const x = r(0, L.W), y = r(0, L.H);
       if (unit(x / 90, y / 90, L.o.seed % 613) < 0.55) continue;
-      if (Math.hypot((x - L.yard[0]) / 1.2, y - L.yard[1]) < 300 || !clear(x, y, 14)) continue;
+      if (CampArt.inside([x, y], L.ring) || !clear(x, y, 14)) continue;          // dentro do muro o mato é capinado
       tuft(x, y, r(3, 9));
     }
     for (let i = 0; i < 5; i++) {                                // árvores de sombra que ficaram dentro do povoado

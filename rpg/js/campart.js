@@ -38,7 +38,15 @@ const CampArt = (() => {
     return d;
   }
 
-  const HOUSE_COUNT = { small: 3, medium: 7, large: 14 };
+  const HOUSE_COUNT = { small: 5, medium: 12, large: 22 };
+  /* Lotes da vila, a partir do cruzamento: [x, y, para onde fica a porta]. Preenchidos nesta ordem. */
+  const LOTS = [
+    [-152, -106, 'S'], [-152, 106, 'N'], [-280, -106, 'S'], [-280, 106, 'N'], [-408, -106, 'S'], [-408, 106, 'N'],
+    [106, -236, 'W'], [-106, -236, 'E'], [106, 236, 'W'], [106, -364, 'W'], [-106, -364, 'E'], [106, 364, 'W'],
+    [-536, -106, 'S'], [-536, 106, 'N'], [-106, 236, 'E'], [-106, 364, 'E'], [106, -492, 'W'], [-106, -492, 'E'],
+    [106, 492, 'W'], [-106, 492, 'E'], [-290, -300, 'S'], [-290, 300, 'N'], [-418, -300, 'S'], [-418, 300, 'N']
+  ];
+  const TURN = { S: 0, N: Math.PI, E: -Math.PI / 2, W: Math.PI / 2 };
 
   function layout(map) {
     const o = map.scene, W = map.w * S, H = map.h * S;
@@ -109,14 +117,14 @@ const CampArt = (() => {
       house(home[0], home[1] - 30, 170, 96, { roof: 'flat', brick: true, label: 'Antigo posto' });
       put('pumps', home[0] - 20, home[1] + 76, 40);
     }
-    put('fire', yard[0], yard[1], 30); label('Terreiro', yard[0], yard[1] + 56);
+    put('fire', yard[0] + 50, yard[1] + 48, 30); label('Terreiro', yard[0] - 50, yard[1] + 40);
     if (o.water === 'well' || has('well')) {
-      const p = [yard[0] - 26, yard[1] - 72];
+      const p = [yard[0] - 52, yard[1] - 50];
       put('well', ...p, 22); label('Poço', p[0], p[1] - 36);
     }
 
     /* o caminho do portão fica livre desde o começo */
-    const gateAngle = shore && !island ? Math.PI * (0.92 + stream(10)() * 0.22) : Math.PI * (island ? 1 : 0.8 + stream(10)() * 0.4);
+    const gateAngle = Math.PI;                                  // a rua principal segue para o oeste, terra adentro
     for (let d = 120; d < 620; d += 36) claim(yard[0] + Math.cos(gateAngle) * d, yard[1] + Math.sin(gateAngle) * d, 24);
 
     /* ---------- porto ---------- */
@@ -145,35 +153,28 @@ const CampArt = (() => {
       }
     }
 
-    /* ---------- casas de madeira: arcos em volta do terreiro, todas de porta para ele ---------- */
+    /* ---------- casas de madeira: em fileiras, de porta para a rua ---------- */
+    const lots = [];
     {
-      const rng = stream(4), landward = x => (shore && !island ? x < home[0] + 80 : true);
-      const slots = [[-92, 1], [-130, 1], [-54, 1], [88, 1], [-160, 1], [52, 1], [-111, 2], [-73, 2], [-143, 2], [72, 2], [108, 2], [-36, 2], [40, 2], [-166, 2], [-20, 2], [20, 2]];
-      let built = 0;
-      for (const [deg, ring] of slots) {
-        if (built >= (HOUSE_COUNT[o.size] ?? 7)) break;
-        const w = 80 + rng() * 26, h = 60 + rng() * 14, rad = Math.max(w, h) / 2 + 24;
-        let p = null;
-        for (let tries = 0; tries < 60 && !p; tries++) {       // o lugar ideal primeiro; se não couber, um pouco ao lado
-          const a = (deg + (rng() - 0.5) * (8 + tries)) * Math.PI / 180, d = (ring === 1 ? 232 : 392) + (rng() - 0.5) * (26 + tries * 3);
-          const x = yard[0] + Math.cos(a) * d * 1.08, y = yard[1] + Math.sin(a) * d;
-          if (free(x, y, rad, 44) && landward(x)) p = [x, y];
-        }
-        if (!p) continue;
-        built++;
-        const toward = Math.atan2(yard[1] - p[1], yard[0] - p[0]);
-        const it = house(...p, w, h, { a: toward - Math.PI / 2 + (rng() - 0.5) * 0.2, roof: ['shingle', 'shingle', 'thatch', 'metal'][Math.floor(rng() * (stage ? 4 : 3))], porch: rng() < 0.35, chimney: rng() < 0.6 });
-        claim(p[0], p[1], rad - 4);
-        if (rng() < 0.55) it.wing = { side: rng() < 0.5 ? -1 : 1, w: 24 + rng() * 18, h: h * (0.5 + rng() * 0.3), y: (rng() - 0.5) * h * 0.3, a: (rng() - 0.5) * 0.06, roof: ['metal', 'shingle', 'thatch'][Math.floor(rng() * 3)] };
-        if (built === 1) label('Casas novas', p[0], p[1] - it.h / 2 - 22);
+      const rng = stream(4), want = HOUSE_COUNT[o.size] ?? 12, jit = n => (rng() - 0.5) * n;
+      const add = (x, y, door) => {
+        const w = 82 + rng() * 12, h = 60 + rng() * 10;
+        const it = house(x, y, w, h, { a: TURN[door] + jit(0.06), roof: ['shingle', 'shingle', 'thatch', 'metal'][Math.floor(rng() * (stage ? 4 : 3))], porch: rng() < 0.4, chimney: rng() < 0.6 });
+        claim(x, y, 58);
+        lots.push({ it, door, x, y });
+        if (lots.length === 1) label('Casas novas', x - 60, y - h / 2 - 24);
+      };
+      for (const [dx, dy, door] of LOTS) {
+        if (lots.length >= want) break;
+        const x = yard[0] + dx + jit(9), y = yard[1] + dy + jit(9);
+        if (free(x, y, 40, 40) && (!shore || island || x < home[0] + 60)) add(x, y, door);
       }
-      for (let tries = 0; built < (HOUSE_COUNT[o.size] ?? 7) && tries < 1500; tries++) {   // o que não coube nos arcos
-        const a = rng() * TAU, d = 250 + tries / 3, x = yard[0] + Math.cos(a) * d * 1.08, y = yard[1] + Math.sin(a) * d;
-        if (!free(x, y, 68, 44) || !landward(x)) continue;
-        house(x, y, 86, 64, { a: Math.atan2(yard[1] - y, yard[0] - x) - Math.PI / 2, chimney: true });
-        claim(x, y, 64); built++;
+      for (let tries = 0; lots.length < want && tries < 2500; tries++) {   // o que não coube (água, construções antigas)
+        const x = yard[0] - 640 + Math.floor(rng() * 7) * 128, y = yard[1] + (Math.floor(rng() * 9) - 4) * 128 + (rng() < 0.5 ? -20 : 20);
+        if (free(x, y, 56, 40) && (!shore || island || x < home[0] + 60)) add(x, y, y < yard[1] ? 'S' : 'N');
       }
     }
+    for (let d = 120; d < 520; d += 40) for (const s of [-1, 1]) claim(yard[0], yard[1] + s * d, 18);   // a travessa fica livre
 
     /* ---------- horta e lavoura ---------- */
     /* lugar preferido em volta do terreiro; se estiver ocupado, o mais próximo livre */
@@ -198,13 +199,13 @@ const CampArt = (() => {
     };
     {
       const rng = stream(5), scale = { small: 0.8, medium: 1, large: 1.3 }[o.size] || 1;
-      if (farm || has('garden') || base === 'pescador') plot(rng, 74 * scale, 50 * scale, 100, 420, 'Horta', [112, 250]);
+      if (farm || has('garden') || base === 'pescador') plot(rng, 74 * scale, 50 * scale, 100, 420, 'Horta', [118, 270]);
       if (farm) for (let i = 0; i < 4; i++) plot(rng, (100 + rng() * 30) * scale, (66 + rng() * 20) * scale, 330, 700, i ? null : 'Lavoura');
     }
 
     /* ---------- cavalos ---------- */
     if (o.vehicle === 'horses') {
-      const rng = stream(6), p = place(rng, 146, 340, 104, 40);
+      const rng = stream(6), p = place(rng, 137, 430, 104, 40);
       if (p) {
         const poly = Array.from({ length: 11 }, (_, i) => { const a = i / 11 * TAU, k = 0.85 + rng() * 0.25; return [p[0] + Math.cos(a) * 100 * k, p[1] + Math.sin(a) * 72 * k]; });
         L.fences.push({ poly, gate: 2 });
@@ -221,7 +222,7 @@ const CampArt = (() => {
     }
 
     /* ---------- trabalho ---------- */
-    const workshop = [yard[0] + 150, yard[1] + 250];          // o trabalho fica junto, num canto
+    const workshop = [yard[0] + 270, yard[1] + 260];          // o trabalho fica junto, num canto
     const add = (rng, type, rad, name, extra, from, to) => {
       const p = from ? spot(rng, yard, from, to, rad, 24) : spot(rng, workshop, 0, 420, rad + 8, 24, x => !shore || island || x < home[0] + 80);
       if (!p) return;
@@ -254,9 +255,8 @@ const CampArt = (() => {
       const rng = stream(9);
       for (const it of [...L.houses]) {                        // lenha, barris e varal ao lado da casa, alinhados com ela
         const type = ['barrel', 'crate', 'woodpile', 'woodpile', 'clothes', 'bench'][Math.floor(rng() * 6)];
-        const side = it.wing ? -it.wing.side : rng() < 0.5 ? -1 : 1, d = it.w / 2 + (type === 'clothes' ? 34 : 16);
-        const x = it.x + side * Math.cos(it.a) * d, y = it.y + side * Math.sin(it.a) * d;
-        if (wetness(L, x, y) < -12) L.items.push({ type, x, y, r: 12, a: type === 'clothes' ? it.a + Math.PI / 2 : it.a });
+        const d = it.h / 2 + 17, x = it.x + Math.sin(it.a) * d, y = it.y - Math.cos(it.a) * d;   // nos fundos
+        if (!it.brick && free(x, y, 8, 12)) L.items.push({ type, x, y, r: 12, a: it.a });
       }
       for (let i = 0; i < 9; i++) { const x = yard[0] + (rng() - 0.5) * 380, y = yard[1] + (rng() - 0.5) * 300; if (wetness(L, x, y) < -20) L.items.push({ type: 'chicken', x, y, a: rng() * TAU, r: 4 }); }
     }
@@ -330,29 +330,46 @@ const CampArt = (() => {
       L.items.push({ type: 'tower', x, y, a: 0.2, r: 26 }); label('Torre de vigia', x, y - 44);
     }
 
-    /* ---------- trilhas: cada casa liga-se ao caminho mais próximo ---------- */
-    const walk = (a, b, w, rng) => {
-      const len = dist(a, b) || 1, n = Math.max(2, Math.round(len / 40)), bend = (rng() - 0.5) * Math.min(60, len * 0.25), nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
-      L.paths.push({ w, pts: Array.from({ length: n + 1 }, (_, i) => { const t = i / n, k = Math.sin(t * Math.PI) * bend + (i && i < n ? (rng() - 0.5) * 9 : 0); return [a[0] + (b[0] - a[0]) * t + nx * k, a[1] + (b[1] - a[1]) * t + ny * k]; }) });
+    /* ---------- ruas de chão: a principal, a travessa e entradas curtas ---------- */
+    const walk = (a, b, w, rng, curve = 0.04) => {
+      const len = dist(a, b) || 1, n = Math.max(2, Math.round(len / 40)), bend = (rng() - 0.5) * Math.min(60, len * curve), nx = -(b[1] - a[1]) / len, ny = (b[0] - a[0]) / len;
+      L.paths.push({ w, pts: Array.from({ length: n + 1 }, (_, i) => { const t = i / n, k = Math.sin(t * Math.PI) * bend + (i && i < n ? (rng() - 0.5) * 4 : 0); return [a[0] + (b[0] - a[0]) * t + nx * k, a[1] + (b[1] - a[1]) * t + ny * k]; }) });
     };
     {
       const rng = stream(11);
-      const doors = [...L.houses.map(h => [h.x - Math.sin(h.a) * (h.h / 2 + 8), h.y + Math.cos(h.a) * (h.h / 2 + 8)]),
-        ...L.items.filter(i => ['well', 'forge', 'smoker', 'stall', 'infirmary', 'stable', 'generator'].includes(i.type)).map(i => [i.x, i.y])];
-      const linked = [yard];
-      while (doors.length) {
-        let best = null;
-        for (const d of doors) for (const l of linked) if (!best || dist(d, l) < best[2]) best = [d, l, dist(d, l)];
-        const [d, near] = best, reach = dist(d, yard);          // perto do terreiro, a trilha sai direto dele
-        walk(reach < 330 ? [yard[0] + (d[0] - yard[0]) / reach * 70, yard[1] + (d[1] - yard[1]) / reach * 70] : near, d, 7, rng);
-        linked.push(best[0]); doors.splice(doors.indexOf(best[0]), 1);
+      const west = [L.gate[0], yard[1] + clamp(L.gate[1] - yard[1], -40, 40)];
+      walk(west, yard, 14, rng);
+      walk(yard, [home[0] - 72, home[1]], 14, rng);             // até a casa antiga
+      if (docks.length) walk([home[0] + 72, home[1]], docks[0], 9, rng);
+      /* travessa, só até onde há casas */
+      for (const s of [-1, 1]) {
+        const far = Math.max(0, ...lots.filter(l => (l.door === 'E' || l.door === 'W') && Math.sign(l.y - yard[1]) === s).map(l => Math.abs(l.y - yard[1])));
+        if (far) walk(yard, [yard[0], yard[1] + s * (far + 26)], 11, rng);
       }
-      for (const p of L.plots) walk(yard, [p.x, p.y], 6, rng);
-      if (docks.length) walk(yard, docks[0], 10, rng);
-      walk(yard, L.gate, 13, rng);
-      const out = [L.gate[0] + Math.cos(gateAngle) * 80, L.gate[1] + Math.sin(gateAngle) * 80];
-      walk(L.gate, out, 12, rng);
-      if (!island) { walk(out, [Math.cos(gateAngle) < 0 ? -40 : W + 40, clamp(out[1] + (rng() - 0.5) * H * 0.4, 40, H - 40)], 11, rng); label('Trilha', out[0] - 90, out[1] + 46); }
+      /* ruas de trás, quando a vila é grande */
+      for (const s of [-1, 1]) {
+        const back = lots.filter(l => Math.abs(l.y - yard[1]) > 260 && (l.door === 'S' || l.door === 'N') && Math.sign(l.y - yard[1]) === s);
+        if (back.length) walk([yard[0], yard[1] + s * 214], [Math.min(...back.map(l => l.x)), yard[1] + s * 214], 8, rng, 0);
+      }
+      /* da porta até a rua */
+      const onStreet = ([x, y]) => {
+        let best = null;
+        for (const p of L.paths.slice()) if (p.w >= 8) for (let i = 1; i < p.pts.length; i++) {
+          const [ax, ay] = p.pts[i - 1], [bx, by] = p.pts[i], dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), q = [ax + dx * t, ay + dy * t];
+          if (!best || dist(q, [x, y]) < dist(best, [x, y])) best = q;
+        }
+        return best;
+      };
+      for (const { it } of lots) {
+        const door = [it.x - Math.sin(it.a) * (it.h / 2 + (it.porch ? 24 : 6)), it.y + Math.cos(it.a) * (it.h / 2 + (it.porch ? 24 : 6))], to = onStreet(door);
+        if (to && dist(door, to) < 120) walk(door, to, 5, rng, 0);
+      }
+      for (const i of L.items.filter(i => ['stable', 'forge', 'smoker', 'infirmary', 'stall'].includes(i.type))) { const to = i.x > yard[0] + 130 && Math.abs(i.y - yard[1]) > 120 ? [yard[0] + 40, yard[1] + Math.sign(i.y - yard[1]) * 60] : onStreet([i.x, i.y]); if (to) walk(to, [i.x, i.y], 6, rng); }   // sem atravessar a casa antiga
+      for (const p of L.plots) { const to = onStreet([p.x, p.y]); if (to && dist(to, [p.x, p.y]) < 260) walk(to, [p.x, p.y], 5, rng); }
+      /* para fora do portão, a trilha serpenteia pela mata */
+      const out = [west[0] - 90, west[1] + (rng() - 0.5) * 50];
+      walk(L.gate, out, 12, rng, 0.2);
+      if (!island) { walk(out, [-40, clamp(out[1] + (rng() - 0.5) * H * 0.3, 40, H - 40)], 11, rng, 0.25); label('Trilha', out[0] - 70, out[1] + 46); }
     }
 
     if (waterName) label(waterName, ...(L.water.coast != null ? [W - 90, H * 0.16] : island ? [W * 0.09, H * 0.1] : L.water.river[5]));
