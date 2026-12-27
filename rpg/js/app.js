@@ -232,10 +232,10 @@
       return;
     }
     const gridToggle = el('button', { textContent: ui.grid ? 'Ocultar grade' : 'Mostrar grade', onclick: () => { ui.grid = !ui.grid; panel(); draw(); } });
-    const kinds = map.type === 'global' ? [['world', 'Gerar mundo…']] : [['dungeon', 'Gerar masmorra'], ['village', 'Gerar vila']];
+    const kinds = map.scene ? [] : map.type === 'global' ? [['world', 'Gerar mundo…']] : [['dungeon', 'Gerar masmorra'], ['village', 'Gerar vila']];
     box.append(el('div', { className: 'form' }, name,
-      el('p', { className: 'hint', textContent: `${map.type === 'global' ? 'Global (hexágonos)' : 'Local (quadrados)'} · ${map.w} × ${map.h}` }),
-      gridToggle,
+      el('p', { className: 'hint', textContent: `${map.scene ? 'Acampamento (cena 3D)' : map.type === 'global' ? 'Global (hexágonos)' : 'Local (quadrados)'} · ${map.w} × ${map.h}` }),
+      map.scene ? null : gridToggle,
       ...kinds.map(([k, label]) => el('button', {
         textContent: label,
         onclick: () => {

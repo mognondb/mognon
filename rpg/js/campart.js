@@ -66,12 +66,12 @@ const CampArt = (() => {
       const p = at(0.46, 0.5), w = rx * 0.55, h = ry * 0.42;
       put('farm', p, Math.min(w, h) * 0.62, { w, h, a: -0.05 }); label('Horta', p[0], p[1] + h / 2 + 18);
     }
-    if (income.includes('craft')) { const p = at(0.6, -0.4); put('shed', p, 48, { a: 0.06 }); label('Oficina', p[0], p[1] - 46); }
+    if (income.includes('craft')) { const p = at(0.6, -0.4); put('shed', p, 48, { a: 0.06 }); label('Oficina', p[0], p[1] - 66); }
     if (income.includes('trade')) { const p = at(-0.74, -0.14); put('stall', p, 34); label('Trocas', p[0], p[1] - 36); }
     if (income.includes('hunt')) { const p = at(-0.55, 0.52); put('smoker', p, 34); label('Defumador', p[0], p[1] + 42); }
     if (income.includes('gather')) { const p = at(-0.8, 0.24); put('baskets', p, 22); label('Coleta', p[0], p[1] + 30); }
     if (has('infirmary')) { const p = at(-0.2, 0.34); put('infirmary', p, 36); label('Enfermaria', p[0], p[1] + 44); }
-    if (has('tower')) { const p = at(-0.9, -0.36); put('tower', p, 30, { a: 0 }); label('Torre', p[0], p[1] - 38); }
+    if (has('tower')) { const p = at(-0.9, -0.36); put('tower', p, 30, { a: 0 }); label('Torre', p[0], p[1] - 74); }
     if (income.includes('fish')) {
       let p;
       if (L.water.river) p = [riverX - 34, cy + ry * 0.45];
@@ -93,7 +93,7 @@ const CampArt = (() => {
       const house = { type: 'house', x: p[0], y: p[1], w, h, a: 0.03, beds: count[0] };
       L.items.push(house); houses = [house];
       for (const dx of [-0.3, 0, 0.3]) L.taken.push({ x: p[0] + dx * w, y: p[1], r: h * 0.62 });
-      label('Casarão', p[0], p[1] - h / 2 - 18);
+      label('Casarão', p[0], p[1] - h / 2 - 62);
     } else {
       const cabins = o.shelter === 'cabins';
       for (const s of spots) {
@@ -197,8 +197,7 @@ const CampArt = (() => {
   }
   let sprites = null;
 
-  function forest(ctx, L) {
-    sprites ||= canopies();
+  function treeSpots(L) {
     const r = rng(L.o.seed + 17), trees = [], rocky = L.o.place === 'Serra' || L.o.place === 'Alto de um morro';
     for (let y = -10; y < L.H + 30; y += 25) for (let x = -10; x < L.W + 30; x += 25) {
       const px = x + (r() - 0.5) * 24, py = y + (r() - 0.5) * 24, size = 17 + r() * 13, v = r() < 0.04 ? 4 : Math.floor(r() * 4), skip = r();
@@ -210,6 +209,12 @@ const CampArt = (() => {
       if (skip < 0.06) continue;
       trees.push([px, py, size, v, r() * TAU]);
     }
+    return trees;
+  }
+
+  function forest(ctx, L) {
+    sprites ||= canopies();
+    const trees = treeSpots(L);
     ctx.save();
     ctx.fillStyle = 'rgba(12,18,8,.42)';
     for (const [x, y, s] of trees) { ctx.beginPath(); ctx.ellipse(x + s * 0.45, y + s * 0.5, s * 0.85, s * 0.72, 0.7, 0, TAU); ctx.fill(); }
@@ -408,6 +413,7 @@ const CampArt = (() => {
   }
 
   function terrain(ctx, map) {
+    if (window.Camp3D?.draw(ctx, map)) return;               // 3D quando o navegador tem WebGL
     const L = layout(map), { W, H } = L;
     ground(ctx, L);
     const paint = it => {
@@ -448,5 +454,5 @@ const CampArt = (() => {
     const W = map.w * S, H = map.h * S;
     return layout(map).labels.map(l => ({ text: l.text, x: clamp(l.x, l.text.length * 5 + 10, W - l.text.length * 5 - 10), y: clamp(l.y, 22, H - 22) }));
   };
-  return { terrain, labels };
+  return { terrain, labels, layout, ground, treeSpots, wetness, inClearing, toLine };
 })();
