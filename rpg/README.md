@@ -29,4 +29,6 @@ O botão "Cidade real" monta uma cidade em ruínas a partir de dados do
 por nome do lugar ou coordenadas, ou por um arquivo JSON/GeoJSON exportado do overpass-turbo.eu.
 Já vem com o Centro de Florianópolis pronto (`data/florianopolis.js`).
 Controles de anos, destruição, vegetação e alagamento; zonas, rotas e barreiras.
+
+Comunidades e facções (`js/factions.js`): ficha com liderança, recursos, necessidades, segredos e relações; territórios e sedes no mapa.
 Imagens do Google Maps/Earth não são usadas: os termos do Google não permitem desenhar mapas a partir delas.

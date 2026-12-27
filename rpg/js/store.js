@@ -8,7 +8,7 @@ const Store = (() => {
     return { id: uid(), name, type, w, h, cells: type === 'city' ? '' : BLANK[type].repeat(w * h), objects: [], paths: [] };
   }
   function newWorld(name) {
-    return { id: uid(), name, desc: '', maps: [] };
+    return { id: uid(), name, desc: '', maps: [], factions: [] };
   }
 
   /* Valida um arquivo importado antes de aceitá-lo. */
@@ -24,6 +24,13 @@ const Store = (() => {
   /* Lugares de versões anteriores trocam o desenho pela marca equivalente. */
   function upgrade(db) {
     const marks = { city: 'ring', village: 'dot', castle: 'square', ruin: 'diamond' };
+    for (const w of db.worlds) {
+      w.factions = (Array.isArray(w.factions) ? w.factions : []).filter(f => f && typeof f.name === 'string');
+      for (const f of w.factions) {
+        if (!/^#[0-9a-f]{6}$/i.test(f.color)) f.color = '#b3362b';
+        f.has ||= []; f.needs ||= []; f.relations ||= {};
+      }
+    }
     for (const w of db.worlds) for (const m of w.maps) {
       if (m.type !== 'global') continue;
       for (const o of m.objects) if (o.kind === 'pin' && marks[o.icon]) o.icon = marks[o.icon];

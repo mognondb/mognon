@@ -850,9 +850,36 @@ const Render = (() => {
       }
     }
   }
-  function drawPath(ctx, p) {
+  /* Território de facção: contorno suave na cor dela, com o nome no meio. */
+  function territory(ctx, p, f, k) {
+    const n = p.pts.length, mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    const shape = new Path2D();
+    shape.moveTo(...mid(p.pts[n - 1], p.pts[0]));
+    p.pts.forEach((q, i) => shape.quadraticCurveTo(...q, ...mid(q, p.pts[(i + 1) % n])));
+    shape.closePath();
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.globalAlpha = 0.2; ctx.fillStyle = f.color; ctx.fill(shape);
+    ctx.save(); ctx.clip(shape); ctx.globalAlpha = 0.3; ctx.strokeStyle = f.color; ctx.lineWidth = 16 * k; ctx.stroke(shape); ctx.restore();
+    ctx.globalAlpha = 0.95; ctx.strokeStyle = f.color; ctx.lineWidth = 3 * k; ctx.stroke(shape);
+    ctx.restore();
+    /* centro de massa do polígono */
+    let area = 0, x = 0, y = 0;
+    p.pts.forEach(([ax, ay], i) => {
+      const [bx, by] = p.pts[(i + 1) % n], cross = ax * by - bx * ay;
+      area += cross; x += (ax + bx) * cross; y += (ay + by) * cross;
+    });
+    if (Math.abs(area) > 1) text(ctx, f.name, x / (3 * area), y / (3 * area) - 14 * k, 30 * k);
+  }
+
+  function drawPath(ctx, p, factions = [], k = 1) {
     const style = PATHS[p.type];
     if (!style || p.pts.length < 2) return;
+    if (p.type === 'territory') {
+      const f = factions.find(f => f.id === p.faction);
+      if (f && p.pts.length > 2) territory(ctx, p, f, k);
+      return;
+    }
     if (style.area) {                                        // zona: área fechada e hachurada
       const shape = new Path2D();
       p.pts.forEach((q, i) => i ? shape.lineTo(...q) : shape.moveTo(...q));
@@ -923,13 +950,23 @@ const Render = (() => {
   }
 
   /* Traços e objetos, desenhados sobre o terreno. */
+  function flag(ctx, x, y, color) {
+    ctx.save();
+    ctx.translate(x, y); ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.lineJoin = 'round';
+    disc(ctx, 0, 0, 3.5, INK);
+    line(ctx, 0, 0, 0, -26);
+    ctx.beginPath(); ctx.moveTo(0, -26); ctx.lineTo(19, -21); ctx.lineTo(0, -13); ctx.closePath();
+    ctx.fillStyle = color; ctx.fill(); ctx.stroke();
+    ctx.restore();
+  }
+
   /* Cidades são mapas grandes: marcas e nomes são ampliados para continuarem legíveis. */
   const zoomOf = map => map.type === 'city' ? 1.6 : 1;
 
-  function objects(ctx, map, selected, live) {
+  function objects(ctx, map, selected, live, factions = []) {
     const k = zoomOf(map);
     const grow = (o, paint) => { ctx.save(); ctx.translate(o.x, o.y); ctx.scale(k, k); ctx.translate(-o.x, -o.y); paint(); ctx.restore(); };
-    map.paths.forEach(p => { if (!inTerrain(p, live)) drawPath(ctx, p); });
+    map.paths.forEach(p => { if (!inTerrain(p, live)) drawPath(ctx, p, factions, k); });
     const ring = (x, y, r) => {
       ctx.save(); ctx.lineWidth = 3.5; ctx.strokeStyle = '#fff'; disc(ctx, x, y, r, null);
       ctx.lineWidth = 1.5; ctx.strokeStyle = INK; ctx.setLineDash([5, 4]); disc(ctx, x, y, r, null); ctx.restore();
@@ -943,6 +980,13 @@ const Render = (() => {
       if (o.id === selected) ring(o.x, o.y, 26);
     });
     for (const o of map.objects) if (o.kind === 'pin') grow(o, () => {
+      const base = factions.find(f => f.id === o.faction);
+      if (base) {                                          // sede: bandeira na cor da facção
+        flag(ctx, o.x, o.y, base.color);
+        if (o.id === selected) ring(o.x, o.y - 8, 21);
+        if (o.text) text(ctx, o.text, o.x, o.y + 14, 17);
+        return;
+      }
       if (!o.icon) { pin(ctx, o, o.id === selected); return; }
       stamp(ctx, o.icon, o.x, o.y, 1.15);                  // lugar representado por um símbolo
       if (o.id === selected) ring(o.x, o.y, 21);
@@ -967,13 +1011,13 @@ const Render = (() => {
   }
   const invalidate = () => { cache.key = null; };
 
-  function draw(ctx, map, { grid = false, selected = null, draft = false, live = null } = {}) {
+  function draw(ctx, map, { grid = false, selected = null, draft = false, live = null, factions } = {}) {
     const [w, h] = size(map);
     ctx.drawImage(cached(map, grid, draft, live), 0, 0, w, h);
-    objects(ctx, map, selected, live);
+    objects(ctx, map, selected, live, factions);
   }
   /* Desenho direto, sem a imagem guardada (exportação). */
-  function full(ctx, map, options) { terrain(ctx, map, options); objects(ctx, map); }
+  function full(ctx, map, options = {}) { terrain(ctx, map, options); objects(ctx, map, null, null, options.factions); }
 
   const kit = { INK, STEP, hash, random, noise, contour, blob, line, disc, paper, text };
   return { S, center, size, cellAt, neighbors, shift, zoomOf, draw, full, stamp, invalidate, kit };

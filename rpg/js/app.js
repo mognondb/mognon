@@ -34,7 +34,7 @@
   let db = await Store.load() || { worlds: [] };
   let world = db.worlds.find(w => w.id === db.current) || db.worlds[0];
   let map = null;
-  const ui = { tool: 'pan', terrain: { global: 'g', local: 'c' }, brush: 1, path: 'river', stamp: 'ring', grid: false, selected: null };
+  const ui = { tool: 'pan', terrain: { global: 'g', local: 'c' }, brush: 1, path: 'river', stamp: 'ring', grid: false, selected: null, faction: null, baseFor: null };
   const view = { x: 0, y: 0, z: 1 };
   const history = new Map();          // id do mapa -> { undo: [], redo: [] }
 
@@ -86,7 +86,7 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (!map) return;
       ctx.setTransform(dpr * view.z, 0, 0, dpr * view.z, dpr * view.x, dpr * view.y);
-      Render.draw(ctx, map, { grid: ui.grid, selected: ui.selected, draft: drag?.mode === 'brush', live: drag?.path?.id });
+      Render.draw(ctx, map, { grid: ui.grid, selected: ui.selected, draft: drag?.mode === 'brush', live: drag?.path?.id, factions: world.factions });
       if (hover && ui.tool === 'brush') {
         const radius = (ui.brush - 1) * Render.S + Render.S / 2;
         for (const [color, width] of [['#fff', 3], ['#3a2a1c', 1]]) {
@@ -151,6 +151,10 @@
       box.append(el('h2', { textContent: 'Tipo de traço' }), el('div', { className: 'palette' },
         ...pathTypes().map(k => choice(PATHS[k].name, ui.path === k,
           () => { ui.path = k; }, el('span', { className: 'swatch', style: `background:${PATHS[k].color}` })))));
+      if (ui.path === 'territory') box.append(el('h2', { textContent: 'De quem' }), ...(world.factions.length
+        ? [el('div', { className: 'palette' }, ...world.factions.map(f => choice(f.name, territoryOwner() === f.id,
+          () => { ui.faction = f.id; panel(); }, el('span', { className: 'swatch', style: `background:${f.color}` }))))]
+        : [el('p', { className: 'hint', textContent: 'Crie uma facção no painel da direita.' })]));
     } else if (ui.tool === 'stamp') {
       box.append(el('h2', { textContent: 'Símbolo' }), el('div', { className: 'palette' },
         ...Object.entries(STAMPS).map(([k, name]) => {
@@ -161,8 +165,10 @@
     }
     box.append(el('p', { className: 'hint', textContent: HINTS[ui.tool] }));
   }
-  const pathTypes = () => Object.keys(PATHS).filter(k => map?.type === 'city' ? PATHS[k].city : !PATHS[k].city);
-  function setTool(id) { ui.tool = id; toolbar(); }
+  const pathTypes = () => Object.keys(PATHS).filter(k => k === 'territory' || (map?.type === 'city' ? PATHS[k].city : !PATHS[k].city))
+    .sort((a, b) => (a === 'territory') - (b === 'territory'));
+  const territoryOwner = () => world.factions.some(f => f.id === ui.faction) ? ui.faction : world.factions[0]?.id;
+  function setTool(id) { ui.tool = id; ui.baseFor = null; toolbar(); }
 
   function field(label, input) { return el('label', {}, label, input); }
 
@@ -170,8 +176,19 @@
   function panel() {
     const box = $('right');
     box.replaceChildren();
-    if (!map) return;
-    const o = map.objects.find(i => i.id === ui.selected);
+    const context = {
+      el, field, box, world, map, current: world.factions.find(f => f.id === ui.faction),
+      open: id => { ui.faction = id; ui.selected = null; panel(); toolbar(); draw(); },
+      save: persist, redraw: draw, remove: removeFaction,
+      drawTerritory: id => {
+        ui.faction = id; ui.path = 'territory'; setTool('path');
+        status('Arraste contornando a área da facção.');
+      },
+      placeBase: id => { setTool('pin'); ui.baseFor = id; status('Clique no local da sede.'); }
+    };
+    const o = map?.objects.find(i => i.id === ui.selected);
+    if (!o && context.current) return Factions.sheet(context);
+    if (!map) return Factions.list(context);
     /* Uma edição de texto conta como um único passo no histórico. */
     const bind = (input, apply) => {
       let before;
@@ -210,6 +227,7 @@
     if (map.type === 'city') {
       box.append(el('div', { className: 'form' }, name, ...cityControls(),
         el('button', { className: 'danger', textContent: 'Excluir mapa', onclick: deleteMap })));
+      Factions.list(context);
       placeList(box);
       return;
     }
@@ -226,7 +244,21 @@
         }
       })),
       el('button', { className: 'danger', textContent: 'Excluir mapa', onclick: deleteMap })));
+    Factions.list(context);
     placeList(box);
+  }
+  function removeFaction(f) {
+    confirmDialog('Excluir facção?', `"${f.name}", seus territórios e sedes serão removidos.`, () => {
+      world.factions = world.factions.filter(x => x !== f);
+      world.factions.forEach(x => delete x.relations[f.id]);
+      for (const m of world.maps) {
+        m.paths = m.paths.filter(p => p.faction !== f.id);
+        m.objects.forEach(o => { if (o.faction === f.id) delete o.faction; });
+        history.delete(m.id);
+      }
+      ui.faction = null;
+      persist(); buttons(); toolbar(); panel(); draw();
+    });
   }
   function cityControls() {
     const a = map.apoc;
@@ -261,12 +293,12 @@
 
   function open(id) {
     map = world.maps.find(m => m.id === id) || world.maps[0] || null;
-    ui.selected = null;
+    ui.selected = null; ui.baseFor = null;
     mapList(); toolbar(); panel(); buttons(); status(''); fit(); persist();
   }
   function openWorld(w) {
     Home.hide();
-    world = w; header(); open(w.currentMap);
+    world = w; world.factions ||= []; ui.faction = null; header(); open(w.currentMap);
     if (!map) status('Esta campanha ainda não tem mapas. Use "+ Novo mapa" ou "Cidade real".');
   }
 
@@ -549,7 +581,13 @@
       const t = len ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / len)) : 0;
       return Math.hypot(ax + t * dx - x, ay + t * dy - y) < 8 + 6 / view.z;
     };
-    return [...map.paths].reverse().find(p => p.pts.some((pt, i) => i && near(p.pts[i - 1], pt)));
+    return [...map.paths].reverse().find(p => p.pts.some((pt, i) => (i || PATHS[p.type]?.area) && near(p.pts.at(i - 1), pt)));
+  }
+  function territoryAt(x, y) {
+    return [...map.paths].reverse().find(p => p.type === 'territory' && p.pts.reduce((hit, [ax, ay], i) => {
+      const [bx, by] = p.pts[(i + 1) % p.pts.length];
+      return (ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax ? !hit : hit;
+    }, false));
   }
   const inside = (x, y) => { const [w, h] = Render.size(map); return x >= 0 && y >= 0 && x <= w && y <= h; };
 
@@ -576,11 +614,17 @@
     else if (ui.tool === 'fill') { flood(x, y); commit(before); }
     else if (ui.tool === 'path' && inside(x, y)) {
       const p = { id: Store.uid(), type: ui.path, pts: [[x, y]] };
+      if (ui.path === 'territory') {
+        if (!territoryOwner()) { status('Crie uma facção antes de desenhar territórios.'); return; }
+        p.faction = territoryOwner();
+      }
       map.paths.push(p);
       drag = { mode: 'path', before, path: p };
     } else if (ui.tool === 'select') {
       const o = objectAt(x, y);
       ui.selected = o?.id || null;
+      /* clicar numa sede ou dentro de um território abre a ficha da facção */
+      ui.faction = o ? null : territoryAt(x, y)?.faction || null;
       drag = o ? { mode: 'move', before, o, dx: o.x - x, dy: o.y - y } : { mode: 'pan', last: s };
       panel();
     } else if (ui.tool === 'erase') {
@@ -647,7 +691,11 @@
       panel(); draw();
     };
     const base = { id: Store.uid(), x, y };
-    if (ui.tool === 'stamp') {
+    const owner = ui.tool === 'pin' && world.factions.find(f => f.id === ui.baseFor);
+    if (owner) {
+      ui.baseFor = null; status('');
+      add({ ...base, kind: 'pin', faction: owner.id, text: `Sede: ${owner.name}` });
+    } else if (ui.tool === 'stamp') {
       add({ ...base, kind: 'stamp', icon: ui.stamp, scale: 1 });
     } else {
       const pin = ui.tool === 'pin';
@@ -696,7 +744,7 @@
     const c = el('canvas', { width: Math.ceil(w * k), height: Math.ceil(h * k) });
     const g = c.getContext('2d');
     g.scale(k, k);
-    Render.full(g, map, { grid: ui.grid });
+    Render.full(g, map, { grid: ui.grid, factions: world.factions });
     c.toBlob(b => b && download(`${slug(map.name)}.png`, b), 'image/png');
   };
   $('backup').onclick = () => { flush(); download('atlas-mundos.json', new Blob([JSON.stringify(db)], { type: 'application/json' })); };

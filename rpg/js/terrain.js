@@ -30,6 +30,7 @@ const PATHS = {
   river: { name: 'Rio', color: '#3f7cb0', width: 6, dash: [] },
   road: { name: 'Estrada', color: '#6b4a2b', width: 3, dash: [9, 6] },
   border: { name: 'Fronteira', color: '#a5262b', width: 3, dash: [14, 5, 3, 5] },
+  territory: { name: 'Território', color: '#b3362b', area: true },
   route: { name: 'Rota', color: '#1f4e8c', width: 4, dash: [12, 8], city: true },
   barrier: { name: 'Barreira', color: '#2b2119', width: 5, dash: [3, 7], city: true },
   danger: { name: 'Zona infestada', color: '#9c2f22', area: true, city: true },
