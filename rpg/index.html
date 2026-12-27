@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Atlas — criação de mundos para RPG</title>
+<meta name="claude:search" content="Gerenciador de mundos para campanhas de RPG, com editor de mapas globais em hexágonos e mapas locais em grade. Pinte terrenos, desenhe rios e estradas, coloque símbolos, nomes e marcadores com anotações, e ligue um lugar do mapa do mundo a um mapa detalhado.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <strong class="brand">Atlas</strong>
+  <label class="field">Mundo <select id="worldSel"></select></label>
+  <button id="worldEdit" title="Editar mundo">Editar</button>
+  <button id="worldNew">+ Mundo</button>
+  <span class="grow"></span>
+  <button id="undo" title="Desfazer (Ctrl+Z)">↶</button>
+  <button id="redo" title="Refazer (Ctrl+Y)">↷</button>
+  <button id="png">Exportar PNG</button>
+  <button id="backup">Salvar cópia</button>
+  <button id="restore">Abrir cópia</button>
+  <input type="file" id="file" accept=".json,application/json" hidden>
+</header>
+<main>
+  <aside id="left">
+    <section>
+      <h2>Mapas</h2>
+      <ul id="mapList"></ul>
+      <button id="mapNew" class="wide">+ Novo mapa</button>
+    </section>
+    <section>
+      <h2>Ferramentas</h2>
+      <div id="tools" class="grid2"></div>
+    </section>
+    <section id="options"></section>
+  </aside>
+  <div id="stage">
+    <canvas id="canvas" aria-label="Mapa"></canvas>
+    <div id="zoom">
+      <button id="zoomOut" title="Afastar">−</button>
+      <button id="zoomFit" title="Enquadrar mapa">Ajustar</button>
+      <button id="zoomIn" title="Aproximar">+</button>
+    </div>
+    <div id="status" role="status"></div>
+  </div>
+  <aside id="right"></aside>
+</main>
+<dialog id="dialog"></dialog>
+<script src="js/terrain.js"></script>
+<script src="js/store.js"></script>
+<script src="js/generate.js"></script>
+<script src="js/render.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
