@@ -29,7 +29,7 @@ const Camp = (() => {
     escola: { name: 'Escola rural', text: 'Salas viram dormitórios e a quadra, área comum.' },
     posto: { name: 'Posto de estrada', text: 'Loja, cobertura das bombas e borracharia.' }
   };
-  const ENERGY = { generator: 'Gerador a combustível', solar: 'Painéis solares', wind: 'Cata-vento' };
+  const ENERGY = { generator: 'Gerador a gasolina ou diesel', solar: 'Placas solares (raro: 20+ anos)', wind: 'Cata-vento' };
   const VEHICLES = {
     none: { name: 'Nenhum', fuel: 0 }, moto: { name: 'Motos', fuel: 1, loot: 0.7 },
     car: { name: 'Caminhonete', fuel: 2, loot: 1.2 }, truck: { name: 'Caminhão e caminhonete', fuel: 4, loot: 1.8 }
@@ -40,7 +40,7 @@ const Camp = (() => {
   const HEALTH = ['Saudável', 'Ferido', 'Doente', 'Morto'];
   const STRUCTURES = {
     shelter: { name: 'Reforço das construções', cost: 8, stamp: 'camp', text: 'O moral não cai com o mau tempo.' },
-    solar: { name: 'Painéis solares', cost: 14, stamp: 'square', text: 'Energia sem gastar combustível.' },
+    solar: { name: 'Placas solares', cost: 24, stamp: 'square', text: 'Exige técnica rara (povoados com 20+ anos). Energia sem gastar combustível.' },
     garden: { name: 'Horta', cost: 6, stamp: 'tree', text: '+2 comida por dia.' },
     traps: { name: 'Armadilhas', cost: 4, stamp: 'barricade', text: '+1 comida por dia.' },
     rain: { name: 'Coletor de chuva', cost: 5, stamp: 'chest', text: 'Metade dos dias, +4 água.' },
@@ -104,7 +104,7 @@ const Camp = (() => {
     c => { if (c.built.includes('shelter')) return 'Temporal durante a noite, mas os reforços aguentaram.'; c.morale -= 6; return 'Um temporal arrancou chapas dos telhados. O moral caiu.'; }
   ];
 
-  function passDay(c) {
+  function passDay(c, years = 30) {
     c.previous = null;
     c.previous = JSON.stringify(c);
     c.day++;
@@ -117,7 +117,7 @@ const Camp = (() => {
     }
     let hungry = false;
     const energy = c.energy || [];
-    if (energy.includes('solar') || energy.includes('wind') || c.built.includes('solar')) c.morale += 1;
+    if (energy.includes('wind') || (years >= 20 && (energy.includes('solar') || c.built.includes('solar')))) c.morale += 1;
     else if (energy.includes('generator')) {
       if (c.stock.fuel > 0) { c.stock.fuel--; c.morale += 1; }
       else { c.morale -= 3; note(c, 'O gerador parou: acabou o combustível.'); }
@@ -227,7 +227,9 @@ const Camp = (() => {
         step('De onde vem a água', radios('water', WATER)),
         step('O que o grupo ocupou', radios('base', BASES), el('small', { textContent: Object.values(BASES).map(b => `${b.name}: ${b.text}`).join(' ') })),
         step('Energia', el('div', { className: 'chips' }, ...Object.entries(ENERGY).map(([id, text]) => {
-          const input = el('input', { type: 'checkbox', checked: a.energy.includes(id), value: id });
+          const early = id === 'solar' && (world.scenario?.years ?? 30) < 20;
+          if (early) a.energy = a.energy.filter(x => x !== 'solar');
+          const input = el('input', { type: 'checkbox', checked: a.energy.includes(id), disabled: early, value: id });
           input.onchange = () => { a.energy = input.checked ? [...a.energy, id] : a.energy.filter(x => x !== id); };
           return el('label', { className: 'chip' }, input, text);
         }))),
@@ -284,7 +286,8 @@ const Camp = (() => {
       const done = c.built.includes(id);
       return el('div', { className: 'build' }, el('div', {}, el('b', { textContent: s.name }), el('small', { textContent: s.text })),
         el('button', {
-          textContent: done ? 'Construído' : `Construir (${s.cost} materiais)`, disabled: done || c.stock.parts < s.cost,
+          textContent: done ? 'Construído' : id === 'solar' && (world.scenario?.years ?? 30) < 20 ? 'Ninguém sabe instalar ainda' : `Construir (${s.cost} materiais)`,
+          disabled: done || c.stock.parts < s.cost || (id === 'solar' && (world.scenario?.years ?? 30) < 20),
           onclick: () => { c.stock.parts -= s.cost; c.built.push(id); c.previous = null; note(c, `${s.name}: construção terminada.`); ctx.addToMap(c); again(); }
         }));
     });
@@ -323,7 +326,7 @@ const Camp = (() => {
         el('button', { textContent: 'Ver mapa do acampamento', onclick: () => ctx.openMap(c) }),
         el('button', { textContent: 'Mudar características', onclick: () => { ctx.editing = true; box.scrollTop = 0; box.hidden = true; show(ctx); } }),
         el('button', { textContent: 'Desfazer último dia', disabled: !c.previous, onclick: () => { world.camp = JSON.parse(c.previous); again(); } }),
-        el('button', { className: 'on', textContent: 'Passar um dia →', onclick: () => { passDay(c); again(); } })),
+        el('button', { className: 'on', textContent: 'Passar um dia →', onclick: () => { passDay(c, world.scenario?.years ?? 30); again(); } })),
       el('div', { className: 'stats' }, stat('Dia', c.day), stat('Pessoas aqui', `${present(c).length}/${living(c).length}`),
         stat('Comida dura', lasts('food'), daysLeft(c, 'food') <= trip), stat('Água dura', lasts('water'), daysLeft(c, 'water') <= trip),
         stat('Moral', `${c.morale}%`, c.morale < 40)),

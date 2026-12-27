@@ -120,7 +120,7 @@ window.Camp3D = (() => {
     const heightAt = (x, y) => {
       const wet = CampArt.wetness(L, x, y);
       if (wet > -10) return -clamp((wet + 10) * 0.45, 0, 17);
-      return Render.kit.noise(x / 70, y / 70, 5) * 9 * clamp((CampArt.inClearing(L, x, y) - 0.9) * 2, 0, 1);
+      return Math.max(0, Render.kit.noise(x / 70, y / 70, 5)) * 9 * clamp((CampArt.inClearing(L, x, y) - 0.9) * 2, 0, 1);
     };
     for (let i = 0; i < verts.count; i++) verts.setY(i, heightAt(verts.getX(i) + W / 2, verts.getZ(i) + H / 2));
     floor.computeVertexNormals();
@@ -198,9 +198,10 @@ window.Camp3D = (() => {
     })();
     const grass = [], bushes = [], rocks = [], busy = (x, y, pad) => L.taken.some(t => Math.hypot(t.x - x, t.y - y) < t.r * 0.8 + pad) || L.paths.some(p => CampArt.toLine(x, y, p.pts) < p.w + pad);
     const tones = [0x7d8f3c, 0x97934a, 0x5f7a2e, 0xb3a366].map(c => new T.Color(c));
+    const onRoad = (x, y) => L.roads.some(rd => CampArt.toLine(x, y, rd.pts) < rd.w + 4) || L.fields.some(f => x > f.x - 4 && x < f.x + f.w + 4 && y > f.y - 4 && y < f.y + f.h + 4);
     for (let i = 0; i < W * H / 90; i++) {
       const x = r() * W, y = r() * H, d = CampArt.inClearing(L, x, y), wet = CampArt.wetness(L, x, y);
-      if (wet > -5 || (L.water.beach && y > L.water.beach) || busy(x, y, 3) || d < 0.4 || Render.kit.noise(x / 60, y / 60, 8) < (d < 1 ? [0.66, 0.52, 0.42][L.stage] : [0.45, 0.3, 0.18][L.stage])) continue;
+      if (onRoad(x, y) || wet > -5 || (L.water.beach && y > L.water.beach) || busy(x, y, 3) || d < 0.4 || Render.kit.noise(x / 60, y / 60, 8) < (d < 1 ? [0.66, 0.52, 0.42][L.stage] : [0.45, 0.3, 0.18][L.stage])) continue;
       const s = 3 + r() * (d > 1 ? 7 : 4);
       grass.push([X(x), heightAt(x, y), Z(y), s, s, s, r() * TAU, tones[Math.floor(r() * 4)]]);
       if (d > 1.02 && r() < [0.01, 0.035, 0.09][L.stage]) { const b = 7 + r() * 8; bushes.push([X(x), heightAt(x, y) + b * 0.45, Z(y), b, b * 0.75, b, r() * TAU, greens[Math.floor(r() * 4)]]); }
@@ -208,6 +209,7 @@ window.Camp3D = (() => {
     for (let i = 0; i < 700; i++) {
       const x = r() * W, y = r() * H, wet = CampArt.wetness(L, x, y), rocky = L.o.place === 'Serra' || L.o.place === 'Alto de um morro';
       const bank = wet > -14 && wet < 4, outcrop = rocky && CampArt.inClearing(L, x, y) > 1.1 && Render.kit.noise(x / 150, y / 150, L.o.seed % 991 + 5) > 0.6;
+      if (onRoad(x, y)) continue;
       if (!bank && !outcrop && (r() > 0.05 || wet > 0 || busy(x, y, 8))) continue;
       const s = outcrop ? 6 + r() * 20 : 1.5 + r() * (bank ? 6 : 3), v = 0.7 + r() * 0.5;
       rocks.push([X(x), heightAt(x, y) + s * 0.25, Z(y), s, s * (0.5 + r() * 0.35), s * (0.7 + r() * 0.5), r() * TAU, new T.Color(0x8d877a).multiplyScalar(v)]);
@@ -215,6 +217,18 @@ window.Camp3D = (() => {
     instances(blades, keep(new T.MeshLambertMaterial({ side: T.DoubleSide })), grass, false);
     instances(crownGeometry(), leafMat, bushes);
     instances(new T.DodecahedronGeometry(1, 0), mat(0xffffff, { flatShading: true }), rocks);
+
+    /* plantações: milho, trigo e hortaliças */
+    const corn = [], wheat = [], greens2 = [];
+    for (const f of L.fields) for (let y = f.y + 6; y < f.y + f.h - 3; y += f.crop === 1 ? 6 : 11) for (let x = f.x + 6; x < f.x + f.w - 4; x += f.crop === 1 ? 5 : 8) {
+      const s = 0.75 + r() * 0.5, px = X(x + (r() - 0.5) * 3), pz = Z(y + (r() - 0.5) * 2);
+      if (f.crop === 0) corn.push([px, 7 * s, pz, 3.2 * s, 14 * s, 3.2 * s, r() * TAU, new T.Color(0x78a23a).multiplyScalar(0.8 + r() * 0.4)]);
+      else if (f.crop === 1) wheat.push([px, 3.5 * s, pz, 2 * s, 7 * s, 2 * s, r() * TAU, new T.Color(0xe0bd55).multiplyScalar(0.85 + r() * 0.3)]);
+      else greens2.push([px, 2.5 * s, pz, 4 * s, 3 * s, 4 * s, r() * TAU, new T.Color(r() < 0.12 ? 0xd98a2b : 0x7fae3c).multiplyScalar(0.8 + r() * 0.4)]);
+    }
+    instances(new T.ConeGeometry(1, 1, 5), mat(0xffffff, { flatShading: true }), corn);
+    instances(new T.ConeGeometry(1, 1, 4), mat(0xffffff, { flatShading: true }), wheat);
+    instances(new T.IcosahedronGeometry(1, 0), mat(0xffffff, { flatShading: true }), greens2);
 
     /* ---------- construções ---------- */
     const wood = () => mat(0xffffff, { map: tx.wood }), dark = () => mat(0x4c3421), stone = () => mat(0x8c867a, { flatShading: true });
@@ -257,8 +271,8 @@ window.Camp3D = (() => {
             const side = r() < 0.5 ? 1 : -1, t = r() * r();
             add(g, new T.IcosahedronGeometry(2 + r() * 4, 0), mat(0x55722f, { flatShading: true }), (r() - 0.5) * w, tall - 1 + rise * t, side * (h + 14) / 2 * (1 - t)).scale.y = 0.3;
           }
-          if (L.powered && w > 90) {                                       // placas solares reaproveitadas no telhado
-            for (let x = -w * 0.3; x < w * 0.1; x += 24) { const panel = add(g, boxg(21, 1.4, h * 0.34), mat(L.stage === 2 && r() < 0.25 ? 0x6c7076 : 0x1c2e4a, { roughness: 0.18, metalness: 0.55 }), x, tall + rise * 0.5 + 2, (h + 14) * 0.25); panel.rotation.x = slope; }
+          if (L.solar && it.label === 'Casa sede') {                       // poucas placas, só na casa principal
+            for (let x = -w * 0.2; x < 0; x += 24) { const panel = add(g, boxg(21, 1.4, h * 0.34), mat(L.stage === 2 && r() < 0.25 ? 0x6c7076 : 0x1c2e4a, { roughness: 0.18, metalness: 0.55 }), x, tall + rise * 0.5 + 2, (h + 14) * 0.25); panel.rotation.x = slope; }
           }
         }
         const front = h / 2 + 0.7, lit = () => L.powered ? mat(0x2a2410, { emissive: 0xffc860, emissiveIntensity: 0.55 }) : mat(0x151b20, { roughness: 0.2, metalness: 0.4 });
@@ -351,11 +365,14 @@ window.Camp3D = (() => {
         const top = add(g, boxg(58, 2, 40), mat(0xffffff, { map: tx.rust, roughness: 0.55, metalness: 0.2 }), 0, 30, -8); top.rotation.x = 0.12;
         add(g, boxg(28, 17, 17), mat(0xc58a1f, { roughness: 0.5, metalness: 0.3 }), -4, 10, 8);
         add(g, cyl(8, 8, 14, 12), mat(0x2b2d30, { metalness: 0.6 }), 14, 10, 8).rotation.z = Math.PI / 2;
-        add(g, cyl(2, 2, 22, 8), mat(0x26272a), -14, 26, 4);
+        add(g, cyl(2.4, 2.4, 30, 8), mat(0x26272a), -14, 30, 4);
+        for (let i = 0; i < 4; i++) { const puff = add(g, new T.SphereGeometry(4 + i * 2.4, 8, 6), mat(0x8c8a84, { transparent: true, opacity: 0.34 - i * 0.06 }), -16 - i * 7, 48 + i * 8, 2); puff.castShadow = false; }
         barrel(g, 34, 10); barrel(g, 36, -6);
+        add(g, cyl(9, 9, 34, 14).rotateZ(Math.PI / 2), mat(0x9d3f2c, { map: tx.rust, roughness: 0.6 }), -4, 12, -18);
+        for (let i = 0; i < 3; i++) add(g, boxg(6, 11, 9), mat(0x6d7a3a), 26 - i * 9, 6, 24);
       },
       solar(g) {
-        for (let x = -28; x <= 28; x += 28) for (const z of [-20, 16]) {
+        for (const x of [-15, 15]) for (const z of [0]) {
           add(g, cyl(1.6, 1.6, 12, 6), mat(0x5a5f62, { metalness: 0.6 }), x, 6, z);
           const panel = add(g, boxg(25, 1.6, 28), mat(0x1b3052, { roughness: 0.16, metalness: 0.6 }), x, 15, z); panel.rotation.x = 0.42;
           const frame = add(g, boxg(27, 1, 30), mat(0xb9bdbd, { metalness: 0.7, roughness: 0.4 }), x, 14, z); frame.rotation.x = 0.42;
@@ -485,6 +502,49 @@ window.Camp3D = (() => {
         for (const x of [-7, 8]) add(g, boxg(4, 1.6, 16), wood(), x, 7, 0);
         beam(g, [-18, 8, 3], [16, 7, -5], 0.9, mat(0xc3a878));
       },
+      netrack(g) {
+        for (const x of [-30, 0, 30]) { add(g, cyl(1.6, 1.8, 34, 6), dark(), x, 17, 0); }
+        beam(g, [-30, 33, 0], [30, 33, 0], 1.1, wood());
+        const net = mat(0x2f4a44, { wireframe: true });
+        const sheet = add(g, new T.PlaneGeometry(58, 30, 16, 9), net, 0, 18, 3); sheet.rotation.x = -0.35;
+        for (let i = 0; i < 6; i++) add(g, new T.SphereGeometry(2.6, 8, 6), mat(i % 2 ? 0xd9622b : 0xe8e4d8), -25 + i * 10, 4, 10 + r() * 4);
+        barrel(g, 42, 4); crate(g, -44, 8, 12);
+      },
+      fishrack(g) {
+        for (const z of [-16, 0, 16]) { for (const x of [-30, 30]) add(g, cyl(1.6, 1.8, 26, 6), dark(), x, 13, z); beam(g, [-30, 25, z], [30, 25, z], 1, wood());
+          for (let x = -25; x < 28; x += 7) { const fish = add(g, new T.SphereGeometry(3, 8, 6), mat([0xb9c4c6, 0xa9b0a8, 0xc9a070][Math.floor(r() * 3)], { metalness: 0.3, roughness: 0.45 }), x, 19, z); fish.scale.set(0.55, 1.9, 0.9); } }
+        add(g, boxg(30, 9, 16), wood(), 0, 5, 34); for (let i = 0; i < 5; i++) { const fish = add(g, new T.SphereGeometry(3, 8, 6), mat(0xbcc7cb, { metalness: 0.4, roughness: 0.35 }), -10 + i * 5, 11, 34); fish.scale.set(0.7, 0.5, 2); }
+      },
+      buoy(g) { add(g, new T.SphereGeometry(4.5, 10, 8), mat(0xd9622b, { roughness: 0.5 }), 0, -3, 0); add(g, cyl(0.5, 0.5, 12, 5), dark(), 0, 3, 0); },
+      hides(g, it) {
+        for (const x of [-20, 20]) add(g, cyl(2, 2.2, 38, 7), dark(), x, 19, 0);
+        for (const y of [6, 36]) beam(g, [-21, y, 0], [21, y, 0], 1.6, wood());
+        const skin = new T.Shape([[-13, -12], [-6, -9], [0, -13], [7, -9], [14, -12], [10, 0], [14, 12], [5, 9], [0, 13], [-6, 9], [-14, 12], [-10, 0]].map(p => new T.Vector2(...p)));
+        const m = add(g, new T.ShapeGeometry(skin), mat([0x9a6b42, 0xc4a57a, 0x6f4a30][it.tone % 3], { side: T.DoubleSide, map: tx.cloth }), 0, 21, 0); m.rotation.x = -0.45;
+      },
+      meatrack(g) {
+        for (const x of [-26, 26]) { beam(g, [x, 0, -10], [x, 36, 0], 1.6, dark()); beam(g, [x, 0, 10], [x, 36, 0], 1.6, dark()); }
+        beam(g, [-28, 36, 0], [28, 36, 0], 1.8, wood());
+        for (let x = -18; x < 20; x += 12) { const meat = add(g, new T.SphereGeometry(4.5, 8, 6), mat(0x93402f), x, 24, 0); meat.scale.set(0.8, 1.9, 0.8); }
+        add(g, boxg(34, 10, 16), wood(), 0, 5, 24); for (const x of [-9, 6]) add(g, boxg(9, 3, 7), mat(0x93402f), x, 11.5, 24);
+      },
+      kennel(g) {
+        add(g, boxg(26, 18, 22), wood(), -18, 9, -8); 
+        add(g, boxg(30, 3, 27), mat(0x6c4d37, { map: tx.shingle }), -18, 20, -8); add(g, boxg(9, 11, 1), mat(0x120d09), -18, 6, 3.5);
+        for (const [x, z, color] of [[10, 6, 0x6b4a2c], [24, -10, 0x2e2620]]) { add(g, boxg(15, 7, 7), mat(color), x, 8, z); add(g, boxg(6, 6, 6), mat(color), x + 9, 13, z); for (const dx of [-5, 5]) for (const dz of [-2, 2]) add(g, cyl(1, 1, 6, 5), mat(color), x + dx, 3, z + dz); }
+      },
+      drying(g) {
+        add(g, boxg(62, 4, 36), wood(), 0, 10, 0); for (const x of [-28, 28]) for (const z of [-15, 15]) add(g, cyl(1.6, 1.8, 10, 6), dark(), x, 5, z);
+        for (let i = 0; i < 70; i++) add(g, new T.SphereGeometry(1.8 + r(), 6, 4), mat([0x9b3b3b, 0xc98b2d, 0x6f8f3a, 0x7a3f6d][Math.floor(r() * 4)]), (r() - 0.5) * 56, 13.5, (r() - 0.5) * 30);
+      },
+      hives(g) { for (const [x, z] of [[-22, -6], [0, 8], [22, -6]]) { add(g, boxg(15, 6, 13), dark(), x, 3, z); for (let i = 0; i < 3; i++) add(g, boxg(14, 6.4, 12), mat(i % 2 ? 0xd8b25a : 0xe9e0c6, { map: tx.wood }), x, 9 + i * 7, z); add(g, boxg(18, 2.5, 16), mat(0x7a5a3a), x, 30, z); } },
+      scrap(g) {
+        vehicle(g, 0x8a4a30, true, 0);
+        for (let i = 0; i < 26; i++) { const m = add(g, boxg(5 + r() * 18, 2 + r() * 5, 4 + r() * 10), mat([0x8a5a3c, 0x73787c, 0x4d6c7a, 0xa2a6a2][Math.floor(r() * 4)], { metalness: 0.55, roughness: 0.55 }), 62 + (r() - 0.5) * 36, 2 + r() * 12, (r() - 0.5) * 36); m.rotation.set(r() * 0.6, r() * TAU, r() * 0.6); }
+        for (let y = 0; y < 3; y++) for (let z = -12; z <= 12; z += 8) beam(g, [-100, 4 + y * 7, z], [-52, 4 + y * 7, z], 3.4, mat(0xe8c49a, { map: tx.logs }));
+      },
+      scarecrow(g) { beam(g, [0, 0, 0], [0, 34, 0], 1.6, dark()); beam(g, [-13, 24, 0], [13, 24, 0], 1.4, dark()); add(g, boxg(16, 13, 6), mat(0x8d4a3a, { map: tx.cloth }), 0, 22, 0); add(g, new T.SphereGeometry(5, 10, 8), mat(0xd8c089), 0, 34, 0); add(g, cyl(3, 9, 4, 12), mat(0xb89146), 0, 39, 0); },
+      hay(g) { add(g, cyl(15, 15, 20, 16).rotateZ(Math.PI / 2), mat(0xd3ab4a, { map: tx.cloth }), 0, 14, 0); },
       crate(g) { crate(g, 0, 0, 15); if (r() < 0.4) crate(g, 2, -1, 10, 12); },
       barrel(g) { barrel(g, 0, 0); if (r() < 0.5) barrel(g, 15, 3); },
       logs(g) { for (const [z, y] of [[-7, 4], [0, 4], [7, 4], [-3.5, 10], [3.5, 10]]) beam(g, [-14, y, z], [14, y, z], 3.6, mat(0xe8c49a, { map: tx.logs })); },
