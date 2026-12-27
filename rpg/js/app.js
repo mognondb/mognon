@@ -34,7 +34,7 @@
   let db = Store.load() || demo();
   let world = db.worlds.find(w => w.id === db.current) || db.worlds[0];
   let map = null;
-  const ui = { tool: 'pan', terrain: { global: 'g', local: 'c' }, brush: 1, path: 'river', stamp: 'city', grid: true, selected: null };
+  const ui = { tool: 'pan', terrain: { global: 'g', local: 'c' }, brush: 1, path: 'river', stamp: 'city', grid: false, selected: null };
   const view = { x: 0, y: 0, z: 1 };
   const history = new Map();          // id do mapa -> { undo: [], redo: [] }
 
@@ -93,10 +93,7 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (!map) return;
       ctx.setTransform(dpr * view.z, 0, 0, dpr * view.z, dpr * view.x, dpr * view.y);
-      Render.draw(ctx, map, {
-        grid: ui.grid && view.z > 0.35, selected: ui.selected,
-        view: [-view.x / view.z, -view.y / view.z, (w - view.x) / view.z, (h - view.y) / view.z]
-      });
+      Render.draw(ctx, map, { grid: ui.grid, selected: ui.selected, draft: drag?.mode === 'brush' });
     });
   }
   function fit() {
@@ -181,7 +178,7 @@
       const form = el('div', { className: 'form' });
       form.append(el('h2', { textContent: { pin: 'Marcador', label: 'Nome', stamp: 'Símbolo' }[o.kind] }));
       if (o.kind !== 'stamp') form.append(field('Texto', bind(el('input', { value: o.text || '', maxLength: 80 }), v => { o.text = v; })));
-      if (o.kind === 'label') form.append(field('Tamanho', bind(el('input', { type: 'range', min: 12, max: 64, value: o.px || 20 }), v => { o.px = +v; })));
+      if (o.kind === 'label') form.append(field('Tamanho', bind(el('input', { type: 'range', min: 12, max: 64, value: o.px || 24 }), v => { o.px = +v; })));
       if (o.kind === 'stamp') form.append(field('Tamanho', bind(el('input', { type: 'range', min: 0.6, max: 4, step: 0.1, value: o.scale || 1 }), v => { o.scale = +v; })));
       if (o.kind === 'pin') {
         form.append(field('Anotações (história, NPCs, segredos…)', bind(el('textarea', { value: o.notes || '' }), v => { o.notes = v; })));
@@ -345,7 +342,7 @@
     const order = { pin: 0, label: 1, stamp: 2 };
     return [...map.objects].reverse().sort((a, b) => order[a.kind] - order[b.kind]).find(o => {
       if (o.kind === 'pin') return Math.hypot(o.x - x, o.y - 16 - y) < 16 + slack;
-      if (o.kind === 'label') return Math.abs(o.x - x) < (o.text.length * (o.px || 20)) / 3.4 + slack && Math.abs(o.y - y) < (o.px || 20) / 2 + slack;
+      if (o.kind === 'label') return Math.abs(o.x - x) < (o.text.length * (o.px || 24)) / 4.2 + slack && Math.abs(o.y - y) < (o.px || 24) / 2 + slack;
       return Math.hypot(o.x - x, o.y - y) < 14 * (o.scale || 1) + slack;
     });
   }
@@ -496,7 +493,7 @@
     const c = el('canvas', { width: Math.ceil(w * k), height: Math.ceil(h * k) });
     const g = c.getContext('2d');
     g.scale(k, k);
-    Render.draw(g, map, { grid: ui.grid });
+    Render.full(g, map, { grid: ui.grid });
     c.toBlob(b => b && download(`${slug(map.name)}.png`, b), 'image/png');
   };
   $('backup').onclick = () => { flush(); download('atlas-mundos.json', new Blob([JSON.stringify(db)], { type: 'application/json' })); };
@@ -534,4 +531,6 @@
   }).observe(canvas);
 
   openWorld(world);
+  /* Redesenha quando a fonte manuscrita terminar de carregar. */
+  document.fonts?.load('20px "IM Fell English"').then(() => { Render.invalidate(); draw(); }).catch(() => {});
 })();

@@ -2,7 +2,7 @@
 
 Site estático (HTML, CSS e JavaScript puros, sem instalação). Abra `index.html` no navegador.
 
-- **Mapas globais** em hexágonos e **mapas locais** em grade quadrada.
+- **Mapas globais** em hexágonos e **mapas locais** em grade quadrada, com visual de mapa desenhado à mão.
 - Pincel e balde de terreno, rios, estradas, fronteiras, símbolos e nomes.
 - Marcadores com anotações, que podem abrir outro mapa (mundo → cidade → taverna).
 - Geradores de continentes, masmorra e vila.

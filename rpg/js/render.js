@@ -1,9 +1,13 @@
 'use strict';
-/* Geometria (hexágonos no mapa global, quadrados no local) e desenho no canvas. */
+/* Geometria e desenho no estilo "feito à mão": pergaminho, nanquim e aquarela.
+   Toda irregularidade é calculada a partir da posição, então o traço não muda entre redesenhos. */
 const Render = (() => {
   const S = 32;                       // tamanho base de uma célula
   const HW = S, HH = S * 2 / Math.sqrt(3), ROW = HH * 0.75;
+  const INK = '#3a2a1c', PAPER = '#e9dcb9';
+  const FONT = '"IM Fell English", Georgia, serif';
 
+  /* ---------- geometria ---------- */
   function center(map, col, row) {
     if (map.type === 'local') return [col * S + S / 2, row * S + S / 2];
     return [col * HW + HW / 2 + (row & 1 ? HW / 2 : 0), row * ROW + HH / 2];
@@ -34,105 +38,600 @@ const Render = (() => {
     return [[c - 1, r], [c + 1, r], [c + s, r - 1], [c + s + 1, r - 1], [c + s, r + 1], [c + s + 1, r + 1]];
   }
 
-  function hex(ctx, x, y) {
-    const w = HW / 2 + 0.4, h = HH / 2 + 0.4;
-    ctx.beginPath();
-    ctx.moveTo(x, y - h); ctx.lineTo(x + w, y - h / 2); ctx.lineTo(x + w, y + h / 2);
-    ctx.lineTo(x, y + h); ctx.lineTo(x - w, y + h / 2); ctx.lineTo(x - w, y - h / 2);
-    ctx.closePath();
+  /* ---------- acaso determinístico ---------- */
+  function hash(a, b = 0, c = 0) {
+    let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263) ^ Math.imul(c | 0, 1274126177);
+    h = Math.imul(h ^ (h >>> 13), 1103515245);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  function random(a, b, c) {
+    let n = 0;
+    return (min = 0, max = 1) => min + (max - min) * hash(a * 7919 + ++n, b, c);
   }
 
-  /* Pequenos ornamentos sobre o terreno. */
-  function texture(ctx, t, x, y, type) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = '#0005';
-    ctx.fillStyle = '#0003';
-    const line = (...p) => {
-      ctx.beginPath(); ctx.moveTo(p[0], p[1]);
-      for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
-      ctx.stroke();
-    };
-    const dot = (a, b, r) => { ctx.beginPath(); ctx.arc(a, b, r, 0, 7); ctx.fill(); };
-    if (type === 'global') {
-      if (t === 'm' || t === 'n') line(-10, 6, -2, -7, 6, 6), line(2, 0, 6, -4, 11, 6);
-      else if (t === 'h') line(-10, 4, -5, -2, 0, 4), line(0, 6, 5, 0, 10, 6);
-      else if (t === 'f' || t === 'j') dot(-6, 2, 4.5), dot(5, -4, 4.5), dot(4, 7, 4.5);
-      else if (t === 'o') line(-8, 1, -4, -2, 0, 1, 4, -2);
-      else if (t === 'p') line(-9, 3, -1, 3), line(2, -3, 10, -3), line(-5, 3, -5, -2);
-      else if (t === 'd') line(-8, 4, -2, 1, 4, 4);
-      else if (t === 'v') line(-9, 7, -3, -5, 3, -5, 9, 7), dot(0, -9, 3);
-    } else {
-      if (t === 'b') line(-16, -5, 16, -5), line(-16, 6, 16, 6);
-      else if (t === 'w') line(-16, 0, 16, 0), line(0, -16, 0, 0), line(-8, 0, -8, 16);
-      else if (t === 'x') line(-16, -7, 16, -7), line(-16, 2, 16, 2), line(-16, 11, 16, 11);
-      else if (t === 'a') dot(-5, -3, 8), dot(6, 5, 8);
-      else if (t === 'k') ctx.strokeRect(-11, -11, 10, 10), ctx.strokeRect(2, 2, 10, 10);
-      else if (t === 'q') line(-9, 1, -4, -2, 1, 1, 6, -2);
+  /* ---------- contornos de regiões ---------- */
+  /* Contornos (polígonos fechados) das células que satisfazem `test`. */
+  function loops(map, test) {
+    const local = map.type === 'local', edges = new Map();
+    const key = p => `${Math.round(p[0])},${Math.round(p[1])}`;
+    for (let r = 0; r < map.h; r++) for (let c = 0; c < map.w; c++) {
+      if (!test(map.cells[r * map.w + c])) continue;
+      const [x, y] = center(map, c, r), s = r & 1 ? 0 : -1, w = HW / 2, h = HH / 2, q = S / 2;
+      const pts = local ? [[x - q, y - q], [x + q, y - q], [x + q, y + q], [x - q, y + q]]
+        : [[x, y - h], [x + w, y - h / 2], [x + w, y + h / 2], [x, y + h], [x - w, y + h / 2], [x - w, y - h / 2]];
+      const near = local ? [[c, r - 1], [c + 1, r], [c, r + 1], [c - 1, r]]
+        : [[c + s + 1, r - 1], [c + 1, r], [c + s + 1, r + 1], [c + s, r + 1], [c - 1, r], [c + s, r - 1]];
+      near.forEach(([a, b], i) => {
+        if (a >= 0 && b >= 0 && a < map.w && b < map.h && test(map.cells[b * map.w + a])) return;
+        const from = pts[i], to = pts[(i + 1) % pts.length], k = key(from);
+        if (!edges.has(k)) edges.set(k, []);
+        edges.get(k).push([from, to]);
+      });
     }
+    const out = [];
+    for (const list of edges.values()) {
+      while (list.length) {
+        let [from, to] = list.pop();
+        const loop = [from], start = key(from);
+        while (key(to) !== start) {
+          const next = edges.get(key(to))?.pop();
+          if (!next) break;
+          loop.push(next[0]); to = next[1];
+        }
+        out.push(loop);
+      }
+    }
+    return out;
+  }
+  /* Entorta um contorno. Bordas compartilhadas entre regiões entortam igual. */
+  function rough(loop, wobble, bend, depth) {
+    const moved = loop.map(([x, y]) => {
+      const a = Math.round(x), b = Math.round(y);
+      return [x + (hash(a, b, 1) - 0.5) * wobble, y + (hash(a, b, 2) - 0.5) * wobble];
+    });
+    const out = [];
+    const split = (p, q, d) => {
+      if (!d) { out.push(p); return; }
+      const [a, b] = p[0] < q[0] || (p[0] === q[0] && p[1] < q[1]) ? [p, q] : [q, p];
+      const t = (hash(Math.round(a[0] * 7 + a[1]), Math.round(b[0] * 7 + b[1]), d) - 0.5) * bend;
+      const m = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * t, (a[1] + b[1]) / 2 + (b[0] - a[0]) * t];
+      split(p, m, d - 1); split(m, q, d - 1);
+    };
+    moved.forEach((p, i) => split(p, moved[(i + 1) % moved.length], depth));
+    return out;
+  }
+  function region(map, test, wobble, bend, depth = 2) {
+    const path = new Path2D();
+    for (const loop of loops(map, test)) {
+      rough(loop, wobble, bend, depth).forEach(([x, y], i) => i ? path.lineTo(x, y) : path.moveTo(x, y));
+      path.closePath();
+    }
+    return path;
+  }
+
+  /* ---------- traços básicos ---------- */
+  function line(ctx, ...p) {
+    ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+    for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
+    ctx.stroke();
+  }
+  function disc(ctx, x, y, r, fill, stroke = true) {
+    ctx.beginPath(); ctx.arc(x, y, Math.max(0.1, r), 0, 7);
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) ctx.stroke();
+  }
+  function blob(ctx, x, y, r, fill, seed) {
+    ctx.beginPath();
+    const n = 7;
+    for (let i = 0; i <= n; i++) {
+      const a = i / n * Math.PI * 2, m = (i - 0.5) / n * Math.PI * 2;
+      const k = r * (1.18 + hash(seed, i % n) * 0.18);
+      const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r;
+      if (!i) ctx.moveTo(px, py); else ctx.quadraticCurveTo(x + Math.cos(m) * k, y + Math.sin(m) * k, px, py);
+    }
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    ctx.stroke();
+  }
+
+  /* Grão e manchas do papel, gerados uma única vez. */
+  let grain;
+  function paperGrain(ctx) {
+    if (!grain) {
+      grain = document.createElement('canvas');
+      grain.width = grain.height = 256;
+      const g = grain.getContext('2d'), r = random(5, 9, 1);
+      for (let i = 0; i < 2600; i++) {
+        g.fillStyle = r() < 0.6 ? `rgba(96,66,30,${r(0.04, 0.16)})` : `rgba(255,250,230,${r(0.05, 0.22)})`;
+        g.fillRect(r(0, 256), r(0, 256), r(0.5, 1.8), r(0.5, 1.8));
+      }
+    }
+    return ctx.createPattern(grain, 'repeat');
+  }
+  function paper(ctx, w, h) {
+    ctx.fillStyle = PAPER; ctx.fillRect(0, 0, w, h);
+    const r = random(w, h, 3);
+    for (let i = 0; i < 26; i++) {
+      const x = r(0, w), y = r(0, h), rad = r(60, 260);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rad);
+      g.addColorStop(0, r() < 0.55 ? 'rgba(150,108,50,.13)' : 'rgba(255,248,224,.22)');
+      g.addColorStop(1, 'rgba(150,108,50,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+  }
+  /* Aquarela: cor translúcida com borda que se espalha. */
+  function wash(ctx, path, color, alpha = 0.6) {
+    ctx.save();
+    ctx.fillStyle = ctx.strokeStyle = color; ctx.lineJoin = 'round';
+    ctx.globalAlpha = alpha * 0.16;
+    for (const w of [14, 8]) { ctx.lineWidth = w; ctx.stroke(path); }
+    ctx.globalAlpha = alpha; ctx.fill(path, 'evenodd');
+    ctx.globalAlpha = alpha * 0.35; ctx.lineWidth = 2; ctx.stroke(path);
     ctx.restore();
   }
 
-  /* Símbolos desenhados em uma caixa de -12 a 12. */
+  /* ---------- mapa global ---------- */
+  const water = t => t === 'o' || t === 'a';
+  const WASH = {
+    g: '#a3b86a', f: '#6f8c4a', j: '#4d7d4e', h: '#b39a5c', m: '#9b8569', n: '#f7f6ef',
+    d: '#dfae5a', s: '#ead49a', p: '#76835a', t: '#a7b19a', v: '#8a5a4a'
+  };
+
+  function mountain(ctx, x, y, w, h, r, snowy, fire) {
+    const px = x + r(-3, 3), py = y - h, l = x - w / 2, rt = x + w / 2, base = y + 5;
+    const lm = [(l + px) / 2 + r(-3, 1), (base + py) / 2 + r(-3, 3)];
+    const rm = [(rt + px) / 2 + r(-1, 3), (base + py) / 2 + r(-3, 3)];
+    ctx.beginPath(); ctx.moveTo(l, base); ctx.lineTo(...lm); ctx.lineTo(px, py); ctx.lineTo(...rm); ctx.lineTo(rt, base);
+    ctx.fillStyle = snowy ? '#f5f3ea' : '#dcc9a0'; ctx.fill();
+    ctx.lineWidth = 1.5; ctx.stroke();
+    /* crista e sombra do lado direito */
+    const ridge = [px + r(-1, 3), py + h * 0.45, px - r(0, 4), base - 2];
+    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(...rm); ctx.lineTo(rt, base); ctx.lineTo(ridge[2], ridge[3]); ctx.lineTo(ridge[0], ridge[1]);
+    ctx.fillStyle = 'rgba(96,66,40,.3)'; ctx.fill();
+    ctx.lineWidth = 0.9;
+    line(ctx, px, py, ...ridge);
+    for (let i = 1; i <= 5; i++) {
+      const t = i / 6, sx = px + (rt - px) * t, sy = py + (base - py) * t;
+      line(ctx, sx - 1, sy + 1, sx - 4 - r(0, 3), sy + 4 + h * 0.18 * (1 - t));
+    }
+    if (snowy) line(ctx, (l + px) / 2 + 3, (base + py) / 2 - 1, px - 2, py + h * 0.4, px + 1, py + h * 0.3, rm[0] - 2, rm[1] - 1);
+    if (fire) {
+      ctx.save();
+      ctx.fillStyle = '#c8502a'; ctx.beginPath(); ctx.ellipse(px, py + 2, 4, 2, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(70,55,50,.7)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.moveTo(px, py - 1); ctx.bezierCurveTo(px - 8, py - 8, px + 9, py - 12, px + 2, py - 20); ctx.stroke();
+      ctx.restore();
+    }
+  }
+  function leafTree(ctx, x, y, s, color, seed) {
+    ctx.fillStyle = 'rgba(58,42,28,.22)';
+    ctx.beginPath(); ctx.ellipse(x + 3, y + s * 1.25, s, s * 0.45, 0, 0, 7); ctx.fill();
+    line(ctx, x, y + s * 0.5, x, y + s * 1.4);
+    blob(ctx, x, y, s, color, seed);
+    ctx.beginPath(); ctx.arc(x + s * 0.1, y + s * 0.05, s * 0.6, 0.2, 1.9); ctx.stroke();
+  }
+  function pine(ctx, x, y, s, color) {
+    line(ctx, x, y + s * 0.6, x, y + s * 1.3);
+    ctx.beginPath(); ctx.moveTo(x, y - s * 1.5); ctx.lineTo(x + s * 0.55, y - s * 0.4); ctx.lineTo(x + s * 0.25, y - s * 0.4);
+    ctx.lineTo(x + s * 0.85, y + s * 0.7); ctx.lineTo(x - s * 0.85, y + s * 0.7); ctx.lineTo(x - s * 0.25, y - s * 0.4);
+    ctx.lineTo(x - s * 0.55, y - s * 0.4); ctx.closePath();
+    ctx.fillStyle = color; ctx.fill(); ctx.stroke();
+    line(ctx, x, y - s, x + s * 0.4, y + s * 0.5);
+  }
+  function palm(ctx, x, y, s) {
+    ctx.beginPath(); ctx.moveTo(x + 2, y + s * 1.6); ctx.quadraticCurveTo(x - 2, y + s * 0.6, x, y - 2); ctx.stroke();
+    for (const [dx, dy] of [[-1.5, 0.3], [-1, -0.7], [0.2, -1], [1.2, -0.5], [1.5, 0.5]]) {
+      ctx.beginPath(); ctx.moveTo(x, y - 2);
+      ctx.quadraticCurveTo(x + dx * s * 0.8, y - 2 + dy * s - 4, x + dx * s, y - 2 + dy * s);
+      ctx.quadraticCurveTo(x + dx * s * 0.4, y - 2 + dy * s * 0.4, x, y - 2);
+      ctx.fillStyle = '#5f8a4a'; ctx.fill(); ctx.stroke();
+    }
+  }
+
+  function symbol(ctx, t, x, y, r, col, row) {
+    ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.lineCap = ctx.lineJoin = 'round';
+    const jx = () => x + r(-7, 7), jy = () => y + r(-6, 6), seed = col * 131 + row;
+    if (t === 'm' || (t === 'n' && r() < 0.45)) {
+      if (t === 'n' || r() < 0.85) mountain(ctx, x + r(-4, 4), y + r(3, 7), r(34, 46), r(22, 34), r, t === 'n');
+    } else if (t === 'v') {
+      if (r() < 0.6) mountain(ctx, x, y + 6, r(34, 44), r(22, 28), r, false, true);
+      else line(ctx, jx(), jy(), jx(), jy(), jx(), jy());
+    } else if (t === 'h') {
+      for (let i = 0; i < 2; i++) {
+        const cx = x + (i ? r(2, 8) : r(-9, -1)), cy = y + (i ? r(3, 8) : r(-5, 0)), rw = r(7, 11);
+        ctx.beginPath(); ctx.moveTo(cx - rw, cy); ctx.quadraticCurveTo(cx - rw * 0.3, cy - rw * 1.3, cx + rw, cy); ctx.stroke();
+        for (let k = 0; k < 3; k++) line(ctx, cx + k * 3, cy - rw * 0.5 + k * 1.6, cx + k * 3 - 1.5, cy - 0.5);
+      }
+    } else if (t === 'f') {
+      const conifer = r() < 0.3;
+      for (const [dx, dy] of [[-8, -7], [7, -6], [-1, 1], [-11, 6], [10, 6]]) {
+        const tx = x + dx + r(-2.5, 2.5), ty = y + dy + r(-2.5, 2.5), green = r() < 0.5 ? '#8ba260' : '#74904f';
+        if (conifer) pine(ctx, tx, ty, r(4.5, 6), green); else leafTree(ctx, tx, ty, r(4.5, 6.2), green, seed + dx);
+      }
+    } else if (t === 'j') {
+      for (const [dx, dy] of [[-8, -5], [8, -3], [0, 5]]) {
+        if (r() < 0.45) palm(ctx, x + dx, y + dy - 2, r(7, 9));
+        else leafTree(ctx, x + dx + r(-2, 2), y + dy + r(-2, 2), r(5.5, 7.5), '#5f8552', seed + dx);
+      }
+    } else if (t === 'p') {
+      for (let i = 0; i < 2; i++) {
+        const cx = jx(), cy = jy();
+        line(ctx, cx - 8, cy + 3, cx + 8, cy + 3); line(ctx, cx - 5, cy + 6, cx + 4, cy + 6);
+        for (const d of [-3, 0, 3]) line(ctx, cx + d * 0.5, cy + 3, cx + d, cy - r(2, 6));
+      }
+    } else if (t === 'd') {
+      if (r() < 0.6) {
+        const cx = jx(), cy = jy();
+        ctx.beginPath(); ctx.moveTo(cx - 11, cy + 3); ctx.quadraticCurveTo(cx - 3, cy - 7, cx + 3, cy - 2); ctx.quadraticCurveTo(cx + 7, cy + 2, cx + 12, cy + 3); ctx.stroke();
+        line(ctx, cx + 1, cy - 3, cx - 1, cy + 2);
+      }
+      for (let i = 0; i < 5; i++) disc(ctx, x + r(-14, 14), y + r(-12, 12), 0.7, INK, false);
+    } else if (t === 's') {
+      for (let i = 0; i < 4; i++) disc(ctx, x + r(-13, 13), y + r(-11, 11), 0.6, INK, false);
+    } else if (t === 'g' || t === 't') {
+      if (r() < (t === 'g' ? 0.3 : 0.45)) {
+        const cx = jx(), cy = jy();
+        line(ctx, cx - 4, cy - 2, cx - 1.5, cy + 2, cx, cy - 4, cx + 1.5, cy + 2, cx + 4, cy - 2);
+      }
+      if (t === 't' && r() < 0.12) pine(ctx, jx(), jy(), 4, '#90a083');
+    } else if (water(t) && r() < (t === 'o' ? 0.07 : 0.03)) {
+      const cx = jx(), cy = jy();
+      ctx.globalAlpha = 0.5;
+      ctx.beginPath(); ctx.moveTo(cx - 9, cy); ctx.quadraticCurveTo(cx - 5, cy - 4, cx - 1, cy); ctx.quadraticCurveTo(cx + 3, cy - 4, cx + 7, cy); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function compass(ctx, x, y, R) {
+    ctx.save();
+    ctx.translate(x, y); ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+    disc(ctx, 0, 0, R * 0.62, null); disc(ctx, 0, 0, R * 0.56, null);
+    for (let i = 0; i < 8; i++) {
+      const long = i % 2 === 0, len = long ? R : R * 0.55;
+      ctx.save(); ctx.rotate(i * Math.PI / 4);
+      for (const side of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(side * R * 0.14, -R * 0.14); ctx.lineTo(0, -len); ctx.closePath();
+        ctx.fillStyle = side < 0 ? INK : PAPER; ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+    text(ctx, 'N', 0, -R - 11, 17);
+    ctx.restore();
+  }
+  /* Primeiro canto com água livre recebe a rosa dos ventos. */
+  function compassSpot(map) {
+    const [w, h] = size(map), m = 76;
+    return [[w - m, h - m], [m, h - m], [w - m, m + 16], [m, m + 16]].find(([x, y]) => {
+      for (let dx = -48; dx <= 48; dx += 24) for (let dy = -60; dy <= 48; dy += 24) {
+        const c = cellAt(map, x + dx, y + dy);
+        if (c && !water(map.cells[c[1] * map.w + c[0]])) return false;
+      }
+      return true;
+    });
+  }
+
+  function globalTerrain(ctx, map, W, H) {
+    const land = region(map, t => !water(t), 12, 0.42, 3);
+    const sea = new Path2D(); sea.rect(0, 0, W, H);
+    wash(ctx, sea, '#8fa9a6', 0.5);
+    wash(ctx, region(map, t => t === 'o', 14, 0.3), '#5f8791', 0.26);
+    /* linhas concêntricas ao redor das costas */
+    ctx.save();
+    ctx.lineJoin = ctx.lineCap = 'round';
+    for (const [width, alpha] of [[25, 0.18], [17, 0.3], [9.5, 0.5]]) {
+      ctx.globalAlpha = alpha; ctx.strokeStyle = INK; ctx.lineWidth = width; ctx.stroke(land);
+      ctx.globalAlpha = 1; ctx.strokeStyle = '#b9c6b6'; ctx.lineWidth = width - 1.8; ctx.stroke(land);
+    }
+    ctx.restore();
+    ctx.fillStyle = PAPER; ctx.fill(land, 'evenodd');
+    ctx.save();
+    ctx.clip(land, 'evenodd');
+    ctx.fillStyle = 'rgba(190,160,100,.12)'; ctx.fillRect(0, 0, W, H);
+    for (const [t, color] of Object.entries(WASH)) {
+      if (map.cells.includes(t)) wash(ctx, region(map, c => c === t, 14, 0.35), color, t === 'n' ? 0.85 : 0.6);
+    }
+    ctx.strokeStyle = 'rgba(96,66,30,.18)'; ctx.lineWidth = 14; ctx.stroke(land);
+    ctx.restore();
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.9; ctx.lineJoin = 'round'; ctx.stroke(land);
+  }
+
+  /* ---------- mapa local ---------- */
+  const FILL = {
+    c: '#d9d0b8', w: '#5d5147', b: '#c39a64', g: '#a9b96f', r: '#bd9c6c', q: '#86a9ab',
+    l: '#d8702f', k: '#b7b1a2', s: '#e6d29c', x: '#b0604a', a: '#8b9e5c'
+  };
+  const BUILT = 'cwbkx';            // materiais construídos têm contorno mais reto
+
+  function localCell(ctx, map, t, col, row) {
+    const [x, y] = center(map, col, row), r = random(col, row, t.charCodeAt(0));
+    const a = x - S / 2, b = y - S / 2;
+    ctx.strokeStyle = INK; ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.lineWidth = 0.8; ctx.globalAlpha = 0.6;
+    if (t === 'c') {                                   // lajotas irregulares
+      const cut = r(12, 20);
+      line(ctx, a + r(0, 3), b + cut, a + S - r(0, 3), b + cut + r(-1.5, 1.5));
+      line(ctx, a + r(8, 24), b + r(0, 2), a + r(8, 24), b + cut - 1);
+      line(ctx, a + r(6, 26), b + cut + 1, a + r(6, 26), b + S - r(0, 2));
+      if (r() < 0.14) line(ctx, x + r(-8, 0), y + r(-8, 0), x + r(-3, 3), y + r(-3, 3), x + r(0, 8), y + r(0, 8));
+    } else if (t === 'b') {                            // tábuas e veios
+      for (let i = 0; i < 4; i++) {
+        const py = b + i * 8;
+        line(ctx, a, py + r(-0.6, 0.6), a + S, py + r(-0.6, 0.6));
+        if (r() < 0.4) { const j = a + r(4, 28); line(ctx, j, py, j, py + 8); }
+        ctx.globalAlpha = 0.3;
+        line(ctx, a + r(0, 10), py + 4, a + r(14, 30), py + r(3, 5));
+        ctx.globalAlpha = 0.6;
+      }
+    } else if (t === 'w') {
+      ctx.globalAlpha = 0.45; ctx.strokeStyle = '#e9dcb9';
+      for (let i = -1; i < 4; i++) line(ctx, a + i * 9 + r(0, 3), b + S - 3, a + i * 9 + 12, b + 3);
+    } else if (t === 'g') {
+      for (let i = 0; i < 2; i++) {
+        const cx = x + r(-11, 11), cy = y + r(-11, 11);
+        line(ctx, cx - 3, cy - 1, cx - 1, cy + 2, cx, cy - 3, cx + 1, cy + 2, cx + 3, cy - 1);
+      }
+    } else if (t === 'r') {
+      for (let i = 0; i < 6; i++) disc(ctx, x + r(-14, 14), y + r(-14, 14), r(0.5, 1.8), i < 2 ? '#d8c29a' : INK, i < 2);
+    } else if (t === 's') {
+      for (let i = 0; i < 9; i++) disc(ctx, x + r(-14, 14), y + r(-14, 14), 0.6, INK, false);
+    } else if (t === 'k') {                            // pedras de calçamento
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+        ctx.beginPath();
+        ctx.ellipse(a + 5 + j * 11 + (i % 2) * 4 + r(-1, 1), b + 5 + i * 11 + r(-1, 1), r(3.8, 5), r(3, 4.4), r(-0.5, 0.5), 0, 7);
+        ctx.fillStyle = r() < 0.5 ? '#c8c2b2' : '#a29c8e'; ctx.fill(); ctx.stroke();
+      }
+    } else if (t === 'q') {
+      const cx = x + r(-7, 7), cy = y + r(-10, 10);
+      ctx.beginPath(); ctx.moveTo(cx - 8, cy); ctx.quadraticCurveTo(cx - 4, cy - 4, cx, cy); ctx.quadraticCurveTo(cx + 4, cy + 3, cx + 8, cy); ctx.stroke();
+    } else if (t === 'l') {
+      for (let i = 0; i < 2; i++) {
+        const cx = x + r(-9, 9), cy = y + r(-9, 9);
+        disc(ctx, cx, cy, r(3, 7), 'rgba(255,214,90,.75)', false);
+        line(ctx, cx - 9, cy + r(-4, 4), cx - 3, cy + r(4, 8), cx + 7, cy + r(2, 7));
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* Hachura em volta das paredes, como nas plantas de masmorra desenhadas à mão. */
+  function hatching(ctx, map) {
+    const at = (c, r) => c >= 0 && r >= 0 && c < map.w && r < map.h ? map.cells[r * map.w + c] : '.';
+    ctx.strokeStyle = INK; ctx.lineWidth = 0.9; ctx.lineCap = 'round';
+    for (let row = 0; row < map.h; row++) for (let col = 0; col < map.w; col++) {
+      if (at(col, row) !== '.') continue;
+      let near = false;
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (at(col + dx, row + dy) === 'w') near = true;
+      if (!near) continue;
+      const [x, y] = center(map, col, row), r = random(col, row, 77);
+      for (const [ox, oy] of [[-8, -8], [8, -8], [-8, 8], [8, 8]]) {
+        const angle = r(0, Math.PI), dx = Math.cos(angle), dy = Math.sin(angle);
+        const cx = x + ox + r(-3, 3), cy = y + oy + r(-3, 3);
+        for (let k = -1; k <= 1; k++) {
+          line(ctx, cx - dy * k * 4 - dx * r(5, 9), cy + dx * k * 4 - dy * r(5, 9), cx - dy * k * 4 + dx * r(5, 9), cy + dx * k * 4 + dy * r(5, 9));
+        }
+      }
+    }
+  }
+
+  /* Cada grupo de células de telhado vira uma construção, com cumeeira e telhas. */
+  function roofs(ctx, map) {
+    const seen = new Set();
+    for (let i = 0; i < map.cells.length; i++) {
+      if (map.cells[i] !== 'x' || seen.has(i)) continue;
+      const todo = [i], group = new Set([i]);
+      seen.add(i);
+      let x0 = Infinity, y0 = Infinity, x1 = 0, y1 = 0;
+      while (todo.length) {
+        const n = todo.pop(), c = n % map.w, r = (n - c) / map.w;
+        x0 = Math.min(x0, c * S); y0 = Math.min(y0, r * S); x1 = Math.max(x1, c * S + S); y1 = Math.max(y1, r * S + S);
+        for (const [a, b] of neighbors(map, c, r)) {
+          const k = b * map.w + a;
+          if (a >= 0 && b >= 0 && a < map.w && b < map.h && map.cells[k] === 'x' && !seen.has(k)) { seen.add(k); group.add(k); todo.push(k); }
+        }
+      }
+      const shape = region({ ...map, cells: Array.from(map.cells, (_, k) => group.has(k) ? 'x' : '.').join('') }, t => t === 'x', 2.5, 0.05, 1);
+      ctx.save();
+      ctx.translate(7, 8); ctx.fillStyle = 'rgba(58,42,28,.3)'; ctx.fill(shape, 'evenodd');
+      ctx.restore();
+      const r = random(x0, y0, 11), wide = x1 - x0 >= y1 - y0;
+      ctx.fillStyle = ['#b0604a', '#9d6b4c', '#7f7a72', '#a8553f', '#b58a50'][Math.floor(r(0, 5))];
+      ctx.fill(shape, 'evenodd');
+      ctx.save();
+      ctx.clip(shape, 'evenodd');
+      const mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+      ctx.fillStyle = 'rgba(40,24,12,.25)';
+      if (wide) ctx.fillRect(x0 - 4, my, x1 - x0 + 8, y1 - my + 4); else ctx.fillRect(mx, y0 - 4, x1 - mx + 4, y1 - y0 + 8);
+      ctx.strokeStyle = 'rgba(58,42,28,.55)'; ctx.lineWidth = 0.8;
+      const [u0, u1, v0, v1] = wide ? [x0, x1, y0, y1] : [y0, y1, x0, x1];
+      const seg = (u, v, u2, w2) => wide ? line(ctx, u, v, u2, w2) : line(ctx, v, u, w2, u2);
+      for (let v = v0 + 6, row = 0; v < v1; v += 6, row++) {
+        seg(u0, v + r(-0.8, 0.8), u1, v + r(-0.8, 0.8));
+        for (let u = u0 + (row % 2) * 4 + 3; u < u1; u += 8) seg(u + r(-1, 1), v - 6, u + r(-1, 1), v);
+      }
+      ctx.lineWidth = 2.4; ctx.strokeStyle = INK;
+      const ridge = wide ? [x0 + (y1 - y0) * 0.35, my, x1 - (y1 - y0) * 0.35, my] : [mx, y0 + (x1 - x0) * 0.35, mx, y1 - (x1 - x0) * 0.35];
+      line(ctx, ...ridge);
+      ctx.lineWidth = 1.4;
+      line(ctx, x0, y0, ridge[0], ridge[1]); line(ctx, x1, y1, ridge[2], ridge[3]);
+      if (wide) { line(ctx, x0, y1, ridge[0], ridge[1]); line(ctx, x1, y0, ridge[2], ridge[3]); }
+      else { line(ctx, x1, y0, ridge[0], ridge[1]); line(ctx, x0, y1, ridge[2], ridge[3]); }
+      ctx.restore();
+      ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke(shape);
+      ctx.fillStyle = '#8d8478'; ctx.fillRect(x0 + 9, y0 + 7, 8, 9); ctx.lineWidth = 1.3; ctx.strokeRect(x0 + 9, y0 + 7, 8, 9);
+    }
+  }
+
+  function localTerrain(ctx, map) {
+    hatching(ctx, map);
+    const order = 'sgrakcbqlw';        // do fundo para a frente
+    for (const t of order) {
+      if (!map.cells.includes(t)) continue;
+      const built = BUILT.includes(t);
+      const shape = region(map, c => c === t || (t === 'g' && (c === 'a' || c === 'x')), built ? 1.6 : 8, built ? 0.05 : 0.28, built ? 1 : 3);
+      ctx.save();
+      ctx.lineJoin = 'round';
+      ctx.fillStyle = FILL[t]; ctx.fill(shape, 'evenodd');
+      ctx.clip(shape, 'evenodd');
+      ctx.strokeStyle = t === 'q' ? 'rgba(240,244,232,.55)' : 'rgba(58,42,28,.14)';
+      ctx.lineWidth = t === 'q' ? 11 : 12; ctx.stroke(shape);
+      if (t === 'q') { ctx.strokeStyle = 'rgba(58,42,28,.35)'; ctx.lineWidth = 9; ctx.stroke(shape); ctx.strokeStyle = FILL.q; ctx.lineWidth = 7.5; ctx.stroke(shape); }
+      for (let i = 0; i < map.cells.length; i++) {
+        if (map.cells[i] === t) localCell(ctx, map, t, i % map.w, Math.floor(i / map.w));
+      }
+      ctx.restore();
+      ctx.strokeStyle = INK; ctx.lineJoin = 'round';
+      ctx.lineWidth = t === 'w' ? 2.6 : t === 'q' || t === 'l' ? 1.8 : built ? 1.2 : 0.6;
+      ctx.stroke(shape);
+    }
+    if (map.cells.includes('x')) roofs(ctx, map);
+    /* copas das árvores, desenhadas de cima para baixo para se sobreporem */
+    for (let i = 0; i < map.cells.length; i++) {
+      if (map.cells[i] !== 'a') continue;
+      const col = i % map.w, row = Math.floor(i / map.w), [x, y] = center(map, col, row), r = random(col, row, 21);
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.2;
+      for (const [dx, dy] of [[-7, -5], [8, 1], [-4, 9]]) {
+        const cx = x + dx + r(-3, 3), cy = y + dy + r(-3, 3), rad = r(9, 12);
+        disc(ctx, cx + 4, cy + 5, rad, 'rgba(58,42,28,.25)', false);
+        blob(ctx, cx, cy, rad, ['#8ea45e', '#799350', '#9aab66'][Math.floor(r(0, 3))], i + dx);
+        ctx.beginPath(); ctx.arc(cx + 1, cy + 1, rad * 0.55, 0.1, 2); ctx.stroke();
+      }
+    }
+  }
+
+  /* ---------- camada de terreno ---------- */
+  function terrain(ctx, map, { grid = false } = {}) {
+    const [W, H] = size(map), local = map.type === 'local';
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    paper(ctx, W, H);
+    if (local) localTerrain(ctx, map); else globalTerrain(ctx, map, W, H);
+    ctx.fillStyle = paperGrain(ctx); ctx.fillRect(0, 0, W, H);
+    if (grid) {
+      ctx.strokeStyle = 'rgba(58,42,28,.25)'; ctx.lineWidth = 0.7;
+      ctx.beginPath();
+      for (let r = 0; r < map.h; r++) for (let c = 0; c < map.w; c++) {
+        const [x, y] = center(map, c, r), w = HW / 2, h = HH / 2;
+        if (local) ctx.rect(x - S / 2, y - S / 2, S, S);
+        else { ctx.moveTo(x, y - h); ctx.lineTo(x + w, y - h / 2); ctx.lineTo(x + w, y + h / 2); ctx.lineTo(x, y + h); ctx.lineTo(x - w, y + h / 2); }
+      }
+      ctx.stroke();
+    }
+    if (!local) {
+      for (let row = 0; row < map.h; row++) for (let col = 0; col < map.w; col++) {
+        const [x, y] = center(map, col, row), t = map.cells[row * map.w + col];
+        symbol(ctx, t, x, y, random(col, row, t.charCodeAt(0)), col, row);
+      }
+      const spot = compassSpot(map);
+      if (spot) compass(ctx, spot[0], spot[1], 44);
+    }
+    /* bordas escurecidas e moldura */
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.4, W / 2, H / 2, Math.hypot(W, H) * 0.55);
+    g.addColorStop(0, 'rgba(110,70,25,0)'); g.addColorStop(1, 'rgba(110,70,25,.38)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 7; ctx.strokeRect(3.5, 3.5, W - 7, H - 7);
+    ctx.lineWidth = 1.2; ctx.strokeRect(11, 11, W - 22, H - 22);
+    ctx.restore();
+  }
+
+  /* ---------- símbolos colocados à mão, em uma caixa de -12 a 12 ---------- */
   function stamp(ctx, icon, x, y, scale = 1) {
     ctx.save();
     ctx.translate(x, y); ctx.scale(scale, scale);
-    ctx.lineWidth = 1.6; ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#2b2119'; ctx.fillStyle = '#f4ead0';
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.strokeStyle = INK; ctx.fillStyle = '#f1e5c4';
+    let n = 0;
+    /* polígono com traço tremido, passado duas vezes como a pena */
     const poly = (p, fill = true) => {
-      ctx.beginPath(); ctx.moveTo(p[0], p[1]);
-      for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i], p[i + 1]);
-      ctx.closePath(); if (fill) ctx.fill(); ctx.stroke();
+      const pts = [];
+      for (let i = 0; i < p.length; i += 2) pts.push([p[i], p[i + 1]]);
+      const trace = (amp, closed) => {
+        ctx.beginPath(); ctx.moveTo(...pts[0]);
+        for (let i = 1; i < pts.length + (closed ? 1 : 0); i++) {
+          const a = pts[i - 1], b = pts[i % pts.length];
+          ctx.quadraticCurveTo((a[0] + b[0]) / 2 + (hash(++n, i) - 0.5) * amp, (a[1] + b[1]) / 2 + (hash(i, ++n) - 0.5) * amp, ...b);
+        }
+      };
+      trace(1.4, fill); if (fill) ctx.fill(); ctx.lineWidth = 1.3; ctx.stroke();
+      trace(2.2, fill); ctx.lineWidth = 0.45; ctx.stroke();
     };
     const box = (a, b, w, h) => poly([a, b, a + w, b, a + w, b + h, a, b + h]);
-    const circle = (a, b, r) => { ctx.beginPath(); ctx.arc(a, b, r, 0, 7); ctx.fill(); ctx.stroke(); };
-    const red = () => { ctx.fillStyle = '#a84332'; };
-    const dark = () => { ctx.fillStyle = '#2b2119'; };
+    const circle = (a, b, r) => { ctx.lineWidth = 1.3; ctx.beginPath(); ctx.arc(a, b, r, 0, 7); ctx.fill(); ctx.stroke(); };
+    const red = () => { ctx.fillStyle = '#a8503a'; };
+    const dark = () => { ctx.fillStyle = INK; };
+    const shade = (a, b, w, h) => { ctx.lineWidth = 0.6; for (let i = 1.5; i < w; i += 1.8) line(ctx, a + i, b + 1, a + i - 1, b + h - 1); };
+    /* sombra no chão */
+    if (!['door', 'stairs', 'table', 'bed', 'chest'].includes(icon)) {
+      ctx.save(); ctx.fillStyle = 'rgba(58,42,28,.25)'; ctx.beginPath(); ctx.ellipse(3, 10, 14, 4, 0, 0, 7); ctx.fill(); ctx.restore();
+    }
     switch (icon) {
-      case 'city': box(-11, -2, 8, 12); box(3, -5, 8, 15); box(-4, -10, 8, 20); red(); poly([-5, -10, 0, -15, 5, -10]); break;
-      case 'village': box(-10, 0, 8, 8); box(2, 0, 8, 8); red(); poly([-12, 0, -6, -7, 0, 0]); poly([0, 0, 6, -7, 12, 0]); break;
-      case 'castle': poly([-12, 10, -12, -9, -8, -9, -8, -5, -5, -5, -5, -9, -1, -9, -1, -2, 1, -2, 1, -9, 5, -9, 5, -5, 8, -5, 8, -9, 12, -9, 12, 10]); dark(); box(-3, 3, 6, 7); break;
-      case 'tower': box(-5, -6, 10, 17); red(); poly([-8, -6, 0, -15, 8, -6]); dark(); box(-1.5, -1, 3, 4); break;
-      case 'temple': poly([-12, -4, 0, -12, 12, -4]); box(-9, -4, 3, 12); box(-1.5, -4, 3, 12); box(6, -4, 3, 12); box(-12, 8, 24, 3); break;
-      case 'ruin': poly([-10, 10, -10, -8, -7, -5, -5, -10, -4, 10]); poly([3, 10, 3, -1, 6, -4, 8, 0, 9, -2, 9, 10]); box(-2, 7, 4, 3); break;
-      case 'cave': ctx.beginPath(); ctx.arc(0, 8, 12, Math.PI, 0); ctx.closePath(); ctx.fill(); ctx.stroke(); dark(); ctx.beginPath(); ctx.arc(0, 8, 6, Math.PI, 0); ctx.fill(); break;
-      case 'mountain': poly([-14, 10, -2, -12, 10, 10]); poly([0, 10, 8, -3, 15, 10]); dark(); poly([-6, -5, -2, -12, 2, -5, -1, -6]); break;
-      case 'tree': box(-1.5, 4, 3, 8); ctx.fillStyle = '#3f7a42'; circle(0, -3, 9); break;
-      case 'camp': poly([-12, 9, 0, -10, 12, 9]); dark(); poly([-4, 9, 0, 0, 4, 9]); break;
-      case 'port': circle(0, -9, 3); ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(0, 11); ctx.moveTo(-6, -2); ctx.lineTo(6, -2); ctx.moveTo(-10, 3); ctx.quadraticCurveTo(-8, 11, 0, 11); ctx.quadraticCurveTo(8, 11, 10, 3); ctx.lineWidth = 2.6; ctx.stroke(); break;
-      case 'skull': circle(0, -3, 9); box(-5, 4, 10, 6); dark(); circle(-3.5, -3, 2); circle(3.5, -3, 2); break;
-      case 'door': ctx.fillStyle = '#a77c4f'; box(-12, -4, 24, 8); dark(); circle(6, 0, 1.5); break;
-      case 'stairs': box(-12, -12, 24, 24); for (let i = -7; i < 12; i += 5) poly([-12, i, 12, i], false); break;
-      case 'chest': ctx.fillStyle = '#a77c4f'; box(-11, -7, 22, 15); poly([-11, -2, 11, -2], false); ctx.fillStyle = '#d9a441'; box(-2.5, -4, 5, 6); break;
-      case 'table': ctx.fillStyle = '#a77c4f'; circle(0, 0, 9); ctx.fillStyle = '#f4ead0'; circle(-12, 0, 3); circle(12, 0, 3); break;
-      case 'bed': box(-8, -12, 16, 24); red(); box(-8, -3, 16, 15); break;
-      case 'fire': ctx.fillStyle = '#e8742c'; poly([0, -12, 7, -1, 6, 8, 0, 11, -6, 8, -7, 0, -2, -4]); ctx.fillStyle = '#ffd25a'; poly([0, -2, 3, 5, 0, 9, -3, 5]); break;
+      case 'city': box(-12, -2, 8, 12); box(4, -5, 8, 15); box(-4, -9, 8, 19); shade(8, -5, 4, 15); red(); poly([-13, -2, -8, -8, -3, -2]); poly([3, -5, 8, -11, 13, -5]); poly([-5, -9, 0, -17, 5, -9]); dark(); box(-1.5, 4, 3, 6); box(-1, -5, 2, 3); box(-9, 2, 2, 3); box(7, 0, 2, 3); break;
+      case 'village': box(-11, 0, 9, 9); box(2, 1, 9, 8); shade(-6, 0, 4, 9); red(); poly([-13, 0, -7, -8, 0, 0]); poly([1, 1, 6, -6, 13, 1]); dark(); box(-9, 4, 3, 5); box(5, 4, 3, 5); break;
+      case 'castle': poly([-13, 10, -13, -9, -10, -9, -10, -6, -8, -6, -8, -9, -5, -9, -5, -1, -3, -1, -3, -5, 3, -5, 3, -1, 5, -1, 5, -9, 8, -9, 8, -6, 10, -6, 10, -9, 13, -9, 13, 10]); shade(7, -5, 6, 15); poly([0, -5, 0, -15], false); red(); poly([0, -15, 8, -13, 0, -11]); dark(); poly([-3, 10, -3, 5, 0, 2, 3, 5, 3, 10]); box(-10, -2, 2, 4); box(8, -2, 2, 4); break;
+      case 'tower': poly([-6, 11, -4, -6, 4, -6, 6, 11]); shade(1, -5, 4, 16); red(); poly([-7, -6, 0, -17, 7, -6]); dark(); box(-1.5, -2, 3, 4); poly([-2, 11, -2, 7, 2, 7, 2, 11]); break;
+      case 'temple': poly([-13, -4, 0, -13, 13, -4]); box(-10, -4, 3, 12); box(-1.5, -4, 3, 12); box(7, -4, 3, 12); box(-12, 8, 24, 3); circle(0, -7.5, 1.6); break;
+      case 'ruin': poly([-11, 10, -10, -8, -8, -6, -7, -11, -5, -9, -4, 10]); shade(-7, -7, 3, 16); poly([3, 10, 3, -1, 6, -4, 7, 0, 9, -2, 9, 10]); box(-2, 7, 4, 3); poly([10, 10, 13, 7, 15, 10]); break;
+      case 'cave': poly([-14, 10, -11, -1, -5, -8, 3, -9, 10, -3, 14, 10]); dark(); poly([-5, 10, -5, 4, -1, 0, 3, 1, 6, 5, 6, 10]); poly([-8, 0, -4, -3], false); poly([6, -2, 9, 3], false); break;
+      case 'mountain': poly([-15, 10, -8, -1, -2, -13, 4, -2, 10, 10]); poly([1, 10, 8, -4, 16, 10]); shade(0, -6, 5, 15); dark(); poly([-6, -5, -2, -13, 2, -5, 0, -6, -2, -4, -4, -6]); break;
+      case 'tree': poly([-1.5, 11, -1, 3, 1, 3, 1.5, 11]); ctx.fillStyle = '#7f9a55'; blob(ctx, 0, -4, 9, ctx.fillStyle, 4); poly([1, -1, 5, -3, 6, -6], false); break;
+      case 'camp': poly([-13, 9, 0, -10, 13, 9]); poly([-2, -13, 0, -10, 2, -13], false); shade(3, -1, 7, 10); dark(); poly([-4, 9, 0, 0, 4, 9]); break;
+      case 'port': circle(0, -9, 3); ctx.lineWidth = 2.2; line(ctx, 0, -6, 0, 11); line(ctx, -6, -2, 6, -2); ctx.beginPath(); ctx.moveTo(-10, 3); ctx.quadraticCurveTo(-8, 11, 0, 11); ctx.quadraticCurveTo(8, 11, 10, 3); ctx.stroke(); poly([-12, 6, -10, 3, -7, 5], false); poly([12, 6, 10, 3, 7, 5], false); break;
+      case 'skull': circle(0, -3, 9); box(-5, 4, 10, 6); dark(); circle(-3.5, -3, 2.2); circle(3.5, -3, 2.2); poly([-1, 2, 0, 0, 1, 2]); poly([-2, 7, -2, 10], false); poly([2, 7, 2, 10], false); break;
+      case 'door': ctx.fillStyle = '#b08455'; box(-12, -4, 24, 8); shade(-12, -4, 24, 8); dark(); circle(6, 0, 1.5); break;
+      case 'stairs': box(-12, -12, 24, 24); for (let i = -7; i < 12; i += 5) poly([-12, i, 12, i], false); poly([0, 9, 0, -9], false); poly([-3, -5, 0, -9, 3, -5], false); break;
+      case 'chest': ctx.fillStyle = '#b08455'; box(-11, -7, 22, 15); poly([-11, -2, 11, -2], false); poly([-7, -7, -7, 8], false); poly([7, -7, 7, 8], false); ctx.fillStyle = '#d9a441'; box(-2.5, -4, 5, 6); break;
+      case 'table': ctx.fillStyle = '#b08455'; circle(0, 0, 9); ctx.lineWidth = 0.6; line(ctx, -7, -3, 7, -3); line(ctx, -8, 3, 8, 3); ctx.fillStyle = '#f1e5c4'; circle(-12.5, 0, 3); circle(12.5, 0, 3); circle(0, -12.5, 3); circle(0, 12.5, 3); break;
+      case 'bed': box(-8, -12, 16, 24); ctx.fillStyle = '#fbf5e2'; box(-5, -10, 10, 5); red(); box(-8, -3, 16, 15); poly([-8, 1, 8, 0], false); break;
+      case 'fire': for (let i = 0; i < 6; i++) { ctx.fillStyle = '#b9b2a4'; circle(Math.cos(i) * 10, 7 + Math.sin(i) * 3.5, 2.6); } ctx.fillStyle = '#e07a30'; poly([0, -13, 4, -6, 7, -2, 5, 6, 0, 8, -5, 6, -6, 0, -2, -5]); ctx.fillStyle = '#f6c558'; poly([0, -3, 3, 3, 0, 7, -3, 3]); break;
     }
     ctx.restore();
   }
 
+  /* ---------- traços livres ---------- */
   function drawPath(ctx, p) {
-    const style = PATHS[p.type], pts = p.pts;
-    if (!style || pts.length < 2) return;
+    const style = PATHS[p.type];
+    if (!style || p.pts.length < 2) return;
+    const pts = [p.pts[0]];
+    for (let i = 1; i < p.pts.length; i++) {                 // acrescenta meandros
+      const [ax, ay] = p.pts[i - 1], [bx, by] = p.pts[i];
+      const t = (hash(Math.round(ax), Math.round(ay), 31) - 0.5) * (p.type === 'river' ? 0.55 : 0.2);
+      pts.push([(ax + bx) / 2 - (by - ay) * t, (ay + by) / 2 + (bx - ax) * t], [bx, by]);
+    }
+    const curve = (from = 0) => {
+      ctx.beginPath(); ctx.moveTo(...pts[from]);
+      for (let i = from + 1; i < pts.length - 1; i++) {
+        ctx.quadraticCurveTo(...pts[i], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
+      }
+      ctx.lineTo(...pts.at(-1));
+    };
+    const stroke = (color, width, dash = []) => { ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash); ctx.stroke(); };
     ctx.save();
     ctx.lineCap = ctx.lineJoin = 'round';
-    ctx.strokeStyle = style.color; ctx.lineWidth = style.width; ctx.setLineDash(style.dash);
-    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
-    for (let i = 1; i < pts.length - 1; i++) {
-      ctx.quadraticCurveTo(pts[i][0], pts[i][1], (pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2);
+    if (p.type === 'river') {                                // engrossa da nascente à foz
+      for (const [color, extra] of [[INK, 2.6], ['#86a9ab', 0]]) {
+        for (let i = 0; i < pts.length - 1; i++) {
+          const a = i ? [(pts[i - 1][0] + pts[i][0]) / 2, (pts[i - 1][1] + pts[i][1]) / 2] : pts[0];
+          const b = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2];
+          ctx.beginPath(); ctx.moveTo(...a); ctx.quadraticCurveTo(...pts[i], ...b);
+          if (i === pts.length - 2) ctx.lineTo(...pts[i + 1]);
+          stroke(color, 1.2 + 6 * Math.sqrt((i + 1) / pts.length) + extra);
+        }
+      }
+    } else if (p.type === 'road') {
+      curve(); stroke('rgba(233,220,185,.75)', 5.5);
+      stroke(style.color, 2.4, [8, 5]);
+    } else {
+      curve(); stroke('rgba(165,38,43,.22)', 12);
+      stroke(style.color, 2.4, style.dash);
     }
-    ctx.lineTo(pts.at(-1)[0], pts.at(-1)[1]);
-    ctx.stroke();
     ctx.restore();
   }
 
-  function text(ctx, str, x, y, px, weight = 700) {
+  function text(ctx, str, x, y, px) {
     ctx.save();
-    ctx.font = `${weight} ${px}px Georgia, serif`;
+    ctx.font = `${px}px ${FONT}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineJoin = 'round'; ctx.lineWidth = px / 4;
-    ctx.strokeStyle = '#f4ead0'; ctx.fillStyle = '#2b2119';
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, px / 4.5);
+    ctx.strokeStyle = 'rgba(236,224,190,.92)'; ctx.fillStyle = '#2b1d10';
     ctx.strokeText(str, x, y); ctx.fillText(str, x, y);
     ctx.restore();
   }
@@ -140,54 +639,61 @@ const Render = (() => {
   function pin(ctx, o, selected) {
     ctx.save();
     ctx.translate(o.x, o.y);
+    ctx.fillStyle = 'rgba(58,42,28,.3)'; ctx.beginPath(); ctx.ellipse(3, 1, 8, 3, 0, 0, 7); ctx.fill();
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.bezierCurveTo(-13, -15, -10, -27, 0, -27);
-    ctx.bezierCurveTo(10, -27, 13, -15, 0, 0);
-    ctx.fillStyle = o.link ? '#d9a441' : '#b33a3a';
-    ctx.strokeStyle = selected ? '#fff' : '#2b2119'; ctx.lineWidth = 2;
+    ctx.bezierCurveTo(-13, -15, -11, -27, 0, -27);
+    ctx.bezierCurveTo(11, -27, 12, -14, 0, 0);
+    ctx.fillStyle = o.link ? '#c8932f' : '#9c3527';
+    ctx.strokeStyle = selected ? '#fff' : INK; ctx.lineWidth = 1.8;
     ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.arc(0, -18, 4, 0, 7); ctx.fillStyle = '#f4ead0'; ctx.fill();
+    disc(ctx, 0, -18, 4, PAPER);
     ctx.restore();
-    if (o.text) text(ctx, o.text, o.x, o.y + 10, 13);
+    if (o.text) text(ctx, o.text, o.x, o.y + 12, 17);
   }
 
-  /* Desenha o mapa inteiro em coordenadas do mapa; `view` limita as células desenhadas. */
-  function draw(ctx, map, { grid = true, selected = null, view = null } = {}) {
-    const colors = TERRAIN[map.type], local = map.type === 'local';
-    const rowH = local ? S : ROW;
-    const [x0, y0, x1, y1] = view || [0, 0, ...size(map)];
-    const c0 = Math.max(0, Math.floor(x0 / S) - 1), c1 = Math.min(map.w - 1, Math.ceil(x1 / S));
-    const r0 = Math.max(0, Math.floor(y0 / rowH) - 1), r1 = Math.min(map.h - 1, Math.ceil(y1 / rowH));
-    ctx.lineWidth = 1;
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-      const t = map.cells[r * map.w + c], [x, y] = center(map, c, r);
-      ctx.fillStyle = (colors[t] || colors[BLANK[map.type]])[1];
-      if (local) ctx.fillRect(x - S / 2, y - S / 2, S + 0.5, S + 0.5);
-      else { hex(ctx, x, y); ctx.fill(); }
-      texture(ctx, t, x, y, map.type);
-      if (grid) {
-        ctx.strokeStyle = '#0000002e'; ctx.lineWidth = 1;
-        if (local) ctx.strokeRect(x - S / 2, y - S / 2, S, S);
-        else { hex(ctx, x, y); ctx.stroke(); }
-      }
-    }
+  /* Traços e objetos, desenhados sobre o terreno. */
+  function objects(ctx, map, selected) {
     map.paths.forEach(p => drawPath(ctx, p));
-    const sel = o => o.id === selected;
     const ring = (x, y, r) => {
-      ctx.save(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
-      ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.restore();
+      ctx.save(); ctx.lineWidth = 3.5; ctx.strokeStyle = '#fff'; disc(ctx, x, y, r, null);
+      ctx.lineWidth = 1.5; ctx.strokeStyle = INK; ctx.setLineDash([5, 4]); disc(ctx, x, y, r, null); ctx.restore();
     };
     for (const o of map.objects) if (o.kind === 'stamp') {
       stamp(ctx, o.icon, o.x, o.y, o.scale || 1);
-      if (sel(o)) ring(o.x, o.y, 18 * (o.scale || 1));
+      if (o.id === selected) ring(o.x, o.y, 19 * (o.scale || 1));
     }
     for (const o of map.objects) if (o.kind === 'label') {
-      text(ctx, o.text, o.x, o.y, o.px || 20);
-      if (sel(o)) ring(o.x, o.y, 24);
+      text(ctx, o.text, o.x, o.y, o.px || 24);
+      if (o.id === selected) ring(o.x, o.y, 26);
     }
-    for (const o of map.objects) if (o.kind === 'pin') pin(ctx, o, sel(o));
+    for (const o of map.objects) if (o.kind === 'pin') pin(ctx, o, o.id === selected);
   }
 
-  return { S, center, size, cellAt, neighbors, draw, stamp };
+  /* O terreno é caro de desenhar: fica guardado em uma imagem até mudar.
+     `draft` usa resolução menor para o pincel acompanhar o arrasto. */
+  let cache = {};
+  function cached(map, grid, draft) {
+    const key = `${map.id}|${grid}|${map.cells}`;
+    if (cache.key === key && (cache.draft === draft || !cache.draft)) return cache.canvas;
+    const [w, h] = size(map), k = Math.min(draft ? 0.8 : 3, Math.sqrt((draft ? 2e6 : 9e6) / (w * h)));
+    const canvas = cache.canvas || document.createElement('canvas');
+    canvas.width = Math.ceil(w * k); canvas.height = Math.ceil(h * k);
+    const g = canvas.getContext('2d');
+    g.scale(k, k);
+    terrain(g, map, { grid });
+    cache = { key, draft, canvas };
+    return canvas;
+  }
+  const invalidate = () => { cache.key = null; };
+
+  function draw(ctx, map, { grid = false, selected = null, draft = false } = {}) {
+    const [w, h] = size(map);
+    ctx.drawImage(cached(map, grid, draft), 0, 0, w, h);
+    objects(ctx, map, selected);
+  }
+  /* Desenho direto, sem a imagem guardada (exportação). */
+  function full(ctx, map, options) { terrain(ctx, map, options); objects(ctx, map); }
+
+  return { S, center, size, cellAt, neighbors, draw, full, stamp, invalidate };
 })();
