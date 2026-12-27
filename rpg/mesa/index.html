@@ -255,7 +255,7 @@ function montarFicha(id) {
   const btNervo = el("button", { type: "button", onclick: () => {
     const n = atributo(f, "coracao") + (apegoNervo.c.checked ? 1 : 0) + (companhia.c.checked ? 1 : 0), dados = Array.from({ length: n }, d6), v = Math.max(...dados);
     ultima = null; deNovo.hidden = true;
-    mostrar("Teste de nervo", dados, v, v === 6 ? "6: aguenta firme." : v >= 4 ? `${v}: marque 1 de Abalo ou tenha uma reação.` : `${v}: marque 1 de Abalo e tenha uma reação.`);
+    mostrar("Teste de nervo", dados, v, v === 6 ? "6: aguenta firme." : v >= 4 ? `${v}: aguente (marque 1 de Abalo) ou reaja, pagando um preço na cena.` : `${v}: marque 1 de Abalo e reaja, pagando um preço na cena.`);
   } }, "Teste de nervo");
   const historico = el("div", { class: "muted" });
 
