@@ -1,6 +1,6 @@
 'use strict';
 /* Interface: ferramentas, painéis, navegação e histórico. */
-(() => {
+(async () => {
   const $ = id => document.getElementById(id);
   const canvas = $('canvas'), ctx = canvas.getContext('2d');
 
@@ -24,14 +24,14 @@
     select: 'Clique em um símbolo, nome ou marcador; arraste para reposicionar.',
     brush: 'Arraste para pintar o terreno.',
     fill: 'Clique para preencher uma área do mesmo terreno.',
-    path: 'Arraste para desenhar rios, estradas e fronteiras.',
+    path: 'Arraste para desenhar traços. Para uma zona, contorne a área.',
     stamp: 'Clique para colocar o símbolo.',
     label: 'Clique onde o nome deve aparecer.',
     pin: 'Marcadores guardam anotações e podem abrir outro mapa.',
     erase: 'Clique em um símbolo, nome, marcador ou traço para removê-lo.'
   };
 
-  let db = Store.load() || demo();
+  let db = await Store.load() || demo();
   let world = db.worlds.find(w => w.id === db.current) || db.worlds[0];
   let map = null;
   const ui = { tool: 'pan', terrain: { global: 'g', local: 'c' }, brush: 1, path: 'river', stamp: 'ring', grid: false, selected: null };
@@ -52,14 +52,14 @@
     clearTimeout(saveTimer);
     saveTimer = setTimeout(flush, 300);
   }
-  function flush() {
+  async function flush() {
     clearTimeout(saveTimer);
     db.current = world.id;
     world.currentMap = map?.id;
-    saveFailed = !Store.save(db);
+    saveFailed = !await Store.save(db);
     if (saveFailed) status('Não foi possível salvar no navegador. Use "Salvar cópia".');
   }
-  const snapshot = () => JSON.stringify({ cells: map.cells, objects: map.objects, paths: map.paths });
+  const snapshot = () => JSON.stringify({ cells: map.cells, objects: map.objects, paths: map.paths, apoc: map.apoc });
   const stacks = () => history.get(map.id) || history.set(map.id, { undo: [], redo: [] }).get(map.id);
   function commit(before) {
     if (before === snapshot()) return;
@@ -131,10 +131,13 @@
   function mapList() {
     $('mapList').replaceChildren(...world.maps.map(m => el('li', {}, el('button', {
       className: m === map ? 'on' : '', onclick: () => open(m.id), title: m.name
-    }, el('span', { className: 'tag', textContent: m.type === 'global' ? '⬢' : '▦' }), m.name))));
+    }, el('span', { className: 'tag', textContent: { global: '⬢', local: '▦', city: '☢' }[m.type] }), m.name))));
   }
   function toolbar() {
-    $('tools').replaceChildren(...TOOLS.map(([id, name]) => el('button', {
+    const usable = TOOLS.filter(([id]) => map?.type !== 'city' || (id !== 'brush' && id !== 'fill'));
+    if (!usable.some(([id]) => id === ui.tool)) ui.tool = 'pan';
+    if (map && !pathTypes().includes(ui.path)) ui.path = pathTypes()[0];
+    $('tools').replaceChildren(...usable.map(([id, name]) => el('button', {
       textContent: name, className: ui.tool === id ? 'on' : '', onclick: () => setTool(id)
     })));
     const box = $('options');
@@ -151,8 +154,8 @@
       }));
     } else if (ui.tool === 'path') {
       box.append(el('h2', { textContent: 'Tipo de traço' }), el('div', { className: 'palette' },
-        ...Object.entries(PATHS).map(([k, p]) => choice(p.name, ui.path === k,
-          () => { ui.path = k; }, el('span', { className: 'swatch', style: `background:${p.color}` })))));
+        ...pathTypes().map(k => choice(PATHS[k].name, ui.path === k,
+          () => { ui.path = k; }, el('span', { className: 'swatch', style: `background:${PATHS[k].color}` })))));
     } else if (ui.tool === 'stamp') {
       box.append(el('h2', { textContent: 'Símbolo' }), el('div', { className: 'palette' },
         ...Object.entries(STAMPS).map(([k, name]) => {
@@ -163,6 +166,7 @@
     }
     box.append(el('p', { className: 'hint', textContent: HINTS[ui.tool] }));
   }
+  const pathTypes = () => Object.keys(PATHS).filter(k => map?.type === 'city' ? PATHS[k].city : !PATHS[k].city);
   function setTool(id) { ui.tool = id; toolbar(); }
 
   function field(label, input) { return el('label', {}, label, input); }
@@ -208,6 +212,12 @@
     box.append(el('h2', { textContent: 'Este mapa' }));
     const name = el('input', { value: map.name, maxLength: 60, ariaLabel: 'Nome do mapa' });
     name.onchange = () => { map.name = name.value.trim() || map.name; name.value = map.name; mapList(); persist(); };
+    if (map.type === 'city') {
+      box.append(el('div', { className: 'form' }, name, ...cityControls(),
+        el('button', { className: 'danger', textContent: 'Excluir mapa', onclick: deleteMap })));
+      placeList(box);
+      return;
+    }
     const gridToggle = el('button', { textContent: ui.grid ? 'Ocultar grade' : 'Mostrar grade', onclick: () => { ui.grid = !ui.grid; panel(); draw(); } });
     const kinds = map.type === 'global' ? [['world', 'Gerar mundo…']] : [['dungeon', 'Gerar masmorra'], ['village', 'Gerar vila']];
     box.append(el('div', { className: 'form' }, name,
@@ -221,6 +231,26 @@
         }
       })),
       el('button', { className: 'danger', textContent: 'Excluir mapa', onclick: deleteMap })));
+    placeList(box);
+  }
+  function cityControls() {
+    const a = map.apoc;
+    const slider = (label, key, max) => {
+      const out = el('b', { textContent: a[key] });
+      const input = el('input', { type: 'range', min: 0, max, value: a[key], ariaLabel: label });
+      input.oninput = () => { out.textContent = input.value; };
+      input.onchange = () => change(() => { map.apoc = { ...a, [key]: +input.value }; });
+      return el('label', {}, el('span', {}, `${label}: `, out), input);
+    };
+    return [
+      el('h2', { textContent: 'Fim do mundo' }),
+      slider('Anos depois', 'years', 100), slider('Destruição', 'ruin', 100),
+      slider('Vegetação', 'green', 100), slider('Alagamento', 'flood', 100),
+      el('button', { textContent: a.names ? 'Ocultar nomes das ruas' : 'Mostrar nomes das ruas', onclick: () => change(() => { map.apoc = { ...a, names: !a.names }; }) }),
+      el('button', { textContent: 'Sortear outros estragos', onclick: () => change(() => { map.apoc = { ...a, seed: Math.floor(Math.random() * 1e9) }; }) })
+    ];
+  }
+  function placeList(box) {
     const pins = map.objects.filter(i => i.kind === 'pin');
     box.append(el('h2', { textContent: 'Lugares marcados' }));
     if (!pins.length) box.append(el('p', { className: 'hint', textContent: 'Use a ferramenta Marcador para registrar cidades, masmorras e segredos.' }));
@@ -247,6 +277,48 @@
       if (ui.selected === o.id) ui.selected = null;
     });
     panel();
+  }
+
+  /* ---------- cidade real ---------- */
+  function addCity(city) {
+    world.maps.push(city);
+    open(city.id);
+    status('Cidade criada. Ajuste o estrago no painel à direita.');
+  }
+  function cityDialog() {
+    const online = !window.claude?.use;           // dentro do artefato a página não acessa outros sites
+    const place = el('input', { placeholder: 'Ex.: Praça XV, Florianópolis  ou  -27.597, -48.549', maxLength: 120 });
+    const radius = el('select', {}, ...[[500, '1 km × 1 km'], [800, '1,6 km × 1,6 km'], [1200, '2,4 km × 2,4 km']]
+      .map(([v, n]) => el('option', { value: v, textContent: n, selected: v === 800 })));
+    const file = el('input', { type: 'file', accept: '.json,.geojson,application/json' });
+    const note = el('p', { className: 'hint', role: 'status' });
+    const d = $('dialog');
+    const create = el('button', { type: 'submit', className: 'on', textContent: 'Criar' });
+    const form = el('form', { className: 'form' }, el('h3', { textContent: 'Cidade real em ruínas' }),
+      online ? field('Lugar ou coordenadas', place) : el('p', { className: 'hint', textContent: 'Nesta prévia a página não consegue baixar mapas. Envie um arquivo exportado do OpenStreetMap (overpass-turbo.eu).' }),
+      online ? field('Área', radius) : null,
+      field(online ? 'Ou um arquivo do OpenStreetMap (JSON ou GeoJSON)' : 'Arquivo (JSON ou GeoJSON)', file),
+      note, el('div', { className: 'row' }, el('button', { type: 'button', textContent: 'Cancelar', onclick: () => d.close() }), create));
+    form.onsubmit = async e => {
+      e.preventDefault();
+      create.disabled = true;
+      try {
+        const f = file.files[0], query = place.value.trim();
+        if (f) addCity(City.build(JSON.parse(await f.text()), f.name.replace(/\.\w+$/, '')));
+        else if (online && query) {
+          note.textContent = 'Baixando o mapa… pode levar um minuto.';
+          const [lat, lon] = await City.locate(query), r = +radius.value;
+          const dy = r / 110540, dx = r / (111320 * Math.cos(lat * Math.PI / 180));
+          addCity(City.build(await City.download(lat, lon, r), query, [lat - dy, lon - dx, lat + dy, lon + dx]));
+        } else { note.textContent = 'Escolha um lugar ou um arquivo.'; create.disabled = false; return; }
+        d.close();
+      } catch (err) {
+        note.textContent = err instanceof SyntaxError ? 'O arquivo não é um JSON válido.' : `Não deu certo: ${err.message}`;
+        create.disabled = false;
+      }
+    };
+    d.replaceChildren(form);
+    d.showModal();
   }
 
   /* ---------- gerador de mundos ---------- */
@@ -405,12 +477,13 @@
     map.cells = cells.join('');
   }
   function objectAt(x, y) {
-    const slack = 8 / view.z;
+    const slack = 8 / view.z, k = Render.zoomOf(map);
     const order = { pin: 0, label: 1, stamp: 2 };
     return [...map.objects].reverse().sort((a, b) => order[a.kind] - order[b.kind]).find(o => {
-      if (o.kind === 'pin') return Math.hypot(o.x - x, o.y - (o.icon ? 0 : 16) - y) < 16 + slack;
-      if (o.kind === 'label') return Math.abs(o.x - x) < (o.text.length * (o.px || 24)) / 4.2 + slack && Math.abs(o.y - y) < (o.px || 24) / 2 + slack;
-      return Math.hypot(o.x - x, o.y - y) < 14 * (o.scale || 1) + slack;
+      const px = o.x + (x - o.x) / k, py = o.y + (y - o.y) / k;       // desfaz a ampliação das marcas
+      if (o.kind === 'pin') return Math.hypot(o.x - px, o.y - (o.icon ? 0 : 16) - py) < 16 + slack;
+      if (o.kind === 'label') return Math.abs(o.x - px) < (o.text.length * (o.px || 24)) / 4.2 + slack && Math.abs(o.y - py) < (o.px || 24) / 2 + slack;
+      return Math.hypot(o.x - px, o.y - py) < 14 * (o.scale || 1) + slack;
     });
   }
   function pathAt(x, y) {
@@ -593,6 +666,7 @@
   $('worldNew').onclick = () => worldDialog();
   $('worldEdit').onclick = () => worldDialog(world);
   $('mapNew').onclick = () => mapDialog();
+  $('cityNew').onclick = cityDialog;
   $('undo').onclick = () => travel('undo', 'redo');
   $('redo').onclick = () => travel('redo', 'undo');
   $('zoomIn').onclick = () => zoomAt(canvas.clientWidth / 2, canvas.clientHeight / 2, 1.3);

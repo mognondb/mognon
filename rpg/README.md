@@ -19,3 +19,11 @@ Os dados ficam no navegador (`localStorage`). Use "Salvar cópia" para guardá-l
 | `js/generate.js` | Geradores aleatórios |
 | `js/render.js` | Geometria e desenho |
 | `js/app.js` | Ferramentas e interface |
+
+## Cidade real (pós-apocalíptico)
+
+O botão "Cidade real" monta uma cidade em ruínas a partir de dados do
+[OpenStreetMap](https://www.openstreetmap.org/copyright) (licença ODbL, crédito impresso no mapa):
+por nome do lugar ou coordenadas, ou por um arquivo JSON/GeoJSON exportado do overpass-turbo.eu.
+Controles de anos, destruição, vegetação e alagamento; zonas, rotas e barreiras.
+Imagens do Google Maps/Earth não são usadas: os termos do Google não permitem desenhar mapas a partir delas.

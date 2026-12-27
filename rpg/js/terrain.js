@@ -24,10 +24,15 @@ const STAMPS = {
   city: 'Cidade', village: 'Vila', castle: 'Castelo', tower: 'Torre', temple: 'Templo',
   ruin: 'Ruína', cave: 'Caverna', mountain: 'Pico', tree: 'Árvore', camp: 'Acampamento',
   port: 'Porto', skull: 'Perigo', door: 'Porta', stairs: 'Escada', chest: 'Baú',
-  table: 'Mesa', bed: 'Cama', fire: 'Fogueira'
+  table: 'Mesa', bed: 'Cama', fire: 'Fogueira', barricade: 'Barricada', horde: 'Horda', biohazard: 'Contaminação'
 };
 const PATHS = {
   river: { name: 'Rio', color: '#3f7cb0', width: 6, dash: [] },
   road: { name: 'Estrada', color: '#6b4a2b', width: 3, dash: [9, 6] },
-  border: { name: 'Fronteira', color: '#a5262b', width: 3, dash: [14, 5, 3, 5] }
+  border: { name: 'Fronteira', color: '#a5262b', width: 3, dash: [14, 5, 3, 5] },
+  route: { name: 'Rota', color: '#1f4e8c', width: 4, dash: [12, 8], city: true },
+  barrier: { name: 'Barreira', color: '#2b2119', width: 5, dash: [3, 7], city: true },
+  danger: { name: 'Zona infestada', color: '#9c2f22', area: true, city: true },
+  safe: { name: 'Zona segura', color: '#3d6b35', area: true, city: true },
+  toxic: { name: 'Zona contaminada', color: '#8a7a14', area: true, city: true }
 };

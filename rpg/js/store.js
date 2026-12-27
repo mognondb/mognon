@@ -5,7 +5,7 @@ const Store = (() => {
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
   function newMap(name, type, w, h) {
-    return { id: uid(), name, type, w, h, cells: BLANK[type].repeat(w * h), objects: [], paths: [] };
+    return { id: uid(), name, type, w, h, cells: type === 'city' ? '' : BLANK[type].repeat(w * h), objects: [], paths: [] };
   }
   function newWorld(name) {
     return { id: uid(), name, desc: '', maps: [] };
@@ -15,10 +15,10 @@ const Store = (() => {
   function isValid(db) {
     return !!db && Array.isArray(db.worlds) && db.worlds.length > 0 && db.worlds.every(w =>
       typeof w.name === 'string' && Array.isArray(w.maps) && w.maps.every(m =>
-        TERRAIN[m.type] && Number.isInteger(m.w) && Number.isInteger(m.h) &&
-        m.w > 0 && m.h > 0 && m.w <= 200 && m.h <= 200 &&
-        typeof m.cells === 'string' && m.cells.length === m.w * m.h &&
-        Array.isArray(m.objects) && Array.isArray(m.paths)));
+        Number.isInteger(m.w) && Number.isInteger(m.h) && m.w > 0 && m.h > 0 &&
+        Array.isArray(m.objects) && Array.isArray(m.paths) && (m.type === 'city'
+          ? m.w <= 4000 && m.h <= 4000 && Array.isArray(m.city?.features) && m.city.features.every(f => Array.isArray(f.p))
+          : !!TERRAIN[m.type] && m.w <= 200 && m.h <= 200 && typeof m.cells === 'string' && m.cells.length === m.w * m.h)));
   }
 
   /* Lugares de versões anteriores trocam o desenho pela marca equivalente. */
@@ -31,15 +31,34 @@ const Store = (() => {
     return db;
   }
 
-  function load() {
-    try {
-      const db = JSON.parse(localStorage.getItem(KEY));
-      return isValid(db) ? upgrade(db) : null;
-    } catch { return null; }
+  /* IndexedDB comporta cidades inteiras; o localStorage fica de reserva. */
+  let handle;
+  const idb = () => handle ??= new Promise((ok, fail) => {
+    const req = indexedDB.open(KEY, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('data');
+    req.onsuccess = () => ok(req.result);
+    req.onerror = () => fail(req.error);
+  });
+  async function transaction(mode, run) {
+    const tx = (await idb()).transaction('data', mode), req = run(tx.objectStore('data'));
+    return new Promise((ok, fail) => { tx.oncomplete = () => ok(req.result); tx.onerror = tx.onabort = () => fail(tx.error); });
   }
-  function save(db) {
-    try { localStorage.setItem(KEY, JSON.stringify(db)); return true; }
-    catch { return false; }
+
+  async function load() {
+    for (const read of [() => transaction('readonly', s => s.get('db')), () => localStorage.getItem(KEY)]) {
+      try {
+        const db = JSON.parse(await read());
+        if (isValid(db)) return upgrade(db);
+      } catch { /* tenta a próxima fonte */ }
+    }
+    return null;
+  }
+  async function save(db) {
+    const text = JSON.stringify(db);
+    try { await transaction('readwrite', s => s.put(text, 'db')); localStorage.removeItem(KEY); return true; }
+    catch {
+      try { localStorage.setItem(KEY, text); return true; } catch { return false; }
+    }
   }
   return { uid, newMap, newWorld, isValid, upgrade, load, save };
 })();

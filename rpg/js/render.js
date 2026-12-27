@@ -13,6 +13,7 @@ const Render = (() => {
     return [col * HW + HW / 2 + (row & 1 ? HW / 2 : 0), row * ROW + HH / 2];
   }
   function size(map) {
+    if (map.type === 'city') return [map.w, map.h];
     if (map.type === 'local') return [map.w * S, map.h * S];
     return [map.w * HW + HW / 2, (map.h - 1) * ROW + HH];
   }
@@ -699,6 +700,13 @@ const Render = (() => {
     const [W, H] = size(map), local = map.type === 'local';
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    if (map.type === 'city') {                               // cidade real: desenho próprio
+      City.terrain(ctx, map);
+      ctx.fillStyle = paperGrain(ctx); ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = INK; ctx.lineWidth = 7; ctx.strokeRect(3.5, 3.5, W - 7, H - 7);
+      ctx.restore();
+      return;
+    }
     paper(ctx, W, H);
     const land = local ? (localTerrain(ctx, map), null) : globalTerrain(ctx, map, W, H);
     ctx.fillStyle = paperGrain(ctx); ctx.fillRect(0, 0, W, H);
@@ -788,6 +796,9 @@ const Render = (() => {
       ctx.save(); ctx.fillStyle = 'rgba(58,42,28,.25)'; ctx.beginPath(); ctx.ellipse(3, 10, 14, 4, 0, 0, 7); ctx.fill(); ctx.restore();
     }
     switch (icon) {
+      case 'barricade': ctx.fillStyle = '#b08455'; box(-13, -2, 26, 6); poly([-10, -8, -4, 10], false); poly([-3, -9, 3, 10], false); poly([4, -8, 10, 9], false); poly([-13, -5, 13, -7], false); break;
+      case 'horde': ctx.fillStyle = '#7d8a5a'; for (const [a, b] of [[-7, -3], [6, -5], [0, 3]]) { circle(a, b - 4, 3.4); poly([a - 4.5, b + 7, a - 3, b, a + 3, b, a + 4.5, b + 7]); poly([a - 3, b + 1, a - 8, b - 1], false); } break;
+      case 'biohazard': ctx.fillStyle = '#e0c23a'; circle(0, 0, 12); dark(); for (let i = 0; i < 3; i++) { const t = i * 2.094 - 1.57; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 9, t - 0.5, t + 0.5); ctx.closePath(); ctx.fill(); } ctx.fillStyle = '#e0c23a'; circle(0, 0, 2.6); break;
       case 'city': box(-12, -2, 8, 12); box(4, -5, 8, 15); box(-4, -9, 8, 19); shade(8, -5, 4, 15); red(); poly([-13, -2, -8, -8, -3, -2]); poly([3, -5, 8, -11, 13, -5]); poly([-5, -9, 0, -17, 5, -9]); dark(); box(-1.5, 4, 3, 6); box(-1, -5, 2, 3); box(-9, 2, 2, 3); box(7, 0, 2, 3); break;
       case 'village': box(-11, 0, 9, 9); box(2, 1, 9, 8); shade(-6, 0, 4, 9); red(); poly([-13, 0, -7, -8, 0, 0]); poly([1, 1, 6, -6, 13, 1]); dark(); box(-9, 4, 3, 5); box(5, 4, 3, 5); break;
       case 'castle': poly([-13, 10, -13, -9, -10, -9, -10, -6, -8, -6, -8, -9, -5, -9, -5, -1, -3, -1, -3, -5, 3, -5, 3, -1, 5, -1, 5, -9, 8, -9, 8, -6, 10, -6, 10, -9, 13, -9, 13, 10]); shade(7, -5, 6, 15); poly([0, -5, 0, -15], false); red(); poly([0, -15, 8, -13, 0, -11]); dark(); poly([-3, 10, -3, 5, 0, 2, 3, 5, 3, 10]); box(-10, -2, 2, 4); box(8, -2, 2, 4); break;
@@ -842,6 +853,22 @@ const Render = (() => {
   function drawPath(ctx, p) {
     const style = PATHS[p.type];
     if (!style || p.pts.length < 2) return;
+    if (style.area) {                                        // zona: área fechada e hachurada
+      const shape = new Path2D();
+      p.pts.forEach((q, i) => i ? shape.lineTo(...q) : shape.moveTo(...q));
+      shape.closePath();
+      ctx.save();
+      ctx.globalAlpha = 0.18; ctx.fillStyle = style.color; ctx.fill(shape);
+      ctx.save(); ctx.clip(shape);
+      const xs = p.pts.map(q => q[0]), ys = p.pts.map(q => q[1]);
+      const x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys);
+      ctx.globalAlpha = 0.45; ctx.strokeStyle = style.color; ctx.lineWidth = 2;
+      for (let x = x0 - (y1 - y0); x < x1; x += 16) line(ctx, x, y1, x + (y1 - y0), y0);
+      ctx.restore();
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = style.color; ctx.lineWidth = 3; ctx.setLineDash([10, 6]); ctx.lineJoin = 'round'; ctx.stroke(shape);
+      ctx.restore();
+      return;
+    }
     const course = p.gen ? p.pts.map(q => shift(...q)) : p.pts;   // o gerado segue a costa distorcida
     ctx.save();
     ctx.lineCap = ctx.lineJoin = 'round';
@@ -863,7 +890,8 @@ const Render = (() => {
         ctx.beginPath(); pts.forEach((q, i) => i ? ctx.lineTo(...q) : ctx.moveTo(...q)); ctx.stroke();
       };
       if (p.type === 'road') { trace('rgba(233,220,185,.7)', 4.5); trace(style.color, 1.8, [6, 4]); }
-      else { trace('rgba(165,38,43,.16)', 11); trace(style.color, 1.7, style.dash); }
+      else if (p.type === 'border') { trace('rgba(165,38,43,.16)', 11); trace(style.color, 1.7, style.dash); }
+      else { trace('rgba(236,224,190,.8)', style.width + 3); trace(style.color, style.width, style.dash); }
     }
     ctx.restore();
   }
@@ -895,33 +923,38 @@ const Render = (() => {
   }
 
   /* Traços e objetos, desenhados sobre o terreno. */
+  /* Cidades são mapas grandes: marcas e nomes são ampliados para continuarem legíveis. */
+  const zoomOf = map => map.type === 'city' ? 1.9 : 1;
+
   function objects(ctx, map, selected, live) {
+    const k = zoomOf(map);
+    const grow = (o, paint) => { ctx.save(); ctx.translate(o.x, o.y); ctx.scale(k, k); ctx.translate(-o.x, -o.y); paint(); ctx.restore(); };
     map.paths.forEach(p => { if (!inTerrain(p, live)) drawPath(ctx, p); });
     const ring = (x, y, r) => {
       ctx.save(); ctx.lineWidth = 3.5; ctx.strokeStyle = '#fff'; disc(ctx, x, y, r, null);
       ctx.lineWidth = 1.5; ctx.strokeStyle = INK; ctx.setLineDash([5, 4]); disc(ctx, x, y, r, null); ctx.restore();
     };
-    for (const o of map.objects) if (o.kind === 'stamp') {
+    for (const o of map.objects) if (o.kind === 'stamp') grow(o, () => {
       stamp(ctx, o.icon, o.x, o.y, o.scale || 1);
       if (o.id === selected) ring(o.x, o.y, 19 * (o.scale || 1));
-    }
-    for (const o of map.objects) if (o.kind === 'label') {
+    });
+    for (const o of map.objects) if (o.kind === 'label') grow(o, () => {
       text(ctx, o.text, o.x, o.y, o.px || 24);
       if (o.id === selected) ring(o.x, o.y, 26);
-    }
-    for (const o of map.objects) if (o.kind === 'pin') {
-      if (!o.icon) { pin(ctx, o, o.id === selected); continue; }
+    });
+    for (const o of map.objects) if (o.kind === 'pin') grow(o, () => {
+      if (!o.icon) { pin(ctx, o, o.id === selected); return; }
       stamp(ctx, o.icon, o.x, o.y, 1.15);                  // lugar representado por um símbolo
       if (o.id === selected) ring(o.x, o.y, 21);
       if (o.text) text(ctx, o.text, o.x, o.y + (MARKS.includes(o.icon) ? 18 : 23), 17);
-    }
+    });
   }
 
   /* O terreno é caro de desenhar: fica guardado em uma imagem até mudar.
      `draft` usa resolução menor para o pincel acompanhar o arrasto. */
   let cache = {};
   function cached(map, grid, draft, live) {
-    const key = `${map.id}|${grid}|${map.cells}|${JSON.stringify(map.paths.filter(p => inTerrain(p, live)))}`;
+    const key = `${map.id}|${grid}|${map.cells}|${JSON.stringify(map.apoc)}|${JSON.stringify(map.paths.filter(p => inTerrain(p, live)))}`;
     if (cache.key === key && (cache.draft === draft || !cache.draft)) return cache.canvas;
     const [w, h] = size(map), k = Math.min(draft ? 0.8 : 3, Math.sqrt((draft ? 2e6 : 9e6) / (w * h)));
     const canvas = cache.canvas || document.createElement('canvas');
@@ -942,5 +975,6 @@ const Render = (() => {
   /* Desenho direto, sem a imagem guardada (exportação). */
   function full(ctx, map, options) { terrain(ctx, map, options); objects(ctx, map); }
 
-  return { S, center, size, cellAt, neighbors, shift, draw, full, stamp, invalidate };
+  const kit = { INK, STEP, hash, random, noise, contour, blob, line, disc, paper, text };
+  return { S, center, size, cellAt, neighbors, shift, zoomOf, draw, full, stamp, invalidate, kit };
 })();
