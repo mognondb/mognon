@@ -34,13 +34,15 @@ td { border-bottom: 1px solid #cdc3ad; padding: 5px 8px; vertical-align: top; }
 .frame h3 { margin-top: 0; }
 .lista td { padding: 3.5px 6px; } .lista td:first-child { width: 22px; color: var(--red); } .listas .two { gap: 0 16px; }
 .hab { font-size: 9.3pt; margin: 3px 0 6px; } .hab td { padding: 2.5px 6px; } .hab td:first-child { width: 130px; } .hab td:nth-child(2) { width: 38%; }
+.frame p { margin-bottom: 3px; }
+.frame { margin-bottom: 8px; padding: 7px 12px; }
 .folha { page: ficha; break-before: page; height: 297mm; overflow: hidden; }
 .folha svg { display: block; width: 203mm; height: 287mm; margin: 0 auto; }
-.index td { padding: 2.6px 8px; }
+.index td { padding: 2px 8px; }
 </style></head><body>
 
 <div class="capa"><h1>O Que Resta</h1><span class="carimbo">AINDA VIVO</span></div>
-<div class="sub">RPG narrativo de sobrevivência e terror depois do fim do mundo · versão 0.8, ainda não testada em mesa</div>
+<div class="sub">RPG narrativo de sobrevivência e terror depois do fim do mundo · versão 0.9, ainda não testada em mesa</div>
 
 <p>O mundo acabou há anos. Os mortos ainda andam, mas já não são a maior pergunta. A pergunta é: <b>o que as pessoas fazem umas com as outras para continuar vivas, e o que isso faz com elas?</b></p>
 
@@ -67,16 +69,17 @@ td { border-bottom: 1px solid #cdc3ad; padding: 5px 8px; vertical-align: top; }
 <tr><td>1. Criando seu personagem</td><td>p. 2</td></tr>
 <tr><td>Ideias para o personagem</td><td>p. 3</td></tr>
 <tr><td>2. Rolando os dados</td><td>p. 4</td></tr>
-<tr><td>3. Fome, sede e cansaço</td><td>p. 5</td></tr>
-<tr><td>A Fogueira e suas perguntas</td><td>p. 6 e 7</td></tr>
-<tr><td>4. Mochila e improviso</td><td>p. 8</td></tr>
-<tr><td>5. Ferimentos e morte</td><td>p. 9</td></tr>
-<tr><td>6. Terror e Abalo</td><td>p. 10</td></tr>
-<tr><td>7. Evolução e habilidades</td><td>p. 11 e 12</td></tr>
-<tr><td>8. Comunidades</td><td>p. 13</td></tr>
-<tr><td>9. A sessão em quatro atos (opcional)</td><td>p. 14</td></tr>
-<tr><td>10. Guia do Narrador</td><td>p. 15</td></tr>
-<tr><td>Resumo e fichas</td><td>p. 16 a 18</td></tr>
+<tr><td>Confrontos</td><td>p. 5</td></tr>
+<tr><td>3. Fome, sede e cansaço</td><td>p. 6</td></tr>
+<tr><td>A Fogueira e suas perguntas</td><td>p. 7 e 8</td></tr>
+<tr><td>4. Mochila e improviso</td><td>p. 9</td></tr>
+<tr><td>5. Ferimentos e morte</td><td>p. 10</td></tr>
+<tr><td>6. Terror e Abalo</td><td>p. 11</td></tr>
+<tr><td>7. Evolução e habilidades</td><td>p. 12 e 13</td></tr>
+<tr><td>8. Comunidades</td><td>p. 14</td></tr>
+<tr><td>9. A sessão em quatro atos (opcional)</td><td>p. 15</td></tr>
+<tr><td>10. Guia do Narrador</td><td>p. 16</td></tr>
+<tr><td>Resumo e fichas</td><td>p. 17 a 19</td></tr>
 </table>
 
 <section>
@@ -139,8 +142,41 @@ td { border-bottom: 1px solid #cdc3ad; padding: 5px 8px; vertical-align: top; }
 <tr><td><b>1, 2 ou 3</b></td><td><b>Dá errado</b></td><td>A situação piora. A história sempre anda.</td></tr>
 </table>
 <p>Só os Jogadores rolam. O Narrador apenas conta as consequências.</p>
-<div class="key"><p><b>Lutas:</b> uma rolagem resolve o <b>confronto inteiro</b>, não cada golpe. Diga o que quer conseguir (passar pela horda, desarmar o homem, segurar a porta até os outros saírem), role uma vez e narrem a luta a partir do resultado. Se vários lutam juntos, um rola e os outros ajudam, ou cada um resolve a sua parte da cena.</p></div>
+<div class="key"><p><b>Lutas:</b> uma briga rápida, ou contra quem não oferece perigo, se resolve com <b>uma rolagem</b>. Quando o confronto importa, use as regras de <b>Confrontos</b>, na página seguinte.</p></div>
 <div class="ex"><p>Dandara usa a rede como corda (vantagem) e é boa de nós (Ofício). Atravessar é Corpo (2 dados), mais 1 da vantagem e 1 do Ofício. São 4 dados: 2, 2, 4 e 5. O maior é <b>5</b>: ela atravessa, mas a rede fica presa do outro lado. Sem rede, como vão pescar amanhã?</p></div>
+</section>
+
+<section class="c7">
+<h2>Confrontos: os inimigos também agem</h2>
+<p>Contra gente ou mortos perigosos, a cena vai e volta. O Narrador continua sem rolar dados, mas <b>os inimigos não esperam</b>.</p>
+<div class="key"><ol>
+<li><b>Os inimigos começam.</b> O Narrador faz os lances de abertura antes de qualquer jogador agir.</li>
+<li><b>Um jogador age</b> e rola.</li>
+<li><b>Os inimigos respondem</b> com um lance. Volta ao passo 2, com outro jogador.</li>
+<li>Todos agem uma vez antes de alguém agir de novo.</li>
+</ol></div>
+<h3>Quão perigosos eles são</h3>
+<table>
+<tr><th>Ameaça</th><th>Exemplo</th><th>Lances de abertura</th><th>Caixas de Resistência</th></tr>
+<tr><td><b>Comum</b></td><td>Dois ladrões assustados, mortos lentos</td><td>1</td><td>3</td></tr>
+<tr><td><b>Perigosa</b></td><td>Bando armado, um pequeno grupo de mortos</td><td>2</td><td>5</td></tr>
+<tr><td><b>Terrível</b></td><td>Caçadores de gente, uma horda</td><td>3</td><td>7</td></tr>
+</table>
+<h3>Lances dos inimigos (o Narrador escolhe)</h3>
+<table>
+<tr><th>Lance</th><th>Exemplo</th></tr>
+<tr><td><b>Atacar</b></td><td>Atira, esfaqueia, avança para morder.</td></tr>
+<tr><td><b>Agarrar ou tomar</b></td><td>Segura um braço, arranca a mochila ou a arma.</td></tr>
+<tr><td><b>Mudar de posição</b></td><td>Cerca, fecha a saída, sobe onde ninguém alcança.</td></tr>
+<tr><td><b>Chamar ajuda</b></td><td>Assobia, grita, solta um cachorro. Entram mais 2 caixas de Resistência.</td></tr>
+<tr><td><b>Usar alguém</b></td><td>Faz um refém, empurra um ferido na frente.</td></tr>
+<tr><td><b>Mudar o lugar</b></td><td>Apaga a luz, ateia fogo, derruba a passagem.</td></tr>
+<tr><td><b>Falar</b></td><td>Faz uma oferta, uma ameaça, conta algo que divide o grupo.</td></tr>
+</table>
+<h3>Quando o lance é contra alguém</h3>
+<p>O Narrador diz o que vem e se é <b>risco mortal</b>. O alvo conta como se defende e rola na hora, sem gastar a sua ação. <b>6:</b> escapa. <b>4-5:</b> escapa pagando um preço. <b>1-3:</b> o lance acontece inteiro. Lances que não miram ninguém simplesmente acontecem.</p>
+<h3>Quando acaba</h3>
+<p>Cada ação bem-sucedida contra os inimigos marca a Resistência: <b>6</b> marca 2 caixas, <b>4-5</b> marca 1. Cheia, eles fogem, se rendem ou caem. Uma boa ideia (convencer, derrubar a ponte, fugir por onde não podem seguir) pode encerrar antes.</p>
 </section>
 
 <section>
@@ -389,6 +425,7 @@ td { border-bottom: 1px solid #cdc3ad; padding: 5px 8px; vertical-align: top; }
 <h2>Resumo de mesa</h2>
 <div class="frame"><h3>Rolar</h3><p>Atributo (Corpo, Cabeça ou Coração: 1 ou 2 dados) · +1 Ofício ou Marca · +1 vantagem · +1 ajuda · +1 esforço (marca Cansaço). Máximo 4. Vale o maior. Sem dados: role 2, fique com o menor.</p>
 <p><b>6</b> consegue · <b>4-5</b> consegue e paga · <b>1-3</b> piora</p></div>
+<div class="frame"><h3>Confronto</h3><p>Inimigos fazem os lances de abertura (1, 2 ou 3). Depois, a cada ação de jogador, um lance deles. Lance contra alguém: defesa imediata. 6 marca 2 caixas de Resistência, 4-5 marca 1.</p></div>
 <div class="frame"><h3>Penalidades (-1 dado)</h3><p>Fome, Sede ou Cansaço em 2 ou mais (só 1 no total) · ferimento que atrapalha · Cicatriz que atrapalha.</p></div>
 <div class="frame"><h3>Fogueira</h3><p>1. Rolar Água e Comida (1-2 diminui o dado) · 2. Apagar 1 Fome e 1 Sede · 3. Apagar 1 Cansaço se o lugar é seguro · 4. Alguém conta algo (+1 Cansaço apagado; pode apagar 1 Abalo se for a verdade sobre o que houve) · 5. Ferimento grave sem tratamento: rolar.</p></div>
 <div class="frame"><h3>Risco mortal (avisar antes)</h3><p><b>6</b> ileso · <b>4-5</b> ferimento leve ou perda · <b>1-3</b> ferimento grave. O segundo grave mata. Contra os mortos, todos os dados em 1 (ou 1-3, se a mordida foi avisada) é mordida.</p></div>
