@@ -250,7 +250,7 @@ const Camp = (() => {
       return el('div', { className: 'build' }, el('div', {}, el('b', { textContent: s.name }), el('small', { textContent: s.text })),
         el('button', {
           textContent: done ? 'Construído' : `Construir (${s.cost} materiais)`, disabled: done || c.stock.parts < s.cost,
-          onclick: () => { c.stock.parts -= s.cost; c.built.push(id); c.previous = null; note(c, `${s.name}: construção terminada.`); ctx.addToMap(c, s); again(); }
+          onclick: () => { c.stock.parts -= s.cost; c.built.push(id); c.previous = null; note(c, `${s.name}: construção terminada.`); ctx.addToMap(c); again(); }
         }));
     });
 

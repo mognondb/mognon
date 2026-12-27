@@ -707,6 +707,12 @@ const Render = (() => {
       ctx.restore();
       return;
     }
+    if (map.scene) {                                         // acampamento: desenho livre, sem quadrados
+      CampArt.terrain(ctx, map);
+      for (const p of map.paths.filter(p => inTerrain(p, live))) drawPath(ctx, p);
+      ctx.restore();
+      return;
+    }
     paper(ctx, W, H);
     const land = local ? (localTerrain(ctx, map), null) : globalTerrain(ctx, map, W, H);
     ctx.fillStyle = paperGrain(ctx); ctx.fillRect(0, 0, W, H);
@@ -998,7 +1004,7 @@ const Render = (() => {
      `draft` usa resolução menor para o pincel acompanhar o arrasto. */
   let cache = {};
   function cached(map, grid, draft, live) {
-    const key = `${map.id}|${grid}|${map.cells}|${JSON.stringify(map.apoc)}|${JSON.stringify(map.paths.filter(p => inTerrain(p, live)))}`;
+    const key = `${map.id}|${grid}|${map.cells}|${JSON.stringify(map.apoc)}|${JSON.stringify(map.scene)}|${JSON.stringify(map.paths.filter(p => inTerrain(p, live)))}`;
     if (cache.key === key && (cache.draft === draft || !cache.draft)) return cache.canvas;
     const [w, h] = size(map), k = Math.min(draft ? 0.8 : 3, Math.sqrt((draft ? 2e6 : 9e6) / (w * h)));
     const canvas = cache.canvas || document.createElement('canvas');

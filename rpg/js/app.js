@@ -129,7 +129,7 @@
     }, el('span', { className: 'tag', textContent: { global: '⬢', local: '▦', city: '☢' }[m.type] }), m.name))));
   }
   function toolbar() {
-    const usable = TOOLS.filter(([id]) => map?.type !== 'city' || (id !== 'brush' && id !== 'fill'));
+    const usable = TOOLS.filter(([id]) => (map?.type !== 'city' && !map?.scene) || (id !== 'brush' && id !== 'fill'));
     if (!usable.some(([id]) => id === ui.tool)) ui.tool = 'pan';
     if (map && !pathTypes().includes(ui.path)) ui.path = pathTypes()[0];
     $('tools').replaceChildren(...usable.map(([id, name]) => el('button', {
@@ -335,7 +335,8 @@
     function makeMap(c) {
       const [w, h] = (Camp.SIZES[c.size] || Camp.SIZES.medium).map;
       let m = campMap(c);
-      const kept = m ? m.objects.filter(o => o.kind === 'pin') : [];
+      const structures = Object.values(Camp.STRUCTURES).map(s => s.name);
+      const kept = m ? m.objects.filter(o => o.kind === 'pin' && !structures.includes(o.text)) : [];
       if (!m) { m = Store.newMap('', 'local', w, h); c.mapId = m.id; world.maps.push(m); }
       Object.assign(m, { name: `Acampamento: ${c.name}`, w, h });
       Generate.camp(m, Math.floor(Math.random() * 1e9), c);
@@ -347,18 +348,17 @@
       el, world, save: persist, makeMap,
       close: () => { Home.hide(); if (!map) open(world.camp?.mapId); else { mapList(); panel(); draw(); } },
       openMap: c => {
-        if (!campMap(c)) makeMap(c);
+        if (!campMap(c)?.scene) makeMap(c);
         Home.hide(); open(c.mapId);
       },
       /* a estrutura construída aparece no mapa, em volta da fogueira */
       addToMap: (c, structure) => {
         const m = campMap(c);
         if (!m) return;
-        const angle = c.built.length * 2.4, radius = (4 + (c.built.length % 3)) * Render.S;
-        m.objects.push({
-          id: Store.uid(), kind: 'pin', icon: structure.stamp, text: structure.name,
-          x: m.w * Render.S / 2 + Math.cos(angle) * radius * 1.25, y: m.h * Render.S / 2 + Math.sin(angle) * radius
-        });
+        if (!m.scene) return;
+        const had = new Set(CampArt.labels(m).map(l => l.text));
+        m.scene.built = [...c.built];
+        for (const l of CampArt.labels(m)) if (!had.has(l.text)) m.objects.push({ id: Store.uid(), kind: 'label', px: 20, ...l });
         history.delete(m.id);
       }
     });

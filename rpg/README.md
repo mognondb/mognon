@@ -32,5 +32,5 @@ Controles de anos, destruição, vegetação e alagamento; zonas, rotas e barrei
 
 Comunidades e facções (`js/factions.js`): ficha com liderança, recursos, necessidades, segredos e relações; territórios e sedes no mapa.
 
-Acampamento (`js/camp.js`): perguntas sobre tamanho, localização, renda, água, moradia e defesa geram o mapa; estoque, moradores, construções, expedições e passagem dos dias.
+Acampamento (`js/camp.js`): perguntas sobre tamanho, localização, renda, água, moradia e defesa geram o mapa; estoque, moradores, construções, expedições e passagem dos dias. O mapa é uma vista aérea desenhada por `js/campart.js`.
 Imagens do Google Maps/Earth não são usadas: os termos do Google não permitem desenhar mapas a partir delas.
