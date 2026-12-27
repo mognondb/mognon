@@ -176,32 +176,105 @@ const Render = (() => {
     d: '#dfae5a', s: '#ead49a', p: '#76835a', t: '#a7b19a', v: '#8a5a4a'
   };
 
-  function mountain(ctx, x, y, w, h, r, snowy, fire) {
-    const px = x + r(-3, 3), py = y - h, l = x - w / 2, rt = x + w / 2, base = y + 5;
-    const lm = [(l + px) / 2 + r(-3, 1), (base + py) / 2 + r(-3, 3)];
-    const rm = [(rt + px) / 2 + r(-1, 3), (base + py) / 2 + r(-3, 3)];
-    ctx.beginPath(); ctx.moveTo(l, base); ctx.lineTo(...lm); ctx.lineTo(px, py); ctx.lineTo(...rm); ctx.lineTo(rt, base);
-    ctx.fillStyle = snowy ? '#f5f3ea' : '#dcc9a0'; ctx.fill();
-    ctx.lineWidth = 1.5; ctx.stroke();
-    /* crista e sombra do lado direito */
-    const ridge = [px + r(-1, 3), py + h * 0.45, px - r(0, 4), base - 2];
-    ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(...rm); ctx.lineTo(rt, base); ctx.lineTo(ridge[2], ridge[3]); ctx.lineTo(ridge[0], ridge[1]);
-    ctx.fillStyle = 'rgba(96,66,40,.3)'; ctx.fill();
-    ctx.lineWidth = 0.9;
-    line(ctx, px, py, ...ridge);
-    for (let i = 1; i <= 5; i++) {
-      const t = i / 6, sx = px + (rt - px) * t, sy = py + (base - py) * t;
-      line(ctx, sx - 1, sy + 1, sx - 4 - r(0, 3), sy + 4 + h * 0.18 * (1 - t));
-    }
-    if (snowy) line(ctx, (l + px) / 2 + 3, (base + py) / 2 - 1, px - 2, py + h * 0.4, px + 1, py + h * 0.3, rm[0] - 2, rm[1] - 1);
-    if (fire) {
-      ctx.save();
-      ctx.fillStyle = '#c8502a'; ctx.beginPath(); ctx.ellipse(px, py + 2, 4, 2, 0, 0, 7); ctx.fill();
-      ctx.strokeStyle = 'rgba(70,55,50,.7)'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(px, py - 1); ctx.bezierCurveTo(px - 8, py - 8, px + 9, py - 12, px + 2, py - 20); ctx.stroke();
-      ctx.restore();
+  /* Linha quebrada entre dois pontos, por deslocamento do ponto médio. */
+  function crag(a, b, rough, r, depth = 3) {
+    if (!depth) return [a, b];
+    const t = r(-rough, rough);
+    const m = [(a[0] + b[0]) / 2 - (b[1] - a[1]) * t, (a[1] + b[1]) / 2 + (b[0] - a[0]) * t];
+    return [...crag(a, m, rough, r, depth - 1), ...crag(m, b, rough, r, depth - 1).slice(1)];
+  }
+  const trail = (ctx, pts, move = true) => pts.forEach((p, i) => i || !move ? ctx.lineTo(...p) : ctx.moveTo(...p));
+  const along = (pts, t) => {
+    const k = Math.min(pts.length - 2, Math.floor(t * (pts.length - 1))), f = t * (pts.length - 1) - k;
+    return [pts[k][0] + (pts[k + 1][0] - pts[k][0]) * f, pts[k][1] + (pts[k + 1][1] - pts[k][1]) * f];
+  };
+  /* Traço de pena: grosso no começo, fino no fim. */
+  function quill(ctx, pts, from, to) {
+    for (let i = 1; i < pts.length; i++) {
+      ctx.lineWidth = from + (to - from) * (i / (pts.length - 1));
+      line(ctx, ...pts[i - 1], ...pts[i]);
     }
   }
+
+  /* Montanha iluminada pela esquerda, com crista, contrafortes e base que some no terreno. */
+  function mountain(ctx, x, y, w, h, r, snowy, fire) {
+    const top = [x + r(-0.12, 0.12) * w, y - h];
+    const left = [x - w / 2, y + r(-2, 4)], right = [x + w / 2, y + r(-2, 4)];
+    /* encostas côncavas: íngremes no alto, abrindo na base */
+    const flank = end => {
+      const bend = [top[0] + (end[0] - top[0]) * r(0.34, 0.46), top[1] + (end[1] - top[1]) * r(0.52, 0.66)];
+      return [...crag(top, bend, 0.11, r), ...crag(bend, end, 0.09, r).slice(1)];
+    };
+    const west = flank(left), east = flank(right);
+    const foot = [x + r(-0.08, 0.2) * w, y + r(1, 6)];
+    const ridge = crag(top, foot, 0.17, r);
+
+    const tone = snowy ? ['#f7f6f0', '#d9d8cf'] : ['#e6d6b0', '#bfa47a'];
+    const fade = (color, hold) => {
+      const g = ctx.createLinearGradient(0, top[1], 0, y + 6);
+      g.addColorStop(0, color); g.addColorStop(hold, color); g.addColorStop(1, color + '00');
+      return g;
+    };
+    ctx.save();
+    ctx.lineJoin = ctx.lineCap = 'round'; ctx.strokeStyle = INK;
+    ctx.beginPath(); trail(ctx, west.slice().reverse()); trail(ctx, east, false); ctx.lineTo(x, y + 8); ctx.closePath();
+    ctx.fillStyle = fade(tone[0], 0.6); ctx.fill();
+    ctx.beginPath(); trail(ctx, east); ctx.lineTo(...foot); trail(ctx, ridge.slice().reverse(), false); ctx.closePath();
+    ctx.fillStyle = fade(snowy ? '#aab3b5' : '#8a6c4a', 0.45); ctx.fill();
+
+    /* hachuras da face sombreada, descendo da crista */
+    ctx.globalAlpha = 0.75;
+    for (let i = 1, n = Math.round(h / 4); i < n; i++) {
+      const t = i / n + r(-0.03, 0.03), a = along(ridge, t), b = along(east, Math.min(1, t * 0.9 + 0.12));
+      const reach = r(0.3, 0.75), end = [a[0] + (b[0] - a[0]) * reach, a[1] + (b[1] - a[1]) * reach + r(0, 3)];
+      quill(ctx, crag(a, end, 0.12, r, 2), 1.1, 0.2);
+    }
+    /* sulcos na face iluminada */
+    ctx.globalAlpha = 0.55;
+    for (let i = 0, n = 2 + Math.round(r(0, 2)); i < n; i++) {
+      const t = (i + 1) / (n + 1.5), a = along(west, t), b = [a[0] + r(0.02, 0.14) * w, a[1] + r(0.2, 0.4) * h];
+      quill(ctx, crag(a, [b[0], Math.min(b[1], y)], 0.2, r, 2), 0.9, 0.15);
+    }
+    /* contraforte */
+    const from = along(ridge, r(0.3, 0.5));
+    quill(ctx, crag(from, [from[0] - r(0.14, 0.26) * w, y + r(-2, 3)], 0.16, r), 1.1, 0.2);
+    ctx.globalAlpha = 1;
+
+    if (snowy) {                                      // neve no pico, com borda recortada
+      const cut = r(0.3, 0.44), l = along(west, cut), e = along(east, cut), m = along(ridge, cut + 0.14);
+      ctx.beginPath(); trail(ctx, west.filter(p => p[1] <= l[1]).reverse()); trail(ctx, east.filter(p => p[1] <= e[1]), false);
+      trail(ctx, [e, ...crag(e, m, 0.35, r, 2), ...crag(m, l, 0.35, r, 2)], false); ctx.closePath();
+      ctx.fillStyle = '#fbfaf5'; ctx.fill();
+      ctx.lineWidth = 0.6; ctx.beginPath(); trail(ctx, [...crag(e, m, 0.3, r, 2), ...crag(m, l, 0.3, r, 2)]); ctx.stroke();
+    }
+    quill(ctx, west, 1.7, 0.3);
+    quill(ctx, east, 2.1, 0.4);
+    quill(ctx, ridge.slice(0, -2), 1.5, 0.2);
+    /* pedras soltas ao pé */
+    for (let i = 0; i < 3; i++) disc(ctx, x + r(-0.5, 0.5) * w, y + r(3, 8), r(0.6, 1.4), INK, false);
+    if (fire) {
+      ctx.fillStyle = '#c8502a'; ctx.beginPath(); ctx.ellipse(top[0], top[1] + 3, 5, 2.4, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(70,55,50,.7)'; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(top[0], top[1]); ctx.bezierCurveTo(top[0] - 9, top[1] - 9, top[0] + 10, top[1] - 14, top[0] + 2, top[1] - 24); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  /* Quanto mais cercada de montanhas, maior o pico; as bordas viram contrafortes. */
+  function peaks(ctx, map, t, x, y, r, col, row) {
+    const high = c => c === 'm' || c === 'n';
+    const around = neighbors(map, col, row)
+      .filter(([a, b]) => a >= 0 && b >= 0 && a < map.w && b < map.h && high(map.cells[b * map.w + a])).length;
+    const chance = around >= 5 ? 0.55 : around >= 2 ? 0.7 : 0.95;
+    if (r() > chance) {                              // vão entre picos: só rochas e encostas baixas
+      if (r() < 0.6) mountain(ctx, x + r(-8, 8), y + r(4, 10), r(20, 28), r(9, 14), r, false);
+      return;
+    }
+    const w = 34 + around * 5 + r(-6, 12), h = w * r(0.56, 0.84), px = x + r(-7, 7), py = y + r(3, 11);
+    if (r() < 0.45) mountain(ctx, px + (r() < 0.5 ? -1 : 1) * w * 0.3, py - r(5, 10), w * 0.7, h * 0.72, r, t === 'n');
+    mountain(ctx, px, py, w, h, r, t === 'n' || (around >= 4 && r() < 0.35));
+  }
+
   function leafTree(ctx, x, y, s, color, seed) {
     ctx.fillStyle = 'rgba(58,42,28,.22)';
     ctx.beginPath(); ctx.ellipse(x + 3, y + s * 1.25, s, s * 0.45, 0, 0, 7); ctx.fill();
@@ -227,13 +300,13 @@ const Render = (() => {
     }
   }
 
-  function symbol(ctx, t, x, y, r, col, row) {
+  function symbol(ctx, map, t, x, y, r, col, row) {
     ctx.strokeStyle = INK; ctx.lineWidth = 1; ctx.lineCap = ctx.lineJoin = 'round';
     const jx = () => x + r(-7, 7), jy = () => y + r(-6, 6), seed = col * 131 + row;
-    if (t === 'm' || (t === 'n' && r() < 0.45)) {
-      if (t === 'n' || r() < 0.85) mountain(ctx, x + r(-4, 4), y + r(3, 7), r(34, 46), r(22, 34), r, t === 'n');
+    if (t === 'm' || (t === 'n' && r() < 0.6)) {
+      peaks(ctx, map, t, x, y, r, col, row);
     } else if (t === 'v') {
-      if (r() < 0.6) mountain(ctx, x, y + 6, r(34, 44), r(22, 28), r, false, true);
+      if (r() < 0.6) mountain(ctx, x, y + 6, r(36, 48), r(24, 32), r, false, true);
       else line(ctx, jx(), jy(), jx(), jy(), jx(), jy());
     } else if (t === 'h') {
       for (let i = 0; i < 2; i++) {
@@ -498,7 +571,22 @@ const Render = (() => {
   }
 
   /* ---------- camada de terreno ---------- */
-  function terrain(ctx, map, { grid = false } = {}) {
+  /* Rios fazem parte do terreno, para que montanhas à frente possam encobri-los.
+     O traço ainda sendo desenhado (`live`) fica na camada de cima. */
+  const inTerrain = (p, live) => p.type === 'river' && p.id !== live;
+  function riverCells(map, rivers) {
+    const set = new Set();
+    for (const p of rivers) p.pts.forEach(([ax, ay], i) => {
+      const [bx, by] = p.pts[i + 1] || [ax, ay], steps = Math.ceil(Math.hypot(bx - ax, by - ay) / 10) || 1;
+      for (let k = 0; k <= steps; k++) {
+        const c = cellAt(map, ax + (bx - ax) * k / steps, ay + (by - ay) * k / steps);
+        if (c) set.add(c[1] * map.w + c[0]);
+      }
+    });
+    return set;
+  }
+
+  function terrain(ctx, map, { grid = false, live = null } = {}) {
     const [W, H] = size(map), local = map.type === 'local';
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
@@ -515,10 +603,13 @@ const Render = (() => {
       }
       ctx.stroke();
     }
+    const rivers = map.paths.filter(p => inTerrain(p, live));
+    rivers.forEach(p => drawPath(ctx, p));
     if (!local) {
+      const valley = riverCells(map, rivers);              // sem símbolos sobre o leito
       for (let row = 0; row < map.h; row++) for (let col = 0; col < map.w; col++) {
         const [x, y] = center(map, col, row), t = map.cells[row * map.w + col];
-        symbol(ctx, t, x, y, random(col, row, t.charCodeAt(0)), col, row);
+        if (!valley.has(row * map.w + col)) symbol(ctx, map, t, x, y, random(col, row, t.charCodeAt(0)), col, row);
       }
       const spot = compassSpot(map);
       if (spot) compass(ctx, spot[0], spot[1], 44);
@@ -653,8 +744,8 @@ const Render = (() => {
   }
 
   /* Traços e objetos, desenhados sobre o terreno. */
-  function objects(ctx, map, selected) {
-    map.paths.forEach(p => drawPath(ctx, p));
+  function objects(ctx, map, selected, live) {
+    map.paths.forEach(p => { if (!inTerrain(p, live)) drawPath(ctx, p); });
     const ring = (x, y, r) => {
       ctx.save(); ctx.lineWidth = 3.5; ctx.strokeStyle = '#fff'; disc(ctx, x, y, r, null);
       ctx.lineWidth = 1.5; ctx.strokeStyle = INK; ctx.setLineDash([5, 4]); disc(ctx, x, y, r, null); ctx.restore();
@@ -678,24 +769,24 @@ const Render = (() => {
   /* O terreno é caro de desenhar: fica guardado em uma imagem até mudar.
      `draft` usa resolução menor para o pincel acompanhar o arrasto. */
   let cache = {};
-  function cached(map, grid, draft) {
-    const key = `${map.id}|${grid}|${map.cells}`;
+  function cached(map, grid, draft, live) {
+    const key = `${map.id}|${grid}|${map.cells}|${JSON.stringify(map.paths.filter(p => inTerrain(p, live)))}`;
     if (cache.key === key && (cache.draft === draft || !cache.draft)) return cache.canvas;
     const [w, h] = size(map), k = Math.min(draft ? 0.8 : 3, Math.sqrt((draft ? 2e6 : 9e6) / (w * h)));
     const canvas = cache.canvas || document.createElement('canvas');
     canvas.width = Math.ceil(w * k); canvas.height = Math.ceil(h * k);
     const g = canvas.getContext('2d');
     g.scale(k, k);
-    terrain(g, map, { grid });
+    terrain(g, map, { grid, live });
     cache = { key, draft, canvas };
     return canvas;
   }
   const invalidate = () => { cache.key = null; };
 
-  function draw(ctx, map, { grid = false, selected = null, draft = false } = {}) {
+  function draw(ctx, map, { grid = false, selected = null, draft = false, live = null } = {}) {
     const [w, h] = size(map);
-    ctx.drawImage(cached(map, grid, draft), 0, 0, w, h);
-    objects(ctx, map, selected);
+    ctx.drawImage(cached(map, grid, draft, live), 0, 0, w, h);
+    objects(ctx, map, selected, live);
   }
   /* Desenho direto, sem a imagem guardada (exportação). */
   function full(ctx, map, options) { terrain(ctx, map, options); objects(ctx, map); }

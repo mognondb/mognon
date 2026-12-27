@@ -93,7 +93,7 @@
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (!map) return;
       ctx.setTransform(dpr * view.z, 0, 0, dpr * view.z, dpr * view.x, dpr * view.y);
-      Render.draw(ctx, map, { grid: ui.grid, selected: ui.selected, draft: drag?.mode === 'brush' });
+      Render.draw(ctx, map, { grid: ui.grid, selected: ui.selected, draft: drag?.mode === 'brush', live: drag?.path?.id });
       if (hover && ui.tool === 'brush') {
         const radius = (ui.brush - 1) * Render.S + Render.S / 2;
         for (const [color, width] of [['#fff', 3], ['#3a2a1c', 1]]) {
