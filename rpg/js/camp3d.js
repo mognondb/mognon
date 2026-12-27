@@ -3,7 +3,7 @@
 window.Camp3D = (() => {
   const T = window.THREE;
   if (!T) return null;
-  const TAU = Math.PI * 2, TILT = 0.55;               // quanto a altura "sobe" na tela
+  const TAU = Math.PI * 2, TILT = 0.12;               // quase a pino, como uma fotografia aérea
   let renderer = null, failed = false, last = null;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -630,8 +630,8 @@ window.Camp3D = (() => {
     }
 
     /* sol baixo de fim de tarde, vindo do noroeste */
-    scene.add(new T.HemisphereLight(0xd3e0f5, 0x8a7a58, 2.1));
-    const sun = new T.DirectionalLight(0xffe6c0, 3.0);
+    scene.add(new T.HemisphereLight(0xdfe4ea, 0x8b8470, 2.7));
+    const sun = new T.DirectionalLight(0xfff3e0, 1.9);
     sun.position.set(-600, 720, -420);
     sun.castShadow = true;
     sun.shadow.mapSize.set(4096, 4096);
@@ -661,7 +661,11 @@ window.Camp3D = (() => {
     const out = document.createElement('canvas');
     out.width = renderer.domElement.width; out.height = renderer.domElement.height;
     const g = out.getContext('2d');
+    g.filter = 'saturate(.52) contrast(1.04)';            // cores apagadas, de fotografia
     g.drawImage(renderer.domElement, 0, 0);
+    g.filter = 'none';
+    const noise = Render.kit.random(3, 1, 4);
+    for (let i = 0; i < out.width * out.height / 22; i++) { g.fillStyle = noise() < 0.5 ? 'rgba(0,0,0,.13)' : 'rgba(255,255,245,.09)'; g.fillRect(noise() * out.width, noise() * out.height, 2, 2); }
     const edge = g.createRadialGradient(out.width / 2, out.height / 2, out.height * 0.35, out.width / 2, out.height / 2, out.width * 0.68);
     edge.addColorStop(0, 'rgba(8,12,6,0)'); edge.addColorStop(1, 'rgba(8,12,6,.3)');
     g.fillStyle = edge; g.fillRect(0, 0, out.width, out.height);
