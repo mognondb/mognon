@@ -32,12 +32,13 @@ td { border-bottom: 1px solid #cdc3ad; padding: 5px 8px; vertical-align: top; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; }
 .frame { border: 1.6px solid var(--ink); border-radius: 6px; background: #fff; padding: 10px 14px; margin-bottom: 11px; break-inside: avoid; }
 .frame h3 { margin-top: 0; }
+.lista td { padding: 3.5px 6px; } .lista td:first-child { width: 22px; color: var(--red); } .listas .two { gap: 0 16px; }
 .folha { page: ficha; break-before: page; height: 297mm; overflow: hidden; }
 .folha svg { display: block; width: 203mm; height: 287mm; margin: 0 auto; }
 </style></head><body>
 
 <div class="capa"><h1>O Que Resta</h1><span class="carimbo">AINDA VIVO</span></div>
-<div class="sub">RPG narrativo de sobrevivência e terror depois do fim do mundo · versão 0.4, ainda não testada em mesa</div>
+<div class="sub">RPG narrativo de sobrevivência e terror depois do fim do mundo · versão 0.5, ainda não testada em mesa</div>
 
 <p>O mundo acabou há anos. Os mortos ainda andam, mas já não são a maior pergunta. A pergunta é: <b>o que as pessoas fazem umas com as outras para continuar vivas, e o que isso faz com elas?</b></p>
 
@@ -62,14 +63,16 @@ td { border-bottom: 1px solid #cdc3ad; padding: 5px 8px; vertical-align: top; }
 <h3>Onde está cada coisa</h3>
 <table class="index">
 <tr><td>1. Criando seu personagem</td><td>p. 2</td></tr>
-<tr><td>2. Rolando os dados</td><td>p. 3</td></tr>
-<tr><td>3. Fome, sede, cansaço e a Fogueira</td><td>p. 4</td></tr>
-<tr><td>4. Mochila e improviso</td><td>p. 5</td></tr>
-<tr><td>5. Ferimentos e morte</td><td>p. 5</td></tr>
-<tr><td>6. Terror e Abalo</td><td>p. 6</td></tr>
-<tr><td>7. Comunidades</td><td>p. 7</td></tr>
-<tr><td>8. Guia do Narrador</td><td>p. 8</td></tr>
-<tr><td>Resumo de uma página, ficha de personagem e de comunidade</td><td>p. 9 a 11</td></tr>
+<tr><td>Ideias para o personagem (ofícios, marcas, apegos, pesos)</td><td>p. 3</td></tr>
+<tr><td>2. Rolando os dados</td><td>p. 4</td></tr>
+<tr><td>3. Fome, sede, cansaço e a Fogueira</td><td>p. 5</td></tr>
+<tr><td>Perguntas de Fogueira</td><td>p. 6</td></tr>
+<tr><td>4. Mochila e improviso</td><td>p. 7</td></tr>
+<tr><td>5. Ferimentos e morte</td><td>p. 7</td></tr>
+<tr><td>6. Terror e Abalo</td><td>p. 8</td></tr>
+<tr><td>7. Comunidades</td><td>p. 9</td></tr>
+<tr><td>8. Guia do Narrador</td><td>p. 10</td></tr>
+<tr><td>Resumo de uma página, ficha de personagem e de comunidade</td><td>p. 11 a 13</td></tr>
 </table>
 
 <section>
@@ -99,6 +102,12 @@ td { border-bottom: 1px solid #cdc3ad; padding: 5px 8px; vertical-align: top; }
 <p>Quando você deixa o Peso te complicar de verdade, escolha um prêmio: apagar 1 de Cansaço, ou poder usar o Apego mais uma vez.</p>
 
 <div class="ex"><p><b>Dandara, 24 anos.</b> Corpo 2, Cabeça 1, Coração 1. Ofício: pescadora. Marca: "cresci remendando tudo". Apego: o irmão caçula. Peso: não confia em quem vem de fora. Mochila: faca de limpar peixe, rede velha, isqueiro, cantil, anzóis, tralha.</p></div>
+</section>
+
+<section class="listas">
+<h2>Ideias para o personagem</h2>
+<p>São só exemplos. Escolha um, role um <b>d12</b> ou invente o seu. Misturar costuma dar os melhores personagens.</p>
+<div class="two"><div><h3>Ofícios</h3><table class="lista"><tr><td><b>1</b></td><td>Pescadora ou pescador</td></tr><tr><td><b>2</b></td><td>Cuida da horta e das sementes</td></tr><tr><td><b>3</b></td><td>Caça e prepara peles</td></tr><tr><td><b>4</b></td><td>Trata os doentes com o que tem</td></tr><tr><td><b>5</b></td><td>Conserta motores e geradores</td></tr><tr><td><b>6</b></td><td>Ergue casas e muros</td></tr><tr><td><b>7</b></td><td>Cozinha para todos</td></tr><tr><td><b>8</b></td><td>Cuida dos cavalos</td></tr><tr><td><b>9</b></td><td>Faz vigia de noite</td></tr><tr><td><b>10</b></td><td>Sai para recolher o que sobrou nas cidades</td></tr><tr><td><b>11</b></td><td>Ensina as crianças a ler</td></tr><tr><td><b>12</b></td><td>Leva recados e trocas entre comunidades</td></tr></table></div><div><h3>Marcas</h3><table class="lista"><tr><td><b>1</b></td><td>"Cresci remendando tudo"</td></tr><tr><td><b>2</b></td><td>"Já passei fome de verdade"</td></tr><tr><td><b>3</b></td><td>"Aprendi a andar sem fazer barulho"</td></tr><tr><td><b>4</b></td><td>"Sei quando alguém está mentindo"</td></tr><tr><td><b>5</b></td><td>"Meu pai me ensinou a atirar cedo demais"</td></tr><tr><td><b>6</b></td><td>"Sobrevivi sem ninguém por um inverno"</td></tr><tr><td><b>7</b></td><td>"Conheço cada planta desta mata"</td></tr><tr><td><b>8</b></td><td>"Já enterrei gente com as próprias mãos"</td></tr><tr><td><b>9</b></td><td>"Li todos os livros que encontrei"</td></tr><tr><td><b>10</b></td><td>"Fui criado por quem não era da minha família"</td></tr><tr><td><b>11</b></td><td>"Nasci na estrada e não me perco"</td></tr><tr><td><b>12</b></td><td>"Já negociei com quem queria me matar"</td></tr></table></div><div><h3>Apegos</h3><table class="lista"><tr><td><b>1</b></td><td>Uma irmã ou irmão menor</td></tr><tr><td><b>2</b></td><td>Uma criança que você encontrou sozinha</td></tr><tr><td><b>3</b></td><td>Quem você ama, e ainda não sabe disso</td></tr><tr><td><b>4</b></td><td>Uma pessoa idosa que já não anda</td></tr><tr><td><b>5</b></td><td>A promessa feita a alguém que morreu</td></tr><tr><td><b>6</b></td><td>Uma carta que nunca foi entregue</td></tr><tr><td><b>7</b></td><td>A horta que sua mãe começou</td></tr><tr><td><b>8</b></td><td>Um cachorro que não sai do seu lado</td></tr><tr><td><b>9</b></td><td>A foto de um lugar que talvez ainda exista</td></tr><tr><td><b>10</b></td><td>A ideia de que a vila pode virar uma cidade</td></tr><tr><td><b>11</b></td><td>Alguém que saiu e não voltou</td></tr><tr><td><b>12</b></td><td>Um amigo que te salvou e nunca cobrou</td></tr></table></div><div><h3>Pesos</h3><table class="lista"><tr><td><b>1</b></td><td>Não confia em quem vem de fora</td></tr><tr><td><b>2</b></td><td>Esconde comida, mesmo sem precisar</td></tr><tr><td><b>3</b></td><td>Bebe para conseguir dormir</td></tr><tr><td><b>4</b></td><td>Não consegue deixar ninguém para trás</td></tr><tr><td><b>5</b></td><td>Explode quando é contrariado</td></tr><tr><td><b>6</b></td><td>Abandonou alguém e ninguém sabe</td></tr><tr><td><b>7</b></td><td>Tem pavor de água funda</td></tr><tr><td><b>8</b></td><td>Mente para evitar briga</td></tr><tr><td><b>9</b></td><td>Acha que sempre sabe o caminho</td></tr><tr><td><b>10</b></td><td>Não atira em quem tem rosto de gente</td></tr><tr><td><b>11</b></td><td>Precisa ser quem resolve tudo</td></tr><tr><td><b>12</b></td><td>Acredita que os mortos ainda reconhecem os seus</td></tr></table></div></div>
 </section>
 
 <section>
@@ -160,6 +169,12 @@ td { border-bottom: 1px solid #cdc3ad; padding: 5px 8px; vertical-align: top; }
 </ol></div>
 <div class="ex"><p>O grupo tem Água d6 e Comida d8. Na Fogueira saem 2 na água e 5 na comida: a água cai para d4. Dandara conta que o irmão tinha febre quando ela saiu.</p></div>
 <p>No acampamento, com o estoque em dia, apaguem Fome, Sede e Cansaço sem rolar.</p>
+</section>
+
+<section class="listas">
+<h2>Perguntas de Fogueira</h2>
+<p>Para quando ninguém souber o que contar. Alguém escolhe uma pergunta, ou rola um <b>d4</b> para o tema e um <b>d6</b> para a pergunta. Vale responder pouco, desviar ou ficar em silêncio: o silêncio também conta algo.</p>
+<div class="two"><div><h3>1. O que ficou para trás</h3><table class="lista"><tr><td><b>1</b></td><td>Qual cheiro te leva de volta à infância?</td></tr><tr><td><b>2</b></td><td>Quem te ensinou a fazer o que você faz hoje?</td></tr><tr><td><b>3</b></td><td>Qual foi a última coisa boa antes de tudo piorar?</td></tr><tr><td><b>4</b></td><td>Que objeto você perdeu e ainda procura?</td></tr><tr><td><b>5</b></td><td>Que história contavam para você dormir?</td></tr><tr><td><b>6</b></td><td>Qual nome você não fala em voz alta?</td></tr></table></div><div><h3>2. O que pesa</h3><table class="lista"><tr><td><b>1</b></td><td>O que você viu hoje e não sai da cabeça?</td></tr><tr><td><b>2</b></td><td>De que você se arrepende?</td></tr><tr><td><b>3</b></td><td>Que mentira você sustenta há tempo demais?</td></tr><tr><td><b>4</b></td><td>Quem da comunidade te preocupa?</td></tr><tr><td><b>5</b></td><td>O que você faria diferente naquela noite?</td></tr><tr><td><b>6</b></td><td>Do que você tem medo de se tornar?</td></tr></table></div><div><h3>3. Quem está aqui</h3><table class="lista"><tr><td><b>1</b></td><td>Quem deste grupo você seguiria sem perguntar?</td></tr><tr><td><b>2</b></td><td>Que raiva você está guardando de alguém aqui?</td></tr><tr><td><b>3</b></td><td>O que alguém fez por você e você nunca agradeceu?</td></tr><tr><td><b>4</b></td><td>Se só um voltasse, quem deveria ser? Por quê?</td></tr><tr><td><b>5</b></td><td>O que os outros pensam de você e está errado?</td></tr><tr><td><b>6</b></td><td>Que favor você quer pedir, caso não volte?</td></tr></table></div><div><h3>4. O que vem depois</h3><table class="lista"><tr><td><b>1</b></td><td>O que você quer fazer quando voltar?</td></tr><tr><td><b>2</b></td><td>Como seria um dia sem preocupação nenhuma?</td></tr><tr><td><b>3</b></td><td>O que você quer que lembrem de você?</td></tr><tr><td><b>4</b></td><td>Que lugar você ainda quer ver?</td></tr><tr><td><b>5</b></td><td>O que precisa mudar na comunidade?</td></tr><tr><td><b>6</b></td><td>Pelo que valeria a pena morrer?</td></tr></table></div></div>
 </section>
 
 <section>
