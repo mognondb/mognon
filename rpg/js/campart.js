@@ -158,6 +158,7 @@ const CampArt = (() => {
         const toward = Math.atan2(yard[1] - p[1], yard[0] - p[0]);           // a porta olha para o terreiro
         const it = house(...p, w, h, { a: toward - Math.PI / 2 + (rng() - 0.5) * 1.1, roof: ['shingle', 'shingle', 'thatch', 'metal'][Math.floor(rng() * (stage ? 4 : 3))], porch: rng() < 0.35, chimney: rng() < 0.6 });
         claim(p[0], p[1], rad - 6);
+        if (rng() < 0.65) it.wing = { side: rng() < 0.5 ? -1 : 1, w: 26 + rng() * 26, h: h * (0.45 + rng() * 0.4), y: (rng() - 0.5) * h * 0.55, a: (rng() - 0.5) * 0.12, roof: ['metal', 'shingle', 'thatch'][Math.floor(rng() * 3)] };
         if (!i) label('Casas novas', p[0], p[1] - it.h / 2 - 22);
       }
     }
@@ -333,6 +334,10 @@ const CampArt = (() => {
 
     if (waterName) label(waterName, ...(L.water.coast != null ? [W - 90, H * 0.16] : island ? [W * 0.09, H * 0.1] : L.water.river[5]));
     for (const h of L.houses) if (h.label) label(h.label, h.x, h.y - h.h / 2 - 20);
+    for (let pass = 0; pass < 3; pass++) for (let i = 1; i < L.labels.length; i++) for (let j = 0; j < i; j++) {
+      const a = L.labels[i], b = L.labels[j];
+      if (Math.abs(a.x - b.x) < (a.text.length + b.text.length) * 6.5 && Math.abs(a.y - b.y) < 30) a.y = b.y + (a.y >= b.y ? 31 : -31);
+    }
     return L;
   }
 

@@ -309,7 +309,7 @@ const Generate = (() => {
     map.scene = { v: 2, seed, years, size, place, water, base, vehicle, defense, income: [...(income || [])], energy: [...(energy || [])], built: [...(built || [])] };
     map.cells = 'a'.repeat(map.w * map.h);
     map.paths = [];
-    map.objects = CampArt.labels(map).map(l => ({ id: Store.uid(), kind: 'label', px: 30, ...l }));
+    map.objects = CampArt.labels(map).map(l => ({ id: Store.uid(), kind: 'label', px: 26, ...l }));
   }
 
   return { world, dungeon, village, camp, DEFAULTS };

@@ -298,7 +298,7 @@
     Object.assign(m.scene, change);
     const after = texts();
     m.objects = m.objects.filter(o => !(o.kind === 'label' && before.has(o.text) && !after.has(o.text)));
-    for (const l of CampArt.labels(m)) if (!before.has(l.text)) m.objects.push({ id: Store.uid(), kind: 'label', px: 30, ...l });
+    for (const l of CampArt.labels(m)) if (!before.has(l.text)) m.objects.push({ id: Store.uid(), kind: 'label', px: 26, ...l });
     history.delete(m.id);
   }
   function open(id) {

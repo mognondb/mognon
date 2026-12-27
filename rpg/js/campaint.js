@@ -7,6 +7,7 @@ const CampPaint = (() => {
   const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
   const rgb = (c, a = 1) => `rgba(${c.map(v => Math.round(clamp(v, 0, 255))).join(',')},${a})`;
   const fbm = (x, y, s) => Render.kit.noise(x, y, s) * 0.55 + Render.kit.noise(x * 2.3, y * 2.3, s + 1) * 0.3 + Render.kit.noise(x * 5.1, y * 5.1, s + 2) * 0.15;
+  const unit = (x, y, s) => fbm(x, y, s) * 0.5 + 0.5;          // fbm vai de -1 a 1; aqui de 0 a 1
   const rng = seed => Render.kit.random(seed, 4, 21);
   const SUN = [9, 12];                                         // para onde a sombra cai
 
@@ -24,20 +25,40 @@ const CampPaint = (() => {
     g.save(); g.imageSmoothingQuality = 'high'; g.filter = `blur(${factor}px)`; g.drawImage(c, 0, 0, c.width * factor, c.height * factor); g.restore();
   }
 
+  /* onde se pisa todo dia o capim some: em volta das casas, no terreiro, nas trilhas e no trabalho */
+  function wear(L) {
+    const k = 6, w = Math.ceil(L.W / k), h = Math.ceil(L.H / k), r = rng(L.o.seed + 31);
+    const raw = document.createElement('canvas'); raw.width = w; raw.height = h;
+    const a = raw.getContext('2d'); a.scale(1 / k, 1 / k); a.lineCap = 'round'; a.lineJoin = 'round';
+    const blot = (x, y, rad, alpha) => { for (let i = 0; i < 5; i++) oval(a, x + r(-rad, rad) * 0.6, y + r(-rad, rad) * 0.6, rad * r(0.45, 0.9), rad * r(0.35, 0.7), r(0, 3), `rgba(0,0,0,${alpha * 0.55})`); };
+    blot(L.yard[0], L.yard[1], 140, 0.95);
+    for (const it of L.houses) { blot(it.x, it.y, Math.max(it.w, it.h) * 0.72, 0.6); blot(it.x - Math.sin(it.a) * it.h * 0.8, it.y + Math.cos(it.a) * it.h * 0.8, 34, 0.9); }
+    for (const it of L.items) if (!['house', 'boat', 'dock', 'trap', 'hive', 'chicken', 'horse'].includes(it.type)) blot(it.x, it.y, it.r + 16, 0.5);
+    for (const f of L.fences) blot(f.poly.reduce((s, q) => s + q[0], 0) / f.poly.length, f.poly.reduce((s, q) => s + q[1], 0) / f.poly.length, 90, 0.9);
+    a.strokeStyle = 'rgba(0,0,0,.55)';
+    for (const p of L.paths) { a.lineWidth = p.w * 2.4; trace(a, p.pts); a.stroke(); }
+    const soft = document.createElement('canvas'); soft.width = w; soft.height = h;
+    const b = soft.getContext('2d', { willReadFrequently: true }); b.filter = 'blur(2px)'; b.drawImage(raw, 0, 0);
+    const data = b.getImageData(0, 0, w, h).data;
+    return (x, y) => data[(clamp(Math.floor(y / k), 0, h - 1) * w + clamp(Math.floor(x / k), 0, w - 1)) * 4 + 3] / 255;
+  }
+
   /* ---------- chão e água, ponto a ponto ---------- */
   function ground(g, L, scale) {
     const step = 2, w = Math.ceil(L.W / step), h = Math.ceil(L.H / step), seed = L.o.seed % 991;
     const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
     const c2 = canvas.getContext('2d'), image = c2.createImageData(w, h);
-    const sandy = L.o.place === 'Praia afastada', rocky = L.o.place === 'Serra' || L.o.place === 'Alto de um morro';
+    const worn = wear(L), sandy = L.o.place === 'Praia afastada', rocky = L.o.place === 'Serra' || L.o.place === 'Alto de um morro';
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const x = i * step, y = j * step;
       const n = fbm(x / 46, y / 46, seed), big = fbm(x / 210, y / 210, seed + 5), fine = fbm(x / 7, y / 7, seed + 8) - 0.5;
       let c = mix([72, 82, 48], [118, 116, 68], clamp((big - 0.3) * 2.2, 0, 1));              // capim
       c = mix(c, [140, 126, 82], clamp((n - 0.56) * 4, 0, 1));                                // capim seco
       c = mix(c, [58, 72, 42], clamp((0.42 - n) * 4, 0, 1));                                  // moitas
-      const yd = Math.hypot((x - L.yard[0]) / 1.3, y - L.yard[1]) + (n - 0.5) * 120;
-      c = mix(c, mix([140, 114, 80], [164, 140, 102], fbm(x / 20, y / 20, seed + 9)), clamp((150 - yd) / 60, 0, 0.92)); // chão batido do terreiro
+      const warpX = fbm(x / 26, y / 26, seed + 21) * 30, warpY = fbm(x / 26, y / 26, seed + 22) * 30;
+      const use = clamp((worn(x + warpX, y + warpY) - 0.28 + fbm(x / 11, y / 11, seed + 23) * 0.34) * 2.1, 0, 0.94);
+      c = mix(c, mix([128, 104, 72], [166, 142, 104], fbm(x / 22, y / 22, seed + 9)), use);                    // terra batida
+      if (use > 0.5) c = mix(c, [96, 76, 52], clamp((unit(x / 37, y / 37, seed + 25) - 0.66) * 6, 0, 0.8));      // barro úmido
       if (rocky) c = mix(c, mix([108, 104, 94], [150, 145, 132], fine + 0.5), clamp((fbm(x / 110, y / 110, seed + 12) - 0.58) * 12, 0, 1));
       const wet = CampArt.wetness(L, x, y);
       const band = sandy ? 70 : 24;
@@ -64,8 +85,16 @@ const CampPaint = (() => {
   function paths(g, L) {
     const r = rng(L.o.seed + 3);
     g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
-    for (const [grow, color, blur] of [[1.7, 'rgba(128,104,70,.55)', 5], [1.05, 'rgba(154,128,90,.85)', 2], [0.45, 'rgba(178,154,114,.6)', 2]]) {
-      soft(g, L, blur > 3 ? 4 : 2, s => { s.strokeStyle = color; for (const p of L.paths) { s.lineWidth = p.w * grow; trace(s, p.pts); s.stroke(); } });
+    for (const [grow, color, factor] of [[1.1, 'rgba(134,108,74,.4)', 4], [0.6, 'rgba(160,134,96,.55)', 3], [0.26, 'rgba(182,160,120,.5)', 2]]) {
+      soft(g, L, factor, s => {
+        for (const p of L.paths) for (let i = 1; i < p.pts.length; i++) {
+          const [ax, ay] = p.pts[i - 1], [bx, by] = p.pts[i], len = Math.hypot(bx - ax, by - ay);
+          for (let d = 0; d < len; d += 4) {
+            const x = ax + (bx - ax) * d / len, y = ay + (by - ay) * d / len, wide = 0.55 + unit(x / 34, y / 34, 61) * 0.95;
+            dot(s, x + fbm(x / 19, y / 19, 62) * 7, y + fbm(x / 19, y / 19, 63) * 7, p.w * grow * wide, color);
+          }
+        }
+      });
     }
     for (const p of L.paths) for (let i = 1; i < p.pts.length; i++) {
       const [ax, ay] = p.pts[i - 1], [bx, by] = p.pts[i], len = Math.hypot(bx - ax, by - ay);
@@ -94,14 +123,28 @@ const CampPaint = (() => {
     }
   }
 
+  /* contorno tremido: nada no povoado é traçado com régua */
+  function rough(pts, amount, seed) {
+    const out = [];
+    pts.forEach((a, i) => {
+      const b = pts[(i + 1) % pts.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(len / 14));
+      for (let k = 0; k < n; k++) {
+        const x = a[0] + (b[0] - a[0]) * k / n, y = a[1] + (b[1] - a[1]) * k / n;
+        out.push([x + fbm(x / 23, y / 23, seed) * amount * 0.7, y + fbm(x / 23, y / 23, seed + 1) * amount * 0.7]);
+      }
+    });
+    return out;
+  }
+
   function plots(g, L) {
     const r = rng(L.o.seed + 7);
     for (const p of L.plots) {
-      g.save(); g.filter = 'blur(2px)'; poly(g, p.poly); g.fillStyle = '#6a5138'; g.fill(); g.restore();
-      g.save(); poly(g, p.poly); g.clip(); g.translate(p.x, p.y); g.rotate(p.a);
+      const edge = rough(p.poly, 26, 71);
+      soft(g, L, 4, s => { poly(s, edge); s.fillStyle = '#6a5138'; s.fill(); });
+      g.save(); poly(g, edge); g.clip(); g.translate(p.x, p.y); g.rotate(p.a);
       let row = 0;
       for (let y = -p.ry * 1.2; y < p.ry * 1.2; y += 13, row++) {
-        const kind = Math.floor((row + p.x) / 2) % 4, bend = x => Math.sin(x / 38 + row) * 2.2;
+        const kind = Math.floor((row + p.x) / 2) % 4, bend = x => Math.sin(x / 38 + row) * 3.4 + Math.sin(x / 17 + row * 3) * 1.6;
         g.strokeStyle = 'rgba(48,32,20,.55)'; g.lineWidth = 5; g.beginPath(); for (let x = -p.rx * 1.2; x <= p.rx * 1.2; x += 8) g.lineTo(x, y + 6 + bend(x)); g.stroke();
         for (let x = -p.rx * 1.2; x < p.rx * 1.2; x += r(6, 10)) {
           const s = r(2.6, 5), py = y + bend(x) + r(-1.2, 1.2);
@@ -114,28 +157,30 @@ const CampPaint = (() => {
       }
       g.restore();
       /* cerquinha da horta */
-      for (let i = 0; i < p.poly.length; i++) {
-        const a = p.poly[i], b = p.poly[(i + 1) % p.poly.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-        bar(g, a[0] + 3, a[1] + 4, b[0] + 3, b[1] + 4, 2, 'rgba(20,16,8,.28)'); bar(g, ...a, ...b, 1.8, '#8a7452');
-        for (let d = 0; d < len; d += 17) dot(g, a[0] + (b[0] - a[0]) * d / len, a[1] + (b[1] - a[1]) * d / len, 2.6, '#6b563c');
-      }
+      edge.forEach((a, i) => {
+        const b = edge[(i + 1) % edge.length];
+        if (r() < 0.82) { bar(g, a[0] + 3, a[1] + 4, b[0] + 3, b[1] + 4, 1.6, 'rgba(20,16,8,.25)'); bar(g, ...a, ...b, r(1, 2.2), '#8a7452'); }
+        dot(g, a[0] + r(-1.5, 1.5), a[1] + r(-1.5, 1.5), r(1.8, 3), '#5f4b33');
+      });
     }
   }
 
   function paddocks(g, L) {
     const r = rng(L.o.seed + 9);
     for (const f of L.fences) {
-      g.save(); g.filter = 'blur(7px)'; poly(g, f.poly); g.fillStyle = 'rgba(132,108,74,.85)'; g.fill(); g.restore();
-      g.save(); poly(g, f.poly); g.clip();
+      const edge = rough(f.poly, 22, 73);
+      soft(g, L, 6, s => { poly(s, edge); s.fillStyle = 'rgba(128,104,72,.85)'; s.fill(); });
+      g.save(); poly(g, edge); g.clip();
       const xs = f.poly.map(p => p[0]), ys = f.poly.map(p => p[1]);
+      for (let i = 0; i < 26; i++) oval(g, r(Math.min(...xs), Math.max(...xs)), r(Math.min(...ys), Math.max(...ys)), r(5, 17), r(3, 9), r(0, 3), r() < 0.5 ? 'rgba(78,58,38,.35)' : 'rgba(112,120,62,.3)');
       for (let i = 0; i < 700; i++) { const x = r(Math.min(...xs), Math.max(...xs)), y = r(Math.min(...ys), Math.max(...ys)); bar(g, x, y, x + r(-4, 4), y + r(-3, 3), 1, r() < 0.5 ? 'rgba(80,62,40,.5)' : 'rgba(188,166,112,.45)'); }
       g.restore();
-      f.poly.forEach((a, i) => {
-        if (i === f.gate) return;
-        const b = f.poly[(i + 1) % f.poly.length];
-        bar(g, a[0] + 5, a[1] + 7, b[0] + 5, b[1] + 7, 3, 'rgba(20,16,8,.3)');
-        for (const d of [-2.5, 2.5]) bar(g, a[0], a[1] + d, b[0], b[1] + d, 2.2, '#8d744f');
-        for (let t = 0; t < 1; t += 0.5) dot(g, a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 3.6, '#5f4b32');
+      edge.forEach((a, i) => {
+        if (Math.floor(i * f.poly.length / edge.length) === f.gate) return;
+        const b = edge[(i + 1) % edge.length];
+        bar(g, a[0] + 4, a[1] + 6, b[0] + 4, b[1] + 6, 3, 'rgba(20,16,8,.28)');
+        for (const d of [-2.5, 2.5]) bar(g, a[0] + r(-1, 1), a[1] + d + r(-1.5, 1.5), b[0] + r(-1, 1), b[1] + d + r(-1.5, 1.5), r(1.4, 2.6), rgb(mix([108, 86, 58], [160, 136, 98], r())));
+        dot(g, a[0], a[1], r(2.6, 4), '#54422c');
       });
     }
   }
@@ -154,7 +199,8 @@ const CampPaint = (() => {
       for (let i = 1; i < run.length; i++) {
         const [ax, ay] = run[i - 1], [bx, by] = run[i], len = Math.hypot(bx - ax, by - ay);
         for (; carry < len; carry += gap) {
-          const x = ax + (bx - ax) * carry / len + r(-1.3, 1.3), y = ay + (by - ay) * carry / len + r(-1.3, 1.3), s = fence ? 3.4 : r(3.8, 5.3), tone = r();
+          const x = ax + (bx - ax) * carry / len + r(-2.2, 2.2), y = ay + (by - ay) * carry / len + r(-2.2, 2.2), s = fence ? r(2.6, 3.8) : r(3, 6.2), tone = r();
+          if (!fence && r() < 0.055) { const nx = -(by - ay) / len, ny = (bx - ax) / len, side = (x - L.center[0]) * nx + (y - L.center[1]) * ny > 0 ? -1 : 1; bar(g, x, y, x + nx * side * r(13, 21) + r(-4, 4), y + ny * side * r(13, 21) + r(-4, 4), r(3, 4.4), '#6d5639'); }   // escora por dentro
           dot(g, x, y, s + 0.8, '#3f2f1e');
           dot(g, x, y, s, rgb(mix([116, 92, 62], [164, 136, 94], tone)));
           dot(g, x - s * 0.22, y - s * 0.25, s * 0.55, rgb(mix([160, 134, 94], [196, 170, 126], tone)));
@@ -178,7 +224,11 @@ const CampPaint = (() => {
     const along = it.w >= it.h;                                 // cumeeira no lado maior
     if (!along) g.rotate(Math.PI / 2);
     const W = along ? w : h, H = along ? h : w, X = -W / 2, Y = -H / 2;
-    g.fillStyle = rgb(tones[0]); g.fillRect(X, Y, W, H);
+    const sag = it.brick ? 1.5 : r(-4, 4), j = it.brick ? 1.2 : 3;
+    const outline = [[X + r(-j, j), Y + r(-j, j)], [X + W * 0.33, Y + r(-j, j)], [X + W * 0.67, Y + r(-j, j)], [X + W + r(-j, j), Y + r(-j, j)],
+      [X + W + r(-j, j) + sag, 0], [X + W + r(-j, j), Y + H + r(-j, j)], [X + W * 0.6, Y + H + r(-j, j)], [X + W * 0.28, Y + H + r(-j, j)], [X + r(-j, j), Y + H + r(-j, j)], [X + r(-j, j) - sag, 0]];
+    g.save(); poly(g, outline); g.clip();
+    g.fillStyle = rgb(tones[0]); g.fillRect(X - 6, Y - 6, W + 12, H + 12);
     if (it.roof === 'thatch') {
       for (let i = 0; i < W * H / 7; i++) { const px = r(X, X + W - 2), py = r(Y, Y + H), len = r(4, 11); bar(g, px, py, px + r(-1.5, 1.5), clamp(py + (py < 0 ? -len : len), Y - 2, Y + H + 2), 1, rgb(mix(...tones, r(-0.4, 1.4)))); }
     } else if (it.roof === 'metal') {
@@ -203,12 +253,14 @@ const CampPaint = (() => {
       const lit = g.createLinearGradient(0, Y, 0, Y + H);
       lit.addColorStop(0, 'rgba(255,236,196,.16)'); lit.addColorStop(0.47, 'rgba(255,236,196,.05)'); lit.addColorStop(0.53, 'rgba(14,10,6,.34)'); lit.addColorStop(1, 'rgba(14,10,6,.2)');
       g.fillStyle = lit; g.fillRect(X, Y, W, H);
-      bar(g, X + 2, 0, X + W - 2, 0, 3.4, rgb(mix(tones[1], [230, 210, 170], 0.3)));
+      g.strokeStyle = rgb(mix(tones[1], [230, 210, 170], 0.3)); g.lineWidth = 3.4; g.beginPath(); g.moveTo(X, 0); g.quadraticCurveTo(0, sag * 1.6, X + W, 0); g.stroke();
     }
-    g.strokeStyle = 'rgba(28,18,10,.6)'; g.lineWidth = 1.4; g.strokeRect(X, Y, W, H);
+    for (let i = 0; i < 9; i++) oval(g, r(X, X + W), r(Y, Y + H), r(5, 20), r(3, 11), r(0, 3), r() < 0.6 ? 'rgba(22,16,8,.13)' : 'rgba(240,226,190,.09)');   // manchas do tempo
     /* idade: remendos e musgo */
     for (let i = 0; i < L.stage + (it.brick ? 1 : 0); i++) if (r() < 0.7) { const pw = r(10, 22), ph = r(7, 14); g.fillStyle = rgb(mix([120, 100, 74], [160, 158, 146], r()), 0.92); g.fillRect(r(X + 3, X + W - pw - 3), r(Y + 3, Y + H - ph - 3), pw, ph); }
     for (let i = 0; i < L.stage * (it.brick ? 90 : 34); i++) { const edge = r() < 0.5 ? Y + r(0, H * 0.22) : Y + H - r(0, H * 0.2); dot(g, X + Math.pow(r(), 1.8) * W, edge, r(0.7, 2.6), rgb([r(80, 110), r(100, 120), 52], r(0.3, 0.75))); }
+    g.restore();
+    g.strokeStyle = 'rgba(28,18,10,.45)'; g.lineWidth = 1.2; poly(g, outline); g.stroke();
     if (!along) g.rotate(-Math.PI / 2);
     if (it.chimney || it.brick) {
       const cx = w * 0.24, cy = -h * 0.24;
@@ -219,6 +271,11 @@ const CampPaint = (() => {
   }
   function house(g, it, r, L) {
     const { w, h } = it;
+    if (it.wing) {                                              // puxado encostado numa lateral
+      const q = it.wing;
+      g.save(); g.translate(q.side * (w / 2 + q.w / 2 - 8), q.y); g.rotate(q.a);
+      roof(g, { w: q.w, h: q.h, roof: q.roof }, r, L); g.restore();
+    }
     if (it.porch) {
       g.fillStyle = '#8a7150'; g.fillRect(-w * 0.4, h / 2, w * 0.8, 24);
       for (let u = -w * 0.4 + 7; u < w * 0.4; u += 8) bar(g, u, h / 2 + 2, u, h / 2 + 22, 0.9, 'rgba(50,34,18,.6)');
@@ -293,7 +350,13 @@ const CampPaint = (() => {
       barrel: () => { dot(g, 0, 0, 8.5, '#6b4c30'); dot(g, -1, -1, 6.4, '#9a7750'); g.strokeStyle = '#3c3a36'; g.lineWidth = 1.4; g.beginPath(); g.arc(0, 0, 6.6, 0, TAU); g.stroke(); bar(g, -5, 0, 5, 0, 0.8, 'rgba(50,34,18,.6)'); },
       crate: () => { plank(g, -8, -8, 16, 16, [150, 124, 86]); bar(g, -7, -7, 7, 7, 1.6, '#6d563a'); },
       bench: () => { plank(g, -15, -4, 30, 8); },
-      stump: () => { dot(g, 0, 0, 8, '#6a5136'); dot(g, 0, 0, 6, '#b9996a'); g.strokeStyle = 'rgba(90,66,40,.7)'; g.lineWidth = 0.8; for (const s of [2, 4]) { g.beginPath(); g.arc(0.5, 0, s, 0, TAU); g.stroke(); } },
+      stump: () => {
+        const s = r(3.5, 7.5), ragged = k => Array.from({ length: 9 }, (_, i) => { const d = s * k * r(0.7, 1.25); return [Math.cos(i / 9 * TAU) * d, Math.sin(i / 9 * TAU) * d]; });
+        for (let i = 0; i < 3; i++) bar(g, 0, 0, r(-s * 2, s * 2), r(-s * 2, s * 2), 1.6, '#54422c');   // raízes
+        poly(g, ragged(1.25)); g.fillStyle = '#54422c'; g.fill();
+        poly(g, ragged(0.85)); g.fillStyle = rgb(mix([122, 100, 68], [164, 138, 96], r())); g.fill();
+        bar(g, -s * 0.5, r(-2, 2), s * 0.4, r(-2, 2), 0.8, 'rgba(60,44,26,.7)');
+      },
       clothes: () => { dot(g, -26, 0, 3.2, '#4a3824'); dot(g, 26, 0, 3.2, '#4a3824'); bar(g, -26, 0, 26, 0, 1, '#cbbd96'); for (let u = -22; u < 16; u += r(10, 15)) { g.fillStyle = rgb([[150, 92, 74], [198, 188, 162], [92, 108, 120], [124, 122, 82]][Math.floor(r() * 4)]); g.fillRect(u, 0, r(8, 12), r(8, 15)); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(u, 0, 8, 2.5); } },
       chicken: () => { const c = r() < 0.5 ? '#d8d0b8' : r() < 0.5 ? '#9a5c34' : '#4c4038'; oval(g, 2, 3, 4.6, 3.2, 0, 'rgba(14,10,6,.3)'); oval(g, 0, 0, 4.6, 3.3, 0, c); dot(g, 4.2, 0, 2.2, c); dot(g, 6.4, 0, 0.9, '#d6932e'); dot(g, 4.4, -0.4, 0.9, '#a8321f'); },
       smoker: () => { plank(g, -22, -17, 44, 34, [96, 76, 54]); for (let u = -20; u < 22; u += 6) bar(g, u, -16, u, 16, 1, 'rgba(30,20,10,.6)'); dot(g, 9, -5, 6, '#221a14'); g.save(); g.filter = 'blur(6px)'; for (let i = 0; i < 6; i++) dot(g, 11 + i * 11, -8 - i * 9, 5 + i * 3, `rgba(216,212,202,${0.45 - i * 0.065})`); g.restore(); },
@@ -333,7 +396,7 @@ const CampPaint = (() => {
       g.save();
       const tall = it.type === 'house' ? (it.brick ? 1.9 : 1.4) : it.type === 'tower' ? 3 : 0.8;
       g.translate(it.x + SUN[0] * tall, it.y + SUN[1] * tall); g.rotate(it.a || 0);
-      if (it.type === 'house') g.fillRect(-it.w / 2, -it.h / 2, it.w, it.h + (it.porch ? 16 : 0));
+      if (it.type === 'house') { g.fillRect(-it.w / 2, -it.h / 2, it.w, it.h + (it.porch ? 16 : 0)); if (it.wing) g.fillRect(it.wing.side * (it.w / 2 + it.wing.w / 2 - 8) - it.wing.w / 2, it.wing.y - it.wing.h / 2, it.wing.w, it.wing.h); }
       else if (size[it.type]) g.fillRect(-size[it.type][0], -size[it.type][1], size[it.type][0] * 2, size[it.type][1] * 2);
       g.restore();
     }
@@ -345,16 +408,20 @@ const CampPaint = (() => {
   function treeSprites() {
     if (sprites) return sprites;
     const r = rng(77);
-    sprites = [[[34, 50, 28], [112, 128, 62]], [[42, 56, 30], [132, 136, 66]], [[28, 46, 34], [86, 112, 70]], [[46, 52, 28], [142, 126, 60]], [[36, 54, 30], [104, 134, 68]], [[24, 40, 30], [70, 98, 62]]].map(([dark, light], n) => {
+    const tones = [[[34, 50, 28], [112, 128, 62]], [[42, 56, 30], [132, 136, 66]], [[28, 46, 34], [86, 112, 70]], [[46, 52, 28], [142, 126, 60]], [[36, 54, 30], [104, 134, 68]], [[24, 40, 30], [70, 98, 62]]];
+    sprites = Array.from({ length: 18 }, (_, n) => {
+      const [dark, light] = tones[n % 6];
       const c = document.createElement('canvas'); c.width = c.height = 160;
       const g = c.getContext('2d'); g.translate(80, 80);
-      const clumps = Array.from({ length: 13 }, (_, i) => { const a = i * 2.4 + r(), d = i < 3 ? r(0, 14) : r(20, 44); return [Math.cos(a) * d, Math.sin(a) * d, i < 3 ? r(30, 36) : r(18, 27)]; });
-      for (const [x, y, s] of clumps) dot(g, x, y, s, rgb(dark));
-      for (const [x, y, s] of clumps) for (let i = 0; i < s * 9; i++) {
+      const clumps = Array.from({ length: 9 + Math.floor(r(0, 8)) }, (_, i) => { const a = i * 2.4 + r(-0.8, 0.8), d = i < 2 ? r(0, 12) : r(16, 52); return [Math.cos(a) * d * r(0.75, 1.1), Math.sin(a) * d * r(0.75, 1.1), i < 2 ? r(24, 34) : r(11, 25)]; });
+      for (const [x, y, s] of clumps) for (let i = 0; i < 22; i++) { const a = r(0, TAU); oval(g, x + Math.cos(a) * s * 0.85, y + Math.sin(a) * s * 0.85, r(3, 6), r(2, 3.5), a, rgb(dark)); }
+      for (const [x, y, s] of clumps) dot(g, x, y, s * 0.82, rgb(dark));
+      for (const [x, y, s] of clumps) for (let i = 0; i < s * 8; i++) {
         const a = r(0, TAU), d = Math.sqrt(r()) * s * 1.06, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
         const lit = clamp(0.5 - ((px - x) + (py - y)) / (s * 2.2) - (px + py) / 190 + r(-0.25, 0.25), 0, 1);
-        oval(g, px, py, r(2.2, n === 5 ? 3 : 4.4), r(1.2, 2.4), r(0, 3), rgb(mix(dark, light, lit)));
+        oval(g, px, py, r(2.2, n % 6 === 5 ? 3 : 4.4), r(1.2, 2.4), r(0, 3), rgb(mix(dark, light, lit)));
       }
+      for (let i = 0; i < 4; i++) { g.globalCompositeOperation = 'destination-out'; dot(g, r(-34, 34), r(-34, 34), r(2, 5), 'rgba(0,0,0,.7)'); g.globalCompositeOperation = 'source-over'; }   // falhas na copa
       return c;
     });
     return sprites;
@@ -362,7 +429,7 @@ const CampPaint = (() => {
   function treeSpots(L) {
     const r = rng(L.o.seed + 17), trees = [], gap = L.hunt ? 31 : 34, seed = L.o.seed % 887;
     for (let y = -20; y < L.H + 40; y += gap) for (let x = -20; x < L.W + 40; x += gap) {
-      const px = x + r(-18, 18), py = y + r(-18, 18), size = r(24, 47), kind = Math.floor(r() * 6), keep = r();
+      const px = x + r(-18, 18), py = y + r(-18, 18), size = r() < 0.12 ? r(46, 62) : r(17, 45), kind = Math.floor(r() * 18), keep = r();
       const dense = fbm(px / 260, py / 260, seed);             // clareiras naturais
       if (dense < (L.hunt ? 0.2 : L.farm ? 0.36 : 0.27) && keep < 0.88) continue;
       if (CampArt.wetness(L, px, py) > -size * 0.85) continue;
@@ -379,12 +446,67 @@ const CampPaint = (() => {
     const r = rng(L.o.seed + 19), trees = treeSpots(L), art = treeSprites();
     soft(g, L, 6, c => { for (const [x, y, s] of trees) dot(c, x + s * 0.34, y + s * 0.42, s * 0.92, 'rgba(14,18,8,.45)'); });
     /* tocos onde a mata foi derrubada */
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 26; i++) {
       const q = L.ring[Math.floor(r() * L.ring.length)], a = Math.atan2(q[1] - L.center[1], q[0] - L.center[0]), d = r(16, 70);
       const x = q[0] + Math.cos(a) * d + r(-14, 14), y = q[1] + Math.sin(a) * d + r(-14, 14);
       if (CampArt.wetness(L, x, y) < -14 && !L.paths.some(p => CampArt.toLine(x, y, p.pts) < p.w + 6)) { g.save(); g.translate(x, y); object(g, { type: 'stump' }, r, L); g.restore(); }
     }
-    for (const [x, y, s, kind] of trees) { g.save(); g.translate(x, y); g.rotate(r(-0.5, 0.5)); g.drawImage(art[kind], -s * 1.15, -s * 1.15, s * 2.3, s * 2.3); g.restore(); }
+    for (const [x, y, s, kind] of trees) { g.save(); g.translate(x, y); g.rotate(r(-0.5, 0.5)); g.scale(r(0.85, 1.15), r(0.85, 1.15)); g.drawImage(art[kind], -s * 1.15, -s * 1.15, s * 2.3, s * 2.3); g.restore(); }
+  }
+
+  /* o mato retoma cada canto: ao pé das casas e do muro, na beira da mata, com bananeiras no quintal e pedras na margem */
+  function flora(g, L) {
+    const r = rng(L.o.seed + 41), art = treeSprites();
+    const clear = (x, y, gap) => CampArt.wetness(L, x, y) < -10 && !L.paths.some(p => CampArt.toLine(x, y, p.pts) < p.w + gap)
+      && !L.houses.some(h => { const c = Math.cos(h.a), s = Math.sin(h.a), u = (x - h.x) * c + (y - h.y) * s, v = -(x - h.x) * s + (y - h.y) * c; return Math.abs(u) < h.w / 2 + 4 && Math.abs(v) < h.h / 2 + 4; })
+      && !L.items.some(i => i.type !== 'house' && Math.hypot(i.x - x, i.y - y) < i.r + gap * 0.6)
+      && !L.plots.some(p => CampArt.inside([x, y], p.poly)) && !L.fences.some(f => CampArt.inside([x, y], f.poly));
+    const tuft = (x, y, s) => { oval(g, x + s * 0.3, y + s * 0.45, s, s * 0.7, 0.4, 'rgba(14,18,8,.3)'); for (let i = 0; i < s * 2.6; i++) { const a = r(0, TAU), d = Math.sqrt(r()) * s; oval(g, x + Math.cos(a) * d, y + Math.sin(a) * d, r(1.6, 3.4), r(0.9, 1.8), a, rgb(mix([52, 72, 34], [132, 142, 72], clamp(r() - Math.sin(a) * 0.3, 0, 1)))); } };
+    const banana = (x, y) => {
+      oval(g, x + 9, y + 12, 24, 19, 0.4, 'rgba(14,18,8,.3)');
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.4 + r(-0.7, 0.7), len = r(11, 26), tx = x + Math.cos(a) * len * 0.55, ty = y + Math.sin(a) * len * 0.55;
+        oval(g, tx, ty, len * 0.55, r(4, 6.5), a, rgb(mix([52, 78, 36], [112, 128, 62], r())));
+        bar(g, x, y, x + Math.cos(a) * len, y + Math.sin(a) * len, 0.8, 'rgba(170,178,108,.4)');
+        if (r() < 0.25) oval(g, x + Math.cos(a) * len, y + Math.sin(a) * len, 5, 2.5, a, '#8a7a42');   // ponta seca
+      }
+      dot(g, x, y, 3, '#5b6b30');
+    };
+    for (const h of L.houses) {
+      for (let i = 0; i < 26; i++) {
+        const side = Math.floor(r(0, 4)), u = side < 2 ? r(-0.55, 0.55) * h.w : (side === 2 ? -1 : 1) * (h.w / 2 + r(3, 12)), v = side < 2 ? (side ? 1 : -1) * (h.h / 2 + r(3, 12)) : r(-0.55, 0.55) * h.h;
+        const x = h.x + u * Math.cos(h.a) - v * Math.sin(h.a), y = h.y + u * Math.sin(h.a) + v * Math.cos(h.a);
+        if (clear(x, y, 5)) tuft(x, y, r(3, 7));
+      }
+      for (let i = 0; i < 5; i++) {
+        const a = r(0, TAU), d = Math.max(h.w, h.h) / 2 + r(22, 42), x = h.x + Math.cos(a) * d, y = h.y + Math.sin(a) * d;
+        if (r() < 0.45 && clear(x, y, 18)) { banana(x, y); if (clear(x + 22, y + 8, 14)) banana(x + 22, y + 8); break; }
+      }
+    }
+    for (const run of L.wall?.runs || []) for (let i = 0; i < run.length; i += 2) {
+      const [x, y] = run[i], a = Math.atan2(y - L.center[1], x - L.center[0]), d = r() < 0.75 ? r(8, 24) : r(-20, -8);
+      if (r() < 0.55 && clear(x + Math.cos(a) * d, y + Math.sin(a) * d, 8)) tuft(x + Math.cos(a) * d, y + Math.sin(a) * d, r(3, 10));
+    }
+    for (let i = 0; i < 9000; i++) {                             // moitas em manchas pela clareira e pela mata
+      const x = r(0, L.W), y = r(0, L.H);
+      if (unit(x / 90, y / 90, L.o.seed % 613) < 0.55) continue;
+      if (Math.hypot((x - L.yard[0]) / 1.3, y - L.yard[1]) < 190 || !clear(x, y, 14)) continue;
+      tuft(x, y, r(3, 9));
+    }
+    for (let i = 0; i < 7; i++) {                                // árvores de sombra que ficaram dentro do povoado
+      const x = L.center[0] + r(-320, 320), y = L.center[1] + r(-260, 260), s = r(20, 31);
+      if (!CampArt.inside([x, y], L.ring) || !clear(x, y, s + 6)) continue;
+      soft(g, L, 6, c => dot(c, x + s * 0.4, y + s * 0.5, s, 'rgba(14,18,8,.45)'));
+      g.drawImage(art[Math.floor(r(0, 18))], x - s * 1.15, y - s * 1.15, s * 2.3, s * 2.3);
+    }
+    /* margem: pedras em grupos e juncos */
+    for (let y = 0; y < L.H; y += 9) for (let x = 0; x < L.W; x += 9) {
+      const px = x + r(-4, 4), py = y + r(-4, 4), wet = CampArt.wetness(L, px, py);
+      if (wet < -14 || wet > 12 || L.items.some(i => ['dock', 'boat'].includes(i.type) && Math.hypot(i.x - px, i.y - py) < (i.len || 40) + 14) || L.paths.some(p => CampArt.toLine(px, py, p.pts) < p.w + 6)) continue;
+      const patch = unit(px / 75, py / 75, L.o.seed % 419);
+      if (patch > 0.6 && r() < 0.5) { const s = r(2, r() < 0.12 ? 13 : 7); oval(g, px + 2.5, py + 3.5, s, s * 0.75, 0.5, 'rgba(10,14,10,.35)'); const a = r(0, 3); oval(g, px, py, s, s * r(0.6, 0.9), a, rgb(mix([94, 92, 82], [146, 140, 124], r()))); oval(g, px - s * 0.25, py - s * 0.3, s * 0.5, s * 0.35, a, 'rgba(220,214,192,.3)'); }
+      else if (patch < 0.42 && r() < 0.4) for (let i = 0; i < 9; i++) { const bx = px + r(-6, 6), by = py + r(-4, 4); bar(g, bx, by, bx + r(-4, 4), by - r(6, 15), 1.1, rgb(mix([86, 98, 44], [168, 156, 92], r()))); }
+    }
   }
 
   /* ---------- quadro completo ---------- */
@@ -406,6 +528,7 @@ const CampPaint = (() => {
     for (const it of L.items.filter(it => !flat.includes(it.type) && !late.includes(it.type) && it.type !== 'house')) draw(it);
     for (const it of L.houses) draw(it);
     wall(g, L);
+    flora(g, L);
     for (const it of L.items) if (late.includes(it.type)) draw(it);
     forest(g, L);
     /* luz quente, borda escurecida e grão de tinta */
