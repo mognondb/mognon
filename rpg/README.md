@@ -2,6 +2,8 @@
 
 Site estático (HTML, CSS e JavaScript puros, sem instalação). Abra `index.html` no navegador.
 
+A tela inicial escolhe o cenário. O apocalíptico tem uma ficha de configuração (causa, anos, local, estado do mundo, ameaças, premissa); horror cósmico e faroeste ainda não foram feitos.
+
 - **Mapas globais** em hexágonos e **mapas locais** em grade quadrada, com visual de mapa desenhado à mão.
 - Pincel e balde de terreno, rios, estradas, fronteiras, símbolos e nomes.
 - Marcadores com anotações, que podem abrir outro mapa (mundo → cidade → taverna).

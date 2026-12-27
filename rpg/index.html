@@ -10,10 +10,11 @@
 </head>
 <body>
 <header>
-  <strong class="brand">Atlas</strong>
-  <label class="field">Mundo <select id="worldSel"></select></label>
-  <button id="worldEdit" title="Editar mundo">Editar</button>
-  <button id="worldNew">+ Mundo</button>
+  <button id="homeBtn" class="brand" title="Tela inicial">Atlas</button>
+  <label class="field">Campanha <select id="worldSel"></select></label>
+  <button id="worldEdit" title="Editar nome e premissa">Editar</button>
+  <button id="scenarioBtn" title="Configurações do cenário">☢ Cenário</button>
+  <button id="worldNew">+ Campanha</button>
   <span class="grow"></span>
   <button id="undo" title="Desfazer (Ctrl+Z)">↶</button>
   <button id="redo" title="Refazer (Ctrl+Y)">↷</button>
@@ -22,6 +23,7 @@
   <button id="restore">Abrir cópia</button>
   <input type="file" id="file" accept=".json,application/json" hidden>
 </header>
+<div id="home" hidden></div>
 <main>
   <aside id="left">
     <section>
@@ -53,6 +55,7 @@
 <script src="js/generate.js"></script>
 <script src="js/render.js"></script>
 <script src="js/city.js"></script>
+<script src="js/home.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

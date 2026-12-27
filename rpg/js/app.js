@@ -31,20 +31,12 @@
     erase: 'Clique em um símbolo, nome, marcador ou traço para removê-lo.'
   };
 
-  let db = await Store.load() || demo();
+  let db = await Store.load() || { worlds: [] };
   let world = db.worlds.find(w => w.id === db.current) || db.worlds[0];
   let map = null;
   const ui = { tool: 'pan', terrain: { global: 'g', local: 'c' }, brush: 1, path: 'river', stamp: 'ring', grid: false, selected: null };
   const view = { x: 0, y: 0, z: 1 };
   const history = new Map();          // id do mapa -> { undo: [], redo: [] }
-
-  function demo() {
-    const w = Store.newWorld('Meu primeiro mundo');
-    const g = Store.newMap('Mapa do mundo', 'global', 48, 34);
-    Generate.world(g, 7);
-    w.maps.push(g);
-    return { worlds: [w], current: w.id };
-  }
 
   /* ---------- persistência e histórico ---------- */
   let saveTimer, saveFailed = false;
@@ -54,6 +46,7 @@
   }
   async function flush() {
     clearTimeout(saveTimer);
+    if (!world) return;
     db.current = world.id;
     world.currentMap = map?.id;
     saveFailed = !await Store.save(db);
@@ -126,6 +119,8 @@
     $('png').disabled = !map;
   }
   function header() {
+    $('scenarioBtn').hidden = world.setting !== 'apocalipse';
+    $('cityNew').hidden = world.setting === 'fantasia';
     $('worldSel').replaceChildren(...db.worlds.map(w => el('option', { value: w.id, textContent: w.name, selected: w === world })));
   }
   function mapList() {
@@ -269,7 +264,53 @@
     ui.selected = null;
     mapList(); toolbar(); panel(); buttons(); status(''); fit(); persist();
   }
-  function openWorld(w) { world = w; header(); open(w.currentMap); }
+  function openWorld(w) {
+    Home.hide();
+    world = w; header(); open(w.currentMap);
+    if (!map) status('Esta campanha ainda não tem mapas. Use "+ Novo mapa" ou "Cidade real".');
+  }
+
+  /* ---------- tela inicial e cenário ---------- */
+  const goHome = () => Home.show({ worlds: db.worlds, onOpen: openWorld, onChoose: newCampaign });
+  const stateOf = s => ({ years: s.years, ruin: s.ruin, green: s.green, flood: s.flood });
+
+  function newCampaign(setting) {
+    if (setting === 'fantasia') {
+      const w = { ...Store.newWorld('Novo mundo'), setting };
+      const g = Store.newMap('Mapa do mundo', 'global', 48, 34);
+      Generate.world(g, Math.floor(Math.random() * 1e9));
+      w.maps.push(g);
+      db.worlds.push(w);
+      return openWorld(w);
+    }
+    Home.form({
+      onCancel: goHome,
+      onSave: async ({ name, scenario, location }) => {
+        const w = { ...Store.newWorld(name), setting, scenario, desc: scenario.premise };
+        db.worlds.push(w);
+        openWorld(w);
+        if (location === 'floripa') {
+          status('Carregando Florianópolis…');
+          try { addCity(await readyCity()); } catch { status('Não foi possível carregar a cidade pronta.'); }
+        } else if (location === 'city') cityDialog();
+      }
+    });
+  }
+  function editScenario() {
+    const before = stateOf(world.scenario);
+    Home.form({
+      name: world.name, scenario: world.scenario, editing: true,
+      onCancel: () => { Home.hide(); draw(); },
+      onSave: ({ name, scenario }) => {
+        world.name = name; world.scenario = scenario; world.desc = scenario.premise;
+        /* só o que mudou na ficha é reaplicado aos mapas de cidade */
+        const changed = Object.fromEntries(Object.entries(stateOf(scenario)).filter(([k, v]) => v !== before[k]));
+        if (Object.keys(changed).length) for (const m of world.maps) if (m.type === 'city') { m.apoc = { ...m.apoc, ...changed }; history.delete(m.id); }
+        openWorld(world);
+        status('Cenário salvo.');
+      }
+    });
+  }
 
   function remove(o) {
     change(() => {
@@ -280,7 +321,15 @@
   }
 
   /* ---------- cidade real ---------- */
+  async function readyCity() {
+    if (!window.ATLAS_CITY) await new Promise((onload, onerror) => document.head.append(el('script', { src: 'data/florianopolis.js', onload, onerror })));
+    const city = structuredClone(window.ATLAS_CITY);
+    city.id = Store.uid();
+    city.objects.forEach(o => { o.id = Store.uid(); });
+    return city;
+  }
   function addCity(city) {
+    if (world.scenario) city.apoc = { ...city.apoc, ...stateOf(world.scenario) };
     world.maps.push(city);
     open(city.id);
     status('Cidade criada. Ajuste o estrago no painel à direita.');
@@ -319,19 +368,10 @@
     };
     /* cidade já incluída no app, para começar sem baixar nada */
     const ready = el('button', { type: 'button', textContent: 'Usar Florianópolis (Centro e pontes), pronta' });
-    ready.onclick = () => {
+    ready.onclick = async () => {
       ready.disabled = true;
-      const use = () => {
-        const city = structuredClone(window.ATLAS_CITY);
-        city.id = Store.uid();
-        city.objects.forEach(o => { o.id = Store.uid(); });
-        d.close(); addCity(city);
-      };
-      if (window.ATLAS_CITY) return use();
-      document.head.append(el('script', {
-        src: 'data/florianopolis.js', onload: use,
-        onerror: () => { note.textContent = 'Não foi possível carregar a cidade pronta.'; ready.disabled = false; }
-      }));
+      try { const city = await readyCity(); d.close(); addCity(city); }
+      catch { note.textContent = 'Não foi possível carregar a cidade pronta.'; ready.disabled = false; }
     };
     form.querySelector('h3').after(ready);
     d.replaceChildren(form);
@@ -621,7 +661,7 @@
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
   addEventListener('keydown', e => {
-    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $('dialog').open) return;
+    if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $('dialog').open || !$('home').hidden) return;
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? travel('redo', 'undo') : travel('undo', 'redo'); }
     else if ((e.ctrlKey || e.metaKey) && k === 'y') { e.preventDefault(); travel('redo', 'undo'); }
@@ -680,7 +720,9 @@
   };
 
   $('worldSel').onchange = e => openWorld(db.worlds.find(w => w.id === e.target.value));
-  $('worldNew').onclick = () => worldDialog();
+  $('worldNew').onclick = goHome;
+  $('homeBtn').onclick = goHome;
+  $('scenarioBtn').onclick = editScenario;
   $('worldEdit').onclick = () => worldDialog(world);
   $('mapNew').onclick = () => mapDialog();
   $('cityNew').onclick = cityDialog;
@@ -695,7 +737,8 @@
     if (canvas.clientWidth !== lastWidth) { lastWidth = canvas.clientWidth; fit(); } else draw();
   }).observe(canvas);
 
-  openWorld(world);
+  if (world) header();
+  goHome();
   /* Redesenha quando a fonte manuscrita terminar de carregar. */
   document.fonts?.load('20px "IM Fell English"').then(() => { Render.invalidate(); draw(); }).catch(() => {});
 })();

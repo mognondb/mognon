@@ -13,7 +13,7 @@ const Store = (() => {
 
   /* Valida um arquivo importado antes de aceitá-lo. */
   function isValid(db) {
-    return !!db && Array.isArray(db.worlds) && db.worlds.length > 0 && db.worlds.every(w =>
+    return !!db && Array.isArray(db.worlds) && db.worlds.every(w =>
       typeof w.name === 'string' && Array.isArray(w.maps) && w.maps.every(m =>
         Number.isInteger(m.w) && Number.isInteger(m.h) && m.w > 0 && m.h > 0 &&
         Array.isArray(m.objects) && Array.isArray(m.paths) && (m.type === 'city'
