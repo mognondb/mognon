@@ -37,7 +37,9 @@ Imagens do Google Maps/Earth não são usadas: os termos do Google não permitem
 
 ## Oficina de histórias
 
-Primeira tela do app: ideias soltas, campanhas, one-shots e mesas (`js/story.js`, `story.css`).
+Primeira tela do app: ideias soltas, campanhas, one-shots, mesas e vilarejos (`js/story.js`, `js/village.js`, `story.css`).
+No vilarejo, cada setor tem itens cujo gasto depende do tamanho; o mestre faz o tempo passar e as
+faltas viram cenas ou one-shots.
 No artefato, os textos ficam no banco do próprio artefato, visíveis só para o dono; fora dele, no
 `localStorage` do navegador. "Salvar cópia" baixa tudo em JSON.
 

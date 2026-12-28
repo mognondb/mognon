@@ -2,9 +2,9 @@
 /* Oficina de histórias: campanhas, one-shots, mesas e ideias soltas. */
 const Story = (() => {
   const LOCAL = 'atlas-historias-v1';
-  const COLS = ['historias', 'mesas', 'ideias'];
+  const COLS = ['historias', 'mesas', 'ideias', 'vilas'];
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  const data = { historias: {}, mesas: {}, ideias: {} };
+  const data = { historias: {}, mesas: {}, ideias: {}, vilas: {} };
   let db = null, sample = null, downloads = null, ready = false, mode = 'loading';
   let route = { tela: 'inicio' }, onMaps = () => {}, root = null;
 
@@ -166,6 +166,8 @@ const Story = (() => {
     ir({ tela: 'mesa', id });
   }
 
+  const vila = Village({ el, btn, campo, apagar, data, salvar, remover, uid, render, ir, topo, rota: () => route, criarHistoria, ordenados });
+
   /* ---------- tela inicial ---------- */
   function inicio() {
     const ideia = el('input', { placeholder: 'Anote uma ideia antes que ela fuja e aperte Enter', maxLength: 600, ariaLabel: 'Nova ideia' });
@@ -206,7 +208,10 @@ const Story = (() => {
       el('div', { className: 'st-cols' },
         coluna('Campanhas', 'Uma história longa, em capítulos, que acompanha a mesma comunidade.', () => criarHistoria('campanha'), hs.filter(([, h]) => h.tipo === 'campanha').map(cardH)),
         coluna('One-shots', 'Uma história que começa e termina numa sessão.', () => criarHistoria('oneshot'), hs.filter(([, h]) => h.tipo === 'oneshot').map(cardH), '+ Novo'),
-        coluna('Mesas', 'O grupo que joga: pessoas, personagens e o diário das sessões.', () => criarMesa(), ordenados('mesas').map(cardM))),
+        coluna('Mesas', 'O grupo que joga: pessoas, personagens e o diário das sessões.', () => criarMesa(), ordenados('mesas').map(cardM)),
+        coluna('Vilarejos', 'Cozinha, enfermaria, lavoura… O que se gasta com o tempo, e o que vai faltar.', () => { route = { ...route, novaVila: true }; render(); }, [
+          route.novaVila ? el('div', { className: 'st-row' }, el('span', { className: 'hint', textContent: 'Tamanho:' }), vila.TAMANHOS.map((n, k) => btn(n, () => vila.nova(k)))) : null,
+          ...ordenados('vilas').map(vila.card)].filter(Boolean), '+ Novo')),
       el('div', { className: 'st-row st-foot' }, btn('Salvar cópia', exportar, 'ghost'), btn('Abrir cópia', importar, 'ghost')))];
   }
 
@@ -409,6 +414,7 @@ const Story = (() => {
           : el('p', { className: 'hint', textContent: 'Não há cenas por jogar. Escreva a próxima na história.' }),
         h.gente.length ? el('div', {}, el('h4', { textContent: 'Gente à mão' }), h.gente.map(g => el('p', {}, el('b', { textContent: (g.nome || 'Sem nome') + ': ' }), g.quer || ''))) : null,
         ocultos.length ? el('div', {}, el('h4', { textContent: 'Ainda não descobriram' }), ocultos.map(x => el('div', {}, marcar(x, 'revelado', x.texto || 'Segredo'), x.pistas ? el('p', { className: 'hint pre', textContent: x.pistas }) : null))) : null,
+        vila.naMesa(m.historia),
         btn('Abrir a história', () => ir({ tela: 'historia', id: m.historia, aba: 'cenas' })));
     }
 
@@ -456,9 +462,9 @@ const Story = (() => {
     f.onchange = async () => {
       let d; try { d = JSON.parse(await f.files[0].text()); } catch { d = null; }
       const listas = h => ['cenas', 'gente', 'lugares', 'segredos'].every(k => Array.isArray(h[k]));
-      if (!d || !COLS.every(c => d[c] && typeof d[c] === 'object') || !Object.values(d.historias).every(listas) || !Object.values(d.mesas).every(m => Array.isArray(m.jogadores) && Array.isArray(m.sessoes))) return estado('Este arquivo não é uma cópia de histórias.');
+      if (!d || !['historias', 'mesas', 'ideias'].every(c => d[c] && typeof d[c] === 'object') || !Object.values(d.vilas || {}).every(v => Array.isArray(v.setores) && Array.isArray(v.diario) && v.setores.every(x => Array.isArray(x.itens) && x.itens.every(i => Array.isArray(i.qtd))) && v.periodo in { semana: 1, quinzena: 1, mes: 1, sessao: 1 }) || !Object.values(d.historias).every(listas) || !Object.values(d.mesas).every(m => Array.isArray(m.jogadores) && Array.isArray(m.sessoes))) return estado('Este arquivo não é uma cópia de histórias.');
       let n = 0;
-      for (const col of COLS) for (const [id, item] of Object.entries(d[col])) {
+      for (const col of COLS) for (const [id, item] of Object.entries(d[col] || {})) {
         if (!/^[\w-]{1,40}$/.test(id) || data[col][id]) continue;      // nunca sobrescreve o que já existe
         data[col][id] = item; salvar(col, id); n++;
       }
@@ -476,7 +482,9 @@ const Story = (() => {
         : el('p', { className: 'hint', textContent: 'Abrindo suas histórias…' })));
       return;
     }
-    root.replaceChildren(...({ inicio, historia, mesa }[route.tela]()));
+    const tela = { inicio, historia, mesa, vila: vila.pagina }[route.tela]();
+    if (!tela) { route = { tela: 'inicio' }; return render(); }
+    root.replaceChildren(...tela);
     root.scrollTop = y;
   }
   function esconder() { root.hidden = true; }
