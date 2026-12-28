@@ -84,6 +84,13 @@ table.ph{break-inside:auto}
 .obras small{font-size:7pt;color:#6b6356}
 .cap3 td{padding-top:2.5px;padding-bottom:2.5px}
 .cap3{line-height:1.33}
+.vq td{height:25px;padding:1px 7px}
+.vq td:first-child{width:36%}
+.vq .grupo{text-align:left}
+.qs{display:inline-flex;gap:2.5px;vertical-align:middle}
+.qs i{width:13px;height:13px;border:1.2px solid var(--ink);border-radius:2px;display:block}
+.qs i.l{border-color:#a4462a;border-width:1.8px}
+.qs i:nth-child(3){margin-right:7px}
 </style></head><body>
 
 <div class="capa"><h1>O Que Resta</h1><span class="carimbo">AINDA VIVO</span></div>
@@ -133,8 +140,8 @@ table.ph{break-inside:auto}
 <tr><td>13. A expedição</td><td>p. 28</td></tr>
 <tr><td>14. A volta e a virada</td><td>p. 29</td></tr>
 <tr><td>15. Os recursos do vilarejo</td><td>p. 30</td></tr>
-<tr><td>16. Guia do Narrador</td><td>p. 32</td></tr>
-<tr><td>Exemplo, resumo e fichas</td><td>p. 33 a 37</td></tr>
+<tr><td>16. Guia do Narrador</td><td>p. 31</td></tr>
+<tr><td>Exemplo, resumo e fichas</td><td>p. 32 a 36</td></tr>
 </table>
 
 <section>
@@ -687,46 +694,30 @@ table.ph{break-inside:auto}
 </section>
 <section class="c7">
 <h2>15. Os recursos do vilarejo</h2>
-<div class="liga">Parte 3 · A campanha · opcional · usa a ficha de vilarejo, no fim do livro</div>
+<div class="liga">Parte 3 · A campanha · opcional · usa a ficha de vilarejo ou uma ficha por obra ampla</div>
 <p>A vila tem coisas contadas, e cada uma tem gente por trás. <b>O que está acabando é a próxima aventura.</b></p>
-<h3>Todo dia</h3>
-<p>Gastam sozinhos, conforme os dias passam. <b>Há</b> é o que está guardado. <b>Entra</b> é o que alguém produz por dia. <b>Sai</b> é o que a vila consome por dia. Os números são os da Comuna, com 20 pessoas.</p>
-<table>
-<tr><th>Recurso</th><th>Há</th><th>Entra, e quem traz</th><th>Sai</th><th>Sem ele</th></tr>
-<tr><td><b>Comida</b> (refeições)</td><td>90</td><td>8 da pesca (Nei), 4 da horta (Zilá)</td><td>20</td><td>fome; brigas pela panela</td></tr>
-<tr><td><b>Água potável</b> (litros)</td><td>240</td><td>60 do riacho, carregada e fervida (Tainá). Na seca, 30</td><td>60</td><td>bebe-se do riacho sem ferver; doença</td></tr>
-<tr><td><b>Lenha</b> (feixes)</td><td>12</td><td>2 da mata (Valdir)</td><td>3</td><td>nada se cozinha nem se ferve</td></tr>
-<tr><td><b>Óleo de peixe</b> (noites de luz)</td><td>9</td><td>2 por semana (Seu Arno)</td><td>1</td><td>noite cega; a vigia não vê</td></tr>
+<h3>O que não se conta</h3>
+<p>O que a vila tira do próprio lugar não entra na ficha. Na Comuna: <b>água</b> (a lagoa é salgada, então se evapora e se recolhe o vapor), <b>sal</b> (o que sobra no fundo) e <b>lenha</b> (a mata é ao lado). Só viram problema quando algo acontece: o destilador quebra, chove por semanas, a lagoa fica imprópria ou sair para buscar lenha fica perigoso. Em outro lugar, a mesa decide o que é de sobra.</p>
+<h3>Sortear, uma vez só</h3>
+<p>No começo da campanha, embaralhe um baralho sem coringas e dê <b>uma carta para cada linha</b> da ficha. Se o baralho acabar, embaralhe de novo.</p>
+<table><tr><th>Carta</th><th>Resultado</th></tr>
+<tr><td><b>Ás a 10</b></td><td>pinte essa quantidade de quadradinhos (Ás é 1)</td></tr>
+<tr><td><b>Valete</b></td><td>zero: estragou</td></tr>
+<tr><td><b>Dama</b></td><td>zero: sumiu, e é preciso descobrir quem pegou</td></tr>
+<tr><td><b>Rei</b></td><td>zero: faz tempo que ninguém consegue achar</td></tr>
+<tr><td><b>†</b> coisa velha</td><td>pinte só metade da carta, arredondando para baixo</td></tr>
 </table>
-<h3>Quando se usa</h3>
-<p>Só mudam quando alguém usa, perde ou traz. A coluna <b>P · M · G</b> é um estoque comum para vila pequena (até 15 pessoas), média (16 a 40) e grande (41 a 100).</p>
-<table>
-<tr><th>Recurso</th><th>P · M · G</th><th>De onde vem</th><th>Sem ele</th></tr>
-<tr><td><b>Sal</b> (kg)</td><td>8 · 14 · 30</td><td>ferver água da lagoa: 1 kg gasta 3 feixes</td><td>o peixe que sobra estraga</td></tr>
-<tr><td><b>Anzóis</b></td><td>5 · 10 · 20</td><td>casas antigas, osso, arame</td><td>a pesca cai pela metade</td></tr>
-<tr><td><b>Sementes</b> (canteiros)</td><td>2 · 4 · 10</td><td>guardar da colheita, trocar</td><td>não há próxima colheita</td></tr>
-<tr><td><b>Erva de ferida</b> (doses)</td><td>4 · 8 · 20</td><td>colher no morro; 3 doses tratam uma infecção</td><td>a ferida apodrece</td></tr>
-<tr><td><b>Chá de dor</b> (doses)</td><td>10 · 20 · 40</td><td>colher e secar</td><td>o ferido não descansa</td></tr>
-<tr><td><b>Panos limpos</b></td><td>8 · 14 · 30</td><td>casas antigas; fervidos, voltam</td><td>o ferimento piora</td></tr>
-<tr><td><b>Aguardente</b> (doses)</td><td>3 · 5 · 12</td><td>destilar, trocar</td><td>limpar corte vira risco</td></tr>
-<tr><td><b>Pregos</b></td><td>20 · 40 · 80</td><td>desmontar construções</td><td>o que quebra fica aberto</td></tr>
-<tr><td><b>Arame e corda</b> (metros)</td><td>10 · 20 · 40</td><td>cercas velhas, fibra trançada</td><td>o buraco no muro continua</td></tr>
-<tr><td><b>Cartuchos</b></td><td>6 · 11 · 20</td><td>gavetas e armários; alguns falham</td><td>só resta a lança</td></tr>
-<tr><td><b>Flechas</b></td><td>6 · 9 · 20</td><td>fazer à mão, recuperar</td><td>caçar e defender fica perigoso</td></tr>
-<tr><td><b>Tochas</b></td><td>6 · 12 · 25</td><td>pano, resina e óleo</td><td>não se anda à noite</td></tr>
-</table>
-<h3>Como jogar</h3>
+<h3>Controlar</h3>
+<p>Cada recurso tem 10 quadradinhos, e cada um vale o lote escrito na linha: um quadradinho de comida são 10 refeições, um de pregos são 5 pregos.</p>
 <div class="key"><ol>
-<li><b>Começo:</b> nos recursos de todo dia, role 2d6 para cada um: é para quantos dias há guardado. Nos outros, use a coluna do tamanho; cada jogador escolhe um que está sobrando (dobre) e o Narrador escolhe dois que estão no fim (um quarto).</li>
-<li><b>Passaram dias:</b> para cada dia, some o que entra e tire o que sai. Vale o tempo que passou na história, seja uma tarde de caça ou uma semana fora.</li>
-<li><b>Quem traz:</b> se a pessoa saiu, se feriu ou morreu, a parte dela não entra até alguém assumir.</li>
-<li><b>Em cena:</b> usou, risque. Achou, some o que o Narrador disser, em quantidade pequena: 4 anzóis, 9 refeições, 2 cartuchos.</li>
-<li><b>Acabou:</b> o que está em "sem ele" acontece já na próxima cena.</li>
+<li><b>Gastou,</b> risque um quadradinho. <b>Chegou,</b> pinte.</li>
+<li><b>No limite:</b> só restam os três primeiros, os vermelhos.</li>
+<li><b>Acabou:</b> a falta aparece já na próxima cena.</li>
+<li><b>Passaram dias:</b> na vila de 20 pessoas, risque 1 de comida e 1 de óleo por dia, já descontado o que a pesca e a horta trazem. Se quem traz a comida saiu, se feriu ou morreu, risque 2. O resto só muda quando alguém usa, perde ou traz.</li>
+<li><b>Outro tamanho:</b> em vila pequena (até 15), cada quadradinho vale metade; em vila grande (41 a 100), o dobro.</li>
 </ol></div>
-<p><b>Coisa velha (†):</b> remédios, pilhas, baterias e munição de antes do fim ainda servem, mas ao usar role 1d6: com 1 ou 2, falham e se perdem.</p>
-<p><b>Um puxa o outro:</b> a lenha cozinha, ferve a água e faz o sal. Sem anzóis entra menos comida. Sem pregos e corda o muro abre, e então gastam-se cartuchos.</p>
-<p><b>Outro tamanho:</b> cada pessoa come 1 refeição e bebe 3 litros por dia. Lenha: 2 feixes por dia (P), 3 (M), 8 (G). Óleo: 1 por noite (P e M), 3 (G).</p>
-<div class="ex"><p>A Comuna tem 90 refeições e perde 8 por dia: dura 11 dias. Nei sai numa busca de 3 dias. Sem a pesca, perdem-se 16 por dia, e na volta restam 42.</p></div>
+<p><b>Coisa velha (†):</b> ainda serve, mas ao usar role 1d6: com 1 ou 2, falha e se perde.</p>
+<div class="ex"><p>Na Comuna saiu um 7 para a comida: ■■■■■■■□□□, 70 refeições, uma semana. Para os pregos saiu um 2: ■■□□□□□□□□, já no limite. Para o antibiótico, um Rei: ninguém acha há tempos, e a assembleia sabe onde vai ser a próxima busca.</p></div>
 </section>
 <section>
 <h2>16. Guia do Narrador</h2>
@@ -809,42 +800,9 @@ table.ph{break-inside:auto}
 <h2>Ficha de vilarejo</h2>
 <div class="field"><b>Vilarejo</b></div>
 <div class="field"><b>Pessoas</b></div>
-<h3>Todo dia</h3>
-<table class="vf rec"><tr><th>Recurso</th><th>Há</th><th>Entra por dia</th><th>Quem traz</th><th>Sai por dia</th><th>Dura (dias)</th></tr>
-<tr><td><b>Comida</b><small>refeições · 1 por pessoa</small></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><td><b>Água potável</b><small>litros · 3 por pessoa</small></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><td><b>Lenha</b><small>feixes</small></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><td><b>Óleo de peixe</b><small>noites de luz</small></td><td></td><td></td><td></td><td></td><td></td></tr>
-</table>
-<h3>Os dias que passam <span>anote o que sobrou</span></h3>
-<table class="vf dias"><tr><th>Dia</th><th>Comida</th><th>Água</th><th>Lenha</th><th>Óleo</th><th>O que aconteceu</th></tr>
-<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-<tr><td></td><td></td><td></td><td></td><td></td><td></td></tr>
-</table>
-<h3>Quando se usa <span>risque e reescreva</span></h3>
-<table class="vf uso"><tr><th>Recurso</th><th>Há</th><th>Quem cuida</th></tr>
-<tr><th colspan="3" class="grupo">Comer</th></tr>
-<tr><td><b>Sal (kg)</b></td><td></td><td></td></tr>
-<tr><td><b>Anzóis</b></td><td></td><td></td></tr>
-<tr><td><b>Sementes (canteiros)</b></td><td></td><td></td></tr>
-<tr><th colspan="3" class="grupo">Curar</th></tr>
-<tr><td><b>Erva de ferida</b></td><td></td><td></td></tr>
-<tr><td><b>Chá de dor</b></td><td></td><td></td></tr>
-<tr><td><b>Panos limpos</b></td><td></td><td></td></tr>
-<tr><td><b>Aguardente</b></td><td></td><td></td></tr>
-<tr><th colspan="3" class="grupo">Consertar</th></tr>
-<tr><td><b>Pregos</b></td><td></td><td></td></tr>
-<tr><td><b>Arame e corda (m)</b></td><td></td><td></td></tr>
-<tr><th colspan="3" class="grupo">Defender e sair</th></tr>
-<tr><td><b>Cartuchos</b></td><td></td><td></td></tr>
-<tr><td><b>Flechas</b></td><td></td><td></td></tr>
-<tr><td><b>Tochas</b></td><td></td><td></td></tr>
-</table>
+<p><b>Sortear:</b> uma carta por linha. Ás a 10, pinte essa quantidade; Valete, estragou; Dama, sumiu; Rei, ninguém acha; †, metade. <b>Controlar:</b> gastou, risque; restando só os vermelhos, está no limite.</p>
+<table class="vq"><tr><th>Recurso</th><th>Cada quadradinho</th><th>Há</th></tr><tr><th colspan="3" class="grupo">Comer</th></tr><tr><td><b>Comida</b></td><td>10 refeições</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Óleo de peixe</b></td><td>1 noite de luz</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Sementes</b></td><td>1 canteiro</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Anzóis</b></td><td>3 anzóis</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><th colspan="3" class="grupo">Curar</th></tr><tr><td><b>Erva de ferida</b></td><td>2 porções</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Chá de dor</b></td><td>3 porções</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Panos limpos</b></td><td>2 panos</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Aguardente</b></td><td>1 garrafa</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Antibiótico †</b></td><td>1 cartela</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><th colspan="3" class="grupo">Consertar</th></tr><tr><td><b>Madeira</b></td><td>5 peças</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Pregos</b></td><td>5 pregos</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Arame</b></td><td>5 metros</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Corda</b></td><td>3 metros</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Ferro velho</b></td><td>5 kg</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Pilhas †</b></td><td>2 pilhas</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><th colspan="3" class="grupo">Defender e sair</th></tr><tr><td><b>Flechas</b></td><td>3 flechas</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Cartuchos †</b></td><td>2 cartuchos</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Tochas</b></td><td>2 tochas</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr><tr><td><b>Cantis</b></td><td>1 cantil</td><td><span class="qs"><i class="l"></i><i class="l"></i><i class="l"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></span></td></tr></table>
 <div class="field"><b>A próxima busca</b></div>
+<div class="field"></div>
 </section>
 </body></html>
