@@ -209,7 +209,7 @@ const Story = (() => {
         coluna('Campanhas', 'Uma história longa, em capítulos, que acompanha a mesma comunidade.', () => criarHistoria('campanha'), hs.filter(([, h]) => h.tipo === 'campanha').map(cardH)),
         coluna('One-shots', 'Uma história que começa e termina numa sessão.', () => criarHistoria('oneshot'), hs.filter(([, h]) => h.tipo === 'oneshot').map(cardH), '+ Novo'),
         coluna('Mesas', 'O grupo que joga: pessoas, personagens e o diário das sessões.', () => criarMesa(), ordenados('mesas').map(cardM)),
-        coluna('Vilarejos', 'Cozinha, enfermaria, lavoura… O que se gasta com o tempo, e o que vai faltar.', () => { route = { ...route, novaVila: true }; render(); }, [
+        coluna('Vilarejos', 'Comida, água, remédio, defesa… Quanto há, quem traz, e o que vai faltar.', () => { route = { ...route, novaVila: true }; render(); }, [
           route.novaVila ? el('div', { className: 'st-row' }, el('span', { className: 'hint', textContent: 'Tamanho:' }), vila.TAMANHOS.map((n, k) => btn(n, () => vila.nova(k)))) : null,
           ...ordenados('vilas').map(vila.card)].filter(Boolean), '+ Novo')),
       el('div', { className: 'st-row st-foot' }, btn('Salvar cópia', exportar, 'ghost'), btn('Abrir cópia', importar, 'ghost')))];
@@ -462,7 +462,7 @@ const Story = (() => {
     f.onchange = async () => {
       let d; try { d = JSON.parse(await f.files[0].text()); } catch { d = null; }
       const listas = h => ['cenas', 'gente', 'lugares', 'segredos'].every(k => Array.isArray(h[k]));
-      if (!d || !['historias', 'mesas', 'ideias'].every(c => d[c] && typeof d[c] === 'object') || !Object.values(d.vilas || {}).every(v => Array.isArray(v.setores) && Array.isArray(v.diario) && v.setores.every(x => Array.isArray(x.itens) && x.itens.every(i => Array.isArray(i.qtd))) && v.periodo in { semana: 1, quinzena: 1, mes: 1, sessao: 1 }) || !Object.values(d.historias).every(listas) || !Object.values(d.mesas).every(m => Array.isArray(m.jogadores) && Array.isArray(m.sessoes))) return estado('Este arquivo não é uma cópia de histórias.');
+      if (!d || !['historias', 'mesas', 'ideias'].every(c => d[c] && typeof d[c] === 'object') || !Object.values(d.vilas || {}).every(v => Array.isArray(v.diario) && (Array.isArray(v.recursos) || Array.isArray(v.setores))) || !Object.values(d.historias).every(listas) || !Object.values(d.mesas).every(m => Array.isArray(m.jogadores) && Array.isArray(m.sessoes))) return estado('Este arquivo não é uma cópia de histórias.');
       let n = 0;
       for (const col of COLS) for (const [id, item] of Object.entries(d[col] || {})) {
         if (!/^[\w-]{1,40}$/.test(id) || data[col][id]) continue;      // nunca sobrescreve o que já existe

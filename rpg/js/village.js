@@ -1,67 +1,49 @@
 'use strict';
-/* Controle do vilarejo: setores, estoques, passagem do tempo e faltas que viram aventura. */
+/* Controle do vilarejo: recursos com quantidade, dias que passam e faltas que viram aventura. */
 const Village = ({ el, btn, campo, apagar, data, salvar, remover, uid, render, ir, topo, rota, criarHistoria, ordenados }) => {
   const TAMANHOS = ['Pequena', 'Média', 'Grande'];
-  const PERIODOS = { semana: 'uma semana', quinzena: 'uma quinzena', mes: 'um mês', sessao: 'uma sessão' };
-  const PLURAL = { semana: ['semana', 'semanas'], quinzena: ['quinzena', 'quinzenas'], mes: ['mês', 'meses'], sessao: ['sessão', 'sessões'] };
+  /* todo dia: [nome, unidade, entra por dia, quem traz, há, sai por dia (P, M, G), sem ele] */
+  const DIARIOS = [
+    ['Comida', 'refeições', 12, 'Nei (pesca) e Zilá (horta)', 90, [12, 20, 70], 'Fome; brigas pela panela.'],
+    ['Água potável', 'litros', 60, 'Tainá (carrega e ferve)', 240, [36, 60, 210], 'Bebe-se do riacho sem ferver; doença.'],
+    ['Lenha', 'feixes', 2, 'Valdir', 12, [2, 3, 8], 'Nada se cozinha nem se ferve.'],
+    ['Óleo de peixe', 'noites de luz', 0.3, 'Seu Arno', 9, [1, 1, 3], 'Noite cega; a vigia não vê.']];
+  /* quando se usa: [grupo, nome, P, M, G, de onde vem, sem ele] */
+  const USOS = [
+    ['Comer', 'Sal (kg)', 8, 14, 30, 'Ferver água da lagoa: 1 kg gasta 3 feixes.', 'O peixe que sobra estraga.'],
+    ['Comer', 'Anzóis', 5, 10, 20, 'Casas antigas, osso, arame.', 'A pesca cai pela metade.'],
+    ['Comer', 'Sementes (canteiros)', 2, 4, 10, 'Guardar da colheita, trocar.', 'Não há próxima colheita.'],
+    ['Curar', 'Erva de ferida (doses)', 4, 8, 20, 'Colher no morro; 3 doses tratam uma infecção.', 'A ferida apodrece.'],
+    ['Curar', 'Chá de dor (doses)', 10, 20, 40, 'Colher e secar.', 'O ferido não descansa.'],
+    ['Curar', 'Panos limpos', 8, 14, 30, 'Casas antigas; fervidos, voltam.', 'O ferimento piora.'],
+    ['Curar', 'Aguardente (doses)', 3, 5, 12, 'Destilar, trocar.', 'Limpar corte vira risco.'],
+    ['Consertar', 'Pregos', 20, 40, 80, 'Desmontar construções.', 'O que quebra fica aberto.'],
+    ['Consertar', 'Arame e corda (m)', 10, 20, 40, 'Cercas velhas, fibra trançada.', 'O buraco no muro continua.'],
+    ['Defender e sair', 'Cartuchos', 6, 11, 20, 'Gavetas e armários; alguns falham.', 'Só resta a lança.'],
+    ['Defender e sair', 'Flechas', 6, 9, 20, 'Fazer à mão, recuperar.', 'Caçar e defender fica perigoso.'],
+    ['Defender e sair', 'Tochas', 6, 12, 25, 'Pano, resina e óleo.', 'Não se anda à noite.']];
+  const GRUPOS = ['Comer', 'Curar', 'Consertar', 'Defender e sair'];
 
-  /* [nome, gasta-se (g) ou é ferramenta (f), [pequena, média, grande], onde conseguir] */
-  const SETORES = [
-    ['Cozinha', 'Ninguém come direito. Começam as brigas por comida.', [
-      ['Comida (sacos)', 'g', [4, 10, 25], 'Caça, pesca, troca com vizinhos, um depósito esquecido.'],
-      ['Sal', 'g', [1, 2, 4], 'Ferver água do mar, um mercado antigo, comerciantes.'],
-      ['Lenha ou gás (cargas)', 'g', [3, 6, 12], 'Cortar na mata, casas abandonadas.'],
-      ['Panelas e facas', 'f', [3, 6, 12], 'Cozinhas de casas e restaurantes.']]],
-    ['Água', 'Bebem água suja. A doença aparece em poucos dias.', [
-      ['Filtros ou cloro', 'g', [1, 2, 4], 'Loja de piscina, estação de tratamento.'],
-      ['Galões e baldes', 'f', [6, 15, 30], 'Depósitos, postos, obras.']]],
-    ['Enfermaria', 'Ferimento pequeno vira morte.', [
-      ['Remédios', 'g', [1, 3, 6], 'Farmácias, hospital da cidade, quem guarda escondido.'],
-      ['Ataduras e panos limpos', 'g', [2, 4, 10], 'Postos de saúde, lençóis fervidos.'],
-      ['Álcool ou desinfetante', 'g', [1, 2, 4], 'Destilar, mercados, oficinas.'],
-      ['Instrumentos', 'f', [1, 2, 4], 'Consultório de dentista, veterinária.']]],
-    ['Lavoura', 'A próxima colheita não vem.', [
-      ['Sementes', 'g', [1, 2, 5], 'Guardar da colheita, agropecuária, outra comunidade.'],
-      ['Adubo', 'g', [2, 4, 10], 'Esterco dos animais, restos, algas.'],
-      ['Enxadas e pás', 'f', [4, 10, 25], 'Sítios, lojas de construção.']]],
-    ['Armazém de ferramentas', 'Nada se conserta: o que quebra fica quebrado.', [
-      ['Pregos e arame', 'g', [2, 4, 8], 'Desmontar construções, ferragens.'],
-      ['Óleo e graxa', 'g', [1, 2, 3], 'Carros abandonados, oficinas.'],
-      ['Martelos e serrotes', 'f', [3, 6, 12], 'Garagens, obras paradas.']]],
-    ['Energia', 'O frio para. O que estava guardado estraga.', [
-      ['Diesel (galões)', 'g', [2, 4, 8], 'Postos, barcos encalhados, tratores.'],
-      ['Peças do gerador', 'f', [1, 2, 3], 'Outro gerador, oficina náutica.']]],
-    ['Defesa', 'O muro fica sem quem o segure.', [
-      ['Munição e flechas', 'g', [1, 3, 6], 'Delegacia, caçadores, fazer à mão.'],
-      ['Lanças e lâminas', 'f', [6, 16, 40], 'Forjar, casas, lojas de pesca.']]]
-  ];
-  const IMPREVISTOS = [
-    ['Ratos no depósito', 'Comida'], ['Um galão furado vazou a noite toda', 'Diesel'], ['A chuva entrou no armazém e estragou parte', 'Sementes'],
-    ['Alguém adoeceu e gastou mais que o previsto', 'Remédios'], ['Sumiu coisa sem explicação', ''], ['Uma ferramenta quebrou no meio do serviço', 'Martelos'],
-    ['Uma família de fora pediu ajuda e recebeu', 'Comida'], ['Fogo pequeno, apagado a tempo', 'Lenha']
-  ];
+  const recursos = t => [
+    ...DIARIOS.map(([nome, unid, entra, quem, ha, sai, sem]) => {
+      /* os números de entrada são os da Comuna (média); nos outros tamanhos, acompanham o gasto */
+      const k = sai[t] / sai[1];
+      return { id: uid(), grupo: 'Todo dia', diario: true, nome, unid, quem, sem, sai: sai[t], entra: Math.round(entra * k * 10) / 10, ha: Math.round(ha * k), fora: false, de: '' };
+    }),
+    ...USOS.map(([grupo, nome, p, m, gr, de, sem]) => ({ id: uid(), grupo, diario: false, nome, ha: [p, m, gr][t], cheio: [p, m, gr][t], de, sem, quem: '' }))];
+  const novaVila = t => ({ nome: '', tamanho: t, pessoas: '', historia: '', dias: 0, diario: [], recursos: recursos(t) });
 
-  const item = ([nome, tipo, qtd, onde], t) => ({ id: uid(), nome, tipo, qtd: [...qtd], onde, estoque: tipo === 'g' ? qtd[t] * (2 + Math.floor(Math.random() * 6)) : qtd[t] + 1 });   // cada coisa acaba num tempo diferente
-  const novaVila = t => ({ nome: '', tamanho: t, pessoas: '', periodo: 'semana', historia: '', passados: 0, diario: [],
-    setores: SETORES.map(([nome, parar, itens]) => ({ id: uid(), nome, parar, quem: '', itens: itens.map(i => item(i, t)) })) });
-
-  const preciso = (i, v) => i.tipo === 'l' ? 0 : Math.max(0, +i.qtd[v.tamanho] || 0);
-  /* 2 = faltou, 1 = atenção, 0 = bem */
-  function nivel(i, v) {
-    const n = preciso(i, v);
-    if (!n) return 0;
-    if (i.tipo === 'g') return i.estoque <= 0 ? 2 : i.estoque < n * 2 ? 1 : 0;
-    return i.estoque < Math.ceil(n / 2) ? 2 : i.estoque < n ? 1 : 0;
-  }
-  const nivelSetor = (s, v) => Math.max(0, ...s.itens.map(i => nivel(i, v)));
-  const faltas = v => v.setores.flatMap(s => s.itens.map(i => ({ s, i, n: nivel(i, v) }))).filter(x => x.n).sort((a, b) => b.n - a.n);
-  function dura(i, v) {
-    const n = preciso(i, v);
-    if (i.tipo === 'l') return 'há de sobra';
-    if (!n) return 'não se usa';
-    if (i.tipo === 'f') return i.estoque < n ? `faltam ${n - i.estoque}` : `precisa de ${n}`;
-    const k = Math.floor(i.estoque / n), [um, varios] = PLURAL[v.periodo];
-    return i.estoque <= 0 ? 'acabou' : !k ? `não chega a 1 ${um}` : `dá para ${k} ${k === 1 ? um : varios}`;
+  const entraDe = r => r.fora ? 0 : +r.entra || 0;
+  const diasQueDura = r => { const perde = (+r.sai || 0) - entraDe(r); return perde > 0 ? Math.floor(r.ha / perde) : Infinity; };
+  /* 2 = acabou, 1 = no limite, 0 = bem */
+  const nivel = r => r.ha < 1 ? 2 : (r.diario ? diasQueDura(r) <= 5 : r.ha <= (r.cheio || 0) / 3) ? 1 : 0;
+  const nivelGrupo = lista => Math.max(0, ...lista.map(nivel));
+  const faltas = v => (v.recursos || []).map(r => ({ r, n: nivel(r) })).filter(x => x.n).sort((a, b) => b.n - a.n);
+  function dura(r) {
+    if (r.ha < 1) return 'acabou';
+    if (!r.diario) return nivel(r) ? 'no fim' : `há ${Math.floor(r.ha)}`;
+    const d = diasQueDura(r);
+    return d === Infinity ? 'se mantém' : `dura ${d} ${d === 1 ? 'dia' : 'dias'}`;
   }
 
   function nova(t) {
@@ -69,50 +51,34 @@ const Village = ({ el, btn, campo, apagar, data, salvar, remover, uid, render, i
     ir({ tela: 'vila', id });
   }
 
-  /* ---------- passagem do tempo ---------- */
-  function previa(v) {
-    const perdas = [];
-    for (const s of v.setores) for (const i of s.itens) {
-      if (!preciso(i, v) || i.estoque <= 0) continue;
-      /* o que se gasta sai sempre; ferramenta tem 1 chance em 3 de perder uma */
-      const q = i.tipo === 'g' ? Math.min(i.estoque, preciso(i, v)) : (Math.random() < 1 / 3 ? 1 : 0);
-      if (q) perdas.push({ id: i.id, nome: i.nome, setor: s.nome, q });
-    }
-    const [texto, alvo] = IMPREVISTOS[Math.floor(Math.random() * IMPREVISTOS.length)];
-    const todos = v.setores.flatMap(s => s.itens).filter(i => i.estoque > 0);
-    const vitima = todos.find(i => alvo && i.nome.startsWith(alvo)) || todos[Math.floor(Math.random() * todos.length)];
-    return { perdas, imprevisto: vitima && { texto, id: vitima.id, nome: vitima.nome }, usar: false };
-  }
-  function passar(v, p) {
-    const itens = v.setores.flatMap(s => s.itens);
-    const antes = Object.fromEntries(itens.map(i => [i.id, i.estoque]));
-    for (const x of p.perdas) { const i = itens.find(k => k.id === x.id); if (i) i.estoque = Math.max(0, i.estoque - x.q); }
-    const imp = p.usar && p.imprevisto;
-    if (imp) { const i = itens.find(k => k.id === imp.id); if (i) i.estoque = Math.max(0, i.estoque - 1); }
-    v.passados++;
-    const acabou = itens.filter(i => antes[i.id] > 0 && i.estoque <= 0).map(i => i.nome);
-    v.diario.unshift({ n: v.passados, texto: [acabou.length && `Acabou: ${acabou.join(', ')}.`, imp && `${imp.texto} (−1 ${imp.nome}).`].filter(Boolean).join(' ') || 'Sem novidades.' });
+  /* ---------- passagem dos dias ---------- */
+  function passar(v, n) {
+    const antes = Object.fromEntries(v.recursos.map(r => [r.id, r.ha]));
+    for (const r of v.recursos) if (r.diario) r.ha = Math.max(0, Math.round((r.ha + n * (entraDe(r) - (+r.sai || 0))) * 10) / 10);
+    v.dias += n;
+    const acabou = v.recursos.filter(r => antes[r.id] >= 1 && r.ha < 1).map(r => r.nome);
+    v.diario.unshift({ n, dia: v.dias, texto: acabou.length ? `Acabou: ${acabou.join(', ')}.` : 'Sem novidades.' });
     v.diario.length = Math.min(v.diario.length, 40);
     v.anterior = antes;
   }
   function desfazer(v) {
-    for (const i of v.setores.flatMap(s => s.itens)) if (i.id in v.anterior) i.estoque = v.anterior[i.id];
-    delete v.anterior; v.diario.shift(); v.passados--;
+    for (const r of v.recursos) if (r.id in v.anterior) r.ha = v.anterior[r.id];
+    delete v.anterior; const x = v.diario.shift(); if (x) v.dias -= x.n;
   }
 
   /* ---------- falta que vira aventura ---------- */
-  function virarAventura(v, s, i) {
-    const titulo = `Buscar: ${i.nome}`;
-    const oque = `${s.nome}: ${i.estoque <= 0 ? 'não há mais' : 'resta pouco de'} ${i.nome.toLowerCase()}. ${s.parar || ''}${s.quem ? ` Quem cuida: ${s.quem}.` : ''}`.trim();
+  function virarAventura(v, r) {
+    const titulo = `Buscar: ${r.nome}`;
+    const oque = `${r.ha < 1 ? 'Não há mais' : 'Resta pouco de'} ${r.nome.toLowerCase()}. ${r.sem || ''}${r.quem ? ` Quem cuida: ${r.quem}.` : ''}`.trim();
     const h = data.historias[v.historia];
-    if (!h) return criarHistoria('oneshot', { titulo, frase: oque, jogo: s.parar || '', notas: i.onde ? `Onde conseguir: ${i.onde}` : '' });
-    h.cenas.push({ id: uid(), titulo, tipo: 'Comunidade', capitulo: '', oque, podem: i.onde || '', sentidos: '', depois: s.parar || '', jogada: false });
+    if (!h) return criarHistoria('oneshot', { titulo, frase: oque, jogo: r.sem || '', notas: r.de ? `De onde vem: ${r.de}` : '' });
+    h.cenas.push({ id: uid(), titulo, tipo: 'Comunidade', capitulo: '', oque, podem: r.de || '', sentidos: '', depois: r.sem || '', jogada: false });
     salvar('historias', v.historia);
     ir({ tela: 'historia', id: v.historia, aba: 'cenas' });
   }
-  const linhaFalta = (v, { s, i, n }) => el('li', { className: n === 2 ? 'falta' : 'pouco' },
-    el('span', {}, el('b', { textContent: i.nome }), ` · ${s.nome} · ${dura(i, v)}`, i.onde ? el('small', { textContent: i.onde }) : null),
-    btn(v.historia ? 'Virar cena' : 'Virar one-shot', () => virarAventura(v, s, i)));
+  const linhaFalta = (v, { r, n }) => el('li', { className: n === 2 ? 'falta' : 'pouco' },
+    el('span', {}, el('b', { textContent: r.nome }), ` · ${dura(r)}`, el('small', { textContent: r.sem })),
+    btn(v.historia ? 'Virar cena' : 'Virar one-shot', () => virarAventura(v, r)));
 
   /* ---------- telas ---------- */
   const card = ([id, v]) => {
@@ -120,7 +86,7 @@ const Village = ({ el, btn, campo, apagar, data, salvar, remover, uid, render, i
     return el('button', { type: 'button', className: 'st-card', onclick: () => ir({ tela: 'vila', id }) },
       el('b', { textContent: v.nome || 'Vilarejo sem nome' }),
       el('span', { textContent: graves ? `${graves} em falta` : f.length ? `${f.length} no limite` : 'Tudo abastecido' }),
-      el('small', { textContent: `${TAMANHOS[v.tamanho]} · ${v.passados} ${PLURAL[v.periodo][v.passados === 1 ? 0 : 1]} de jogo` }));
+      el('small', { textContent: `${TAMANHOS[v.tamanho]} · dia ${v.dias || 0}` }));
   };
 
   function select(rotulo, opcoes, atual, mudar) {
@@ -129,28 +95,32 @@ const Village = ({ el, btn, campo, apagar, data, salvar, remover, uid, render, i
     return el('label', { className: 'st-field' }, el('span', { textContent: rotulo }), i);
   }
   const numero = (valor, rotulo, mudar) => {
-    const i = el('input', { type: 'number', min: 0, step: 1, value: valor, className: 'vl-num', ariaLabel: rotulo, inputMode: 'numeric' });
-    i.onchange = () => mudar(Math.max(0, Math.round(+i.value || 0)));
+    const i = el('input', { type: 'number', min: 0, step: 'any', value: valor, className: 'vl-num', ariaLabel: rotulo, inputMode: 'decimal' });
+    i.onchange = () => mudar(Math.max(0, +i.value || 0));
     return i;
   };
+  const campoNum = (nome, obj, chave, mudou) => el('label', { className: 'st-field' }, el('span', { textContent: nome }), numero(obj[chave], nome, x => { obj[chave] = x; mudou(); }));
 
-  function linhaItem(v, s, i, mudou) {
-    const r = rota();
-    const set = n => { i.estoque = Math.max(0, n); mudou(); };
-    const ajuste = el('details', { className: 'vl-adjust', open: r.ajuste === i.id });
-    ajuste.ontoggle = () => { if (ajuste.open) r.ajuste = i.id; else if (r.ajuste === i.id) r.ajuste = null; };
-    ajuste.append(el('summary', { textContent: 'ajustar' }),
-      campo('Nome', i, 'nome', () => salvar('vilas', r.id), { curto: true }),
-      select('Como se gasta', [['g', 'Consumido a cada período'], ['f', 'Ferramenta: quebra às vezes'], ['l', 'O lugar dá de sobra: não se gasta']], i.tipo, x => { i.tipo = x; mudou(); }),
-      el('div', { className: 'vl-sizes' }, TAMANHOS.map((n, k) => el('label', { className: 'st-field' }, el('span', { textContent: n }), numero(i.qtd[k], `${n}: quantidade`, x => { i.qtd[k] = x; mudou(); })))),
-      campo('Onde conseguir', i, 'onde', () => salvar('vilas', r.id)),
-      el('div', {}, apagar('item', () => { s.itens.splice(s.itens.indexOf(i), 1); mudou(); })));
-    return el('div', { className: 'vl-item n' + nivel(i, v) },
+  function linhaRecurso(v, x, mudou) {
+    const r = rota(), s = () => salvar('vilas', r.id);
+    const set = n => { x.ha = Math.max(0, n); mudou(); };
+    const ajuste = el('details', { className: 'vl-adjust', open: r.ajuste === x.id });
+    ajuste.ontoggle = () => { if (ajuste.open) r.ajuste = x.id; else if (r.ajuste === x.id) r.ajuste = null; };
+    const fora = el('input', { type: 'checkbox', checked: !!x.fora });
+    fora.onchange = () => { x.fora = fora.checked; mudou(); };
+    ajuste.append(el('summary', { textContent: x.diario ? 'quem traz e quanto' : 'ajustar' }),
+      campo('Nome', x, 'nome', s, { curto: true }),
+      x.diario ? el('div', { className: 'vl-sizes' }, campoNum('Entra por dia', x, 'entra', mudou), campoNum('Sai por dia', x, 'sai', mudou)) : campoNum('Estoque comum', x, 'cheio', mudou),
+      campo(x.diario ? 'Quem traz' : 'Quem cuida', x, 'quem', s, { curto: true }),
+      x.diario ? el('label', { className: 'st-check' }, fora, 'Quem traz está fora, ferido ou morto: nada entra') : campo('De onde vem', x, 'de', s),
+      campo('Sem ele', x, 'sem', s),
+      el('div', {}, apagar('recurso', () => { v.recursos.splice(v.recursos.indexOf(x), 1); mudou(); })));
+    return el('div', { className: 'vl-item n' + nivel(x) },
       el('div', { className: 'vl-line' },
-        el('b', { textContent: i.nome || 'Item novo' }),
-        el('span', { className: 'vl-dura', textContent: dura(i, v) }),
+        el('b', { textContent: x.nome || 'Recurso novo' }),
+        el('span', { className: 'vl-dura', textContent: x.diario ? `${dura(x)} · +${entraDe(x)} −${x.sai} por dia` : dura(x) }),
         el('span', { className: 'vl-stock' },
-          btn('−', () => set(i.estoque - 1)), numero(i.estoque, `Estoque de ${i.nome}`, set), btn('+', () => set(i.estoque + 1)))),
+          btn('−', () => set(x.ha - 1)), numero(x.ha, `Há de ${x.nome}`, set), btn('+', () => set(x.ha + 1)))),
       ajuste);
   }
 
@@ -158,56 +128,46 @@ const Village = ({ el, btn, campo, apagar, data, salvar, remover, uid, render, i
     const r = rota(), v = data.vilas[r.id];
     if (!v) return null;
     const s = () => salvar('vilas', r.id);
-    const mudou = () => { r.previa = null; s(); render(); };
-    r.abertos ||= {};
+    const mudou = () => { s(); render(); };
+    /* vilarejo feito no modelo antigo (setores): guarda o antigo e começa a lista nova */
+    if (!v.recursos) { v.antigo = v.setores || []; delete v.setores; delete v.anterior; v.recursos = recursos(v.tamanho); v.dias = 0; v.diario = []; s(); }
+    r.abertos ||= { 'Todo dia': true };
+    r.passar ||= 1;
     const nome = el('input', { className: 'st-title', value: v.nome, placeholder: 'Nome do vilarejo', maxLength: 80, ariaLabel: 'Nome do vilarejo' });
     nome.oninput = () => { v.nome = nome.value; s(); };
 
     const config = el('div', { className: 'st-block' }, el('div', { className: 'st-two' },
       select('Tamanho', TAMANHOS.map((n, k) => [k, n]), v.tamanho, x => { v.tamanho = +x; mudou(); }),
       campo('Quantas pessoas', v, 'pessoas', s, { curto: true }),
-      select('O tempo passa em', Object.keys(PERIODOS).map(k => [k, PLURAL[k][1]]), v.periodo, x => { v.periodo = x; mudou(); }),
       select('Campanha ligada', [['', 'Nenhuma'], ...ordenados('historias').map(([k, h]) => [k, h.titulo || 'Sem título'])], v.historia, x => { v.historia = x; mudou(); })));
 
-    const p = r.previa;
-    let tempo;
-    if (p) {
-      const usar = el('input', { type: 'checkbox', checked: p.usar });
-      usar.onchange = () => { p.usar = usar.checked; };
-      tempo = el('div', { className: 'st-block vl-preview' }, el('h3', { textContent: `Se passar ${PERIODOS[v.periodo]}` }),
-        el('ul', {}, p.perdas.map(x => el('li', { textContent: `${x.nome}: −${x.q}` }))),
-        p.imprevisto ? el('label', { className: 'st-check' }, usar, `Incluir imprevisto: ${p.imprevisto.texto} (−1 ${p.imprevisto.nome})`) : null,
-        el('div', { className: 'st-row' }, btn('Confirmar', () => { passar(v, p); mudou(); }, 'on'), btn('Cancelar', () => { r.previa = null; render(); })));
-    } else {
-      tempo = el('div', { className: 'st-row' }, btn(`⏳ Passar ${PERIODOS[v.periodo]}`, () => { r.previa = previa(v); render(); }, 'on vl-go'),
-        v.anterior ? btn('Desfazer o último', () => { desfazer(v); mudou(); }, 'ghost') : null,
-        el('span', { className: 'hint', textContent: `${v.passados} já ${v.passados === 1 ? 'passou' : 'passaram'}` }));
-    }
+    const tempo = el('div', { className: 'st-row' },
+      el('span', { textContent: 'Passaram' }), numero(r.passar, 'Quantos dias passaram', x => { r.passar = Math.max(1, Math.round(x)); render(); }), el('span', { textContent: r.passar === 1 ? 'dia' : 'dias' }),
+      btn('⏳ Passar', () => { passar(v, r.passar); mudou(); }, 'on vl-go'),
+      v.anterior ? btn('Desfazer', () => { desfazer(v); mudou(); }, 'ghost') : null,
+      el('span', { className: 'hint', textContent: `Dia ${v.dias} da campanha` }));
 
     const f = faltas(v);
     const alerta = el('div', { className: 'st-block' }, el('h3', { textContent: 'Ganchos de aventura' }),
-      f.length ? el('ul', { className: 'vl-alerts' }, f.map(x => linhaFalta(v, x))) : el('p', { className: 'hint', textContent: 'Nada falta por enquanto. Quando algo acabar, aparece aqui.' }));
+      f.length ? el('ul', { className: 'vl-alerts' }, f.map(x => linhaFalta(v, x))) : el('p', { className: 'hint', textContent: 'Nada falta por enquanto. Quando algo estiver acabando, aparece aqui.' }));
 
-    const setores = el('div', { className: 'st-list' }, v.setores.map(setor => {
-      const n = nivelSetor(setor, v);
-      const d = el('details', { open: !!r.abertos[setor.id] },
-        el('summary', {}, el('span', { className: 'vl-dot n' + n }), el('b', { textContent: setor.nome || 'Setor novo' }),
-          el('small', { textContent: ['funcionando', 'no limite', 'em falta'][n] })));
-      d.ontoggle = () => { r.abertos[setor.id] = d.open; };
-      d.append(el('div', { className: 'st-inner' },
-        setor.itens.map(i => linhaItem(v, setor, i, mudou)),
-        el('div', {}, btn('+ Item', () => { const novo = item(['Item novo', 'g', [1, 2, 4], ''], v.tamanho); setor.itens.push(novo); r.ajuste = novo.id; mudou(); })),
-        el('div', { className: 'st-two' }, campo('Nome do setor', setor, 'nome', s, { curto: true }), campo('Quem cuida', setor, 'quem', s, { curto: true })),
-        campo('Se parar de funcionar', setor, 'parar', s),
-        el('div', {}, apagar('setor', () => { v.setores.splice(v.setores.indexOf(setor), 1); mudou(); }))));
+    const grupos = el('div', { className: 'st-list' }, ['Todo dia', ...GRUPOS].map(g => {
+      const lista = v.recursos.filter(x => x.grupo === g), n = nivelGrupo(lista);
+      const d = el('details', { open: !!r.abertos[g] },
+        el('summary', {}, el('span', { className: 'vl-dot n' + n }), el('b', { textContent: g }), el('small', { textContent: ['abastecido', 'no limite', 'em falta'][n] })));
+      d.ontoggle = () => { r.abertos[g] = d.open; };
+      d.append(el('div', { className: 'st-inner' }, lista.map(x => linhaRecurso(v, x, mudou)),
+        el('div', {}, btn('+ Recurso', () => {
+          const x = { id: uid(), grupo: g, diario: g === 'Todo dia', nome: 'Recurso novo', ha: 0, cheio: 6, sai: 0, entra: 0, fora: false, quem: '', de: '', sem: '', unid: '' };
+          v.recursos.push(x); r.ajuste = x.id; mudou();
+        }))));
       return d;
     }));
 
     return [topo(el('span', { className: 'st-kind', textContent: 'Vilarejo' })),
-      el('div', { className: 'st-page' }, nome, config, tempo, alerta, el('h2', { textContent: 'Setores' }), setores,
-        el('div', {}, btn('+ Setor', () => { const novo = { id: uid(), nome: 'Setor novo', parar: '', quem: '', itens: [] }; v.setores.push(novo); r.abertos[novo.id] = true; mudou(); })),
+      el('div', { className: 'st-page' }, nome, config, tempo, alerta, el('h2', { textContent: 'Recursos' }), grupos,
         v.diario.length ? el('div', { className: 'st-block' }, el('h3', { textContent: 'O que já passou' }),
-          el('ul', { className: 'vl-log' }, v.diario.slice(0, 10).map(x => el('li', { textContent: `${PLURAL[v.periodo][0]} ${x.n}: ${x.texto}` })))) : null,
+          el('ul', { className: 'vl-log' }, v.diario.slice(0, 10).map(x => el('li', { textContent: `Dia ${x.dia}: ${x.texto}` })))) : null,
         el('div', { className: 'st-row spread' }, el('span'), apagar('este vilarejo', () => { remover('vilas', r.id); ir({ tela: 'inicio' }); })))];
   }
 
@@ -217,7 +177,7 @@ const Village = ({ el, btn, campo, apagar, data, salvar, remover, uid, render, i
     if (!achado) return null;
     const [id, v] = achado, f = faltas(v).slice(0, 5);
     return el('div', {}, el('h4', { textContent: `No vilarejo ${v.nome}` }),
-      f.length ? f.map(({ i, s }) => el('p', { textContent: `${i.nome} (${s.nome}): ${dura(i, v)}` })) : el('p', { textContent: 'Tudo abastecido.' }),
+      f.length ? f.map(({ r }) => el('p', { textContent: `${r.nome}: ${dura(r)}` })) : el('p', { textContent: 'Tudo abastecido.' }),
       btn('Abrir o vilarejo', () => ir({ tela: 'vila', id })));
   }
 
