@@ -34,6 +34,12 @@ function draw(GRID) {
   const eastPath = smooth([[2700, 1190], [3070, 1330], [3130, 1600], [3240, 1800], [3230, 2100], [3200, 2250], [2600, 2265], [2030, 2260]]);
   const roads = [main, toFarm, eastPath, ...HOUSES.map(h => { const d = door(h); const e = [YX + R(-150, 150), YY + R(-70, 70)], m = u => [d[0] + (e[0] - d[0]) * u + R(-75, 75), d[1] + (e[1] - d[1]) * u + R(-60, 60)]; return smooth([d, m(.33), m(.66), e]); }),
     smooth([[1150, 1150], [1080, 880], [1000, 760]]), smooth([[3200, 2250], [3450, 2430], [3520, 2580]])];
+  const coreK = (x, y) => { const a = Math.atan2(y - 1085, x - 2090), w = 1 + .09 * Math.sin(a * 3 + 1) + .07 * Math.sin(a * 5) + .04 * Math.sin(a * 11); return Math.hypot((x - 2090) / 1200, (y - 1085) / 640) / w; };
+  g.save(); g.filter = 'blur(34px)'; g.beginPath(); for (let i = 0; i < 120; i++) { const a = i / 120 * TAU, w = 1 + .09 * Math.sin(a * 3 + 1) + .07 * Math.sin(a * 5) + .04 * Math.sin(a * 11); g.lineTo(2090 + Math.cos(a) * 1130 * w, 1085 + Math.sin(a) * 595 * w); } g.closePath(); g.fillStyle = 'rgba(132,101,62,.94)'; g.fill(); g.restore();
+  for (let i = 0; i < 5200; i++) { const x = R(750, 3450), y = R(350, 1850), k = coreK(x, y); if (k > 1.08) continue; const r = R(12, 48); ell(x, y, r, r * R(.5, .8), hsl(R(26, 40), R(26, 42), R(30, 50), R(.1, .3) * (k > .9 ? .5 : 1)), R(0, 3)); }
+  for (let i = 0; i < 9000; i++) { const x = R(750, 3450), y = R(350, 1850); if (coreK(x, y) > 1) continue; const r = R(1, 4.5); ell(x + 1.5, y + 2, r, r * .75, 'rgba(35,22,8,.3)'); ell(x, y, r, r * .75, hsl(R(28, 42), R(10, 24), R(38, 64))); }
+  for (let i = 0; i < 700; i++) { const x = R(800, 3400), y = R(400, 1800); if (coreK(x, y) > .95) continue; const a = R(0, 3); ln(x, y, x + Math.cos(a) * R(8, 18), y + Math.sin(a) * R(8, 18), hsl(R(40, 48), 45, R(50, 66), .6), 1.8); }
+  for (let i = 0; i < 220; i++) { const x = R(750, 3450), y = R(350, 1850), k = coreK(x, y); if (k > 1.12 || k < .72) continue; for (let n = 0; n < 9; n++) { const gx = x + R(-20, 20), gy = y + R(-12, 12); ln(gx, gy, gx + R(-7, 7), gy - R(7, 16), hsl(R(66, 100), R(30, 48), R(28, 44), .85), 2.2); } }
   dirt(YX - 150, YY, 300, .9); dirt(YX + 150, YY + 30, 290, .9); dirt(YX, YY - 110, 220, .7); dirt(YX, YY + 130, 220, .7);
   roads.forEach((p, i) => along(p, 14, (x, y) => dirt(x + R(-7, 7), y + R(-7, 7), i ? 34 : 52, i ? .65 : .85)));
   for (let i = 0; i < 4600; i++) { const p = pick(roads), q = pick(p), x = q[0] + R(-34, 34), y = q[1] + R(-34, 34), r = R(1.5, 5); ell(x + 2, y + 2, r, r * .8, 'rgba(30,20,8,.3)'); ell(x, y, r, r * .8, hsl(34, R(10, 25), R(45, 65))); }
@@ -155,7 +161,7 @@ function draw(GRID) {
         const face = [a, b, [b[0], b[1] + D], [a[0], a[1] + D]]; poly(face); g.fillStyle = hsl(27, 34, nx > 0 ? 23 : 31); g.fill(); stroke('#1d1208', 4);
         const len = Math.hypot(b[0] - a[0], b[1] - a[1]), at = (k, dy) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + dy];
         for (let k = 22; k < len; k += 24) ln(...at(k / len, 3), ...at(k / len, D - 3), 'rgba(20,10,3,.5)', 2);
-        for (let k = 46; k < len - 30; k += 74) { const [wx, wy] = at(k / len, D * .42), gl = g.createRadialGradient(wx, wy + 24, 2, wx, wy + 24, 66); gl.addColorStop(0, 'rgba(255,190,80,.42)'); gl.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = gl; g.fillRect(wx - 66, wy - 42, 132, 132);
+        for (let k = 46; k < len - 30; k += 74) { const [wx, wy] = at(k / len, D * .42), gl = g.createRadialGradient(wx, wy + 24, 2, wx, wy + 24, 66); gl.addColorStop(0, 'rgba(255,170,70,.2)'); gl.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = gl; g.fillRect(wx - 66, wy - 42, 132, 132);
           poly([at((k - 13) / len, 8), at((k + 13) / len, 8), at((k + 13) / len, 27), at((k - 13) / len, 27)]); g.fillStyle = '#ffcf6b'; g.fill(); stroke('#2b1b0c', 5); ln(...at(k / len, 8), ...at(k / len, 27), '#2b1b0c', 3); }
         for (let k = 8; k < len; k += 26) { const [sx, sy] = at(k / len, D + 3); ell(sx, sy, R(10, 15), R(7, 10), hsl(R(30, 50), 10, R(36, 56))); }
         if (rnd() < .9) for (let k = 20; k < len; k += R(34, 70)) { const [fx, fy] = at(k / len, D + 14), col = pick(['#f2a3b3', '#f4d35e', '#e8e4f4', '#e8743b', '#b69ae0']); for (let m = 0; m < 7; m++) ell(fx + R(-14, 14), fy + R(-7, 7), R(6, 10), R(4, 6), hsl(R(80, 120), 45, R(24, 42)), R(0, 3)); for (let m = 0; m < 5; m++) ell(fx + R(-13, 13), fy + R(-9, 5), 3.6, 3.6, col); }
@@ -255,7 +261,7 @@ function draw(GRID) {
   const tower = (x, y) => { shadow(() => rect(x, y, 150, 150), 34, 38, .5); planks(x, y, 150, 150, true, [30, 30, 40]); for (const [px, py] of [[x, y], [x + 150, y], [x, y + 150], [x + 150, y + 150]]) stake(px, py, 18); rect(x + 14, y + 14, 122, 122); stroke('#5a3c20', 7); ln(x + 40, y + 150, x + 40, y + 205, '#5a3c20', 7); ln(x + 92, y + 150, x + 92, y + 205, '#5a3c20', 7); for (let yy = y + 164; yy < y + 210; yy += 14) ln(x + 40, yy, x + 92, yy, '#7a5830', 6); };
   for (const [y, a] of [[1038, .8], [1262, -.8]]) { g.save(); g.translate(560, y); g.rotate(a); g.fillStyle = 'rgba(10,8,0,.4)'; g.fillRect(-138, 4, 142, 28); planks(-142, -13, 142, 26, false, [27, 34, 34]); g.restore(); stake(560, y, 34); }
   tower(610, 800); tower(3620, 420);
-  const tocha = (x, y) => { const gr = g.createRadialGradient(x, y, 4, x, y, 130); gr.addColorStop(0, 'rgba(255,180,70,.45)'); gr.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = gr; g.fillRect(x - 130, y - 130, 260, 260); ell(x, y, 11, 11, '#3a2614'); ell(x, y, 6, 6, '#ffb84a'); };
+  const tocha = (x, y) => { const gr = g.createRadialGradient(x, y, 4, x, y, 130); gr.addColorStop(0, 'rgba(255,180,70,.45)'); gr.addColorStop(1, 'rgba(255,140,40,0)'); g.fillStyle = gr; g.fillRect(x - 130, y - 130, 260, 260); ell(x + 6, y + 8, 10, 10, 'rgba(10,8,0,.4)'); ell(x, y, 10, 10, '#3a2614'); for (const [r, col] of [[10, '#d9561f'], [7, '#f2952c'], [3.5, '#ffe08a']]) poly([[x - r * .7, y], [x, y - r * 1.8], [x + r * .7, y], [x, y + r * .6]]), g.fillStyle = col, g.fill(); };
   for (const [x, y] of [[620, 1040], [620, 1270], [1520, 1030], [2730, 1100], [1980, 1780], [3330, 1780], [3720, 1260]]) tocha(x, y);
 
   // vegetação
@@ -276,8 +282,8 @@ function draw(GRID) {
   const bush = (x, y, r) => { ell(x + 8, y + 10, r, r * .9, 'rgba(6,14,4,.4)'); for (let k = 0; k < r * 2.4; k++) { const t = R(0, TAU), q = Math.sqrt(rnd()) * r; ell(x + Math.cos(t) * q, y + Math.sin(t) * q, R(5, 9), R(3, 5), hsl(R(75, 115), R(35, 55), R(22, 46)), R(0, 3)); } };
   const palm = (x, y, r) => { ell(x + r * .5, y + r * .6, r * .8, r * .6, 'rgba(6,14,4,.35)'); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + R(-.25, .25), ex = x + Math.cos(a) * r, ey = y + Math.sin(a) * r, mx = x + Math.cos(a) * r * .6, my = y + Math.sin(a) * r * .6 - 8; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(mx - Math.sin(a) * r * .28, my + Math.cos(a) * r * .28, ex, ey); g.quadraticCurveTo(mx + Math.sin(a) * r * .28, my - Math.cos(a) * r * .28, x, y); g.fillStyle = hsl(R(80, 105), R(40, 55), R(28, 44)); g.fill(); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(mx, my, ex, ey); stroke('rgba(225,235,150,.45)', 2.5); } ell(x, y, 12, 12, '#6d4c2c'); };
   const RECTS = [[2500, 1740, 2830, 2000], [550, 720, 800, 1020], [3580, 380, 3810, 640], [700, 400, 1220, 800], [3000, 600, 3780, 1020], [2290, 970, 2600, 1260], [3450, 1040, 3730, 1250], [3520, 1420, 3780, 1680], [600, 1640, 900, 1780], [690, 2210, 3000, 3100], [2900, 2230, 3780, 3060]];
-  const POSTS = [[1660, 930], [2130, 870], [2640, 960], [2660, 1330], [2140, 1420], [1650, 1320]];
-  const busy = (x, y, m) => HOUSES.some(h => Math.hypot(x - h[0], y - h[1]) < h[3] * .7 + m + 20) || RECTS.some(([a, b, c, d]) => x > a - m && x < c + m && y > b - m && y < d + m) || POSTS.some(p => Math.hypot(x - p[0], y - p[1]) < m + 30) || riverDist(x, y) < 130 + m || roads.some(p => p.some(q => Math.hypot(x - q[0], y - q[1]) < m + 30)) || Math.hypot((x - YX) / 1.45, y - YY) < 400 + m * .5;
+  const POSTS = [];
+  const busy = (x, y, m) => HOUSES.some(h => Math.hypot(x - h[0], y - h[1]) < h[3] * .7 + m + 20) || RECTS.some(([a, b, c, d]) => x > a - m && x < c + m && y > b - m && y < d + m) || POSTS.some(p => Math.hypot(x - p[0], y - p[1]) < m + 30) || riverDist(x, y) < 130 + m || roads.some(p => p.some(q => Math.hypot(x - q[0], y - q[1]) < m + 30)) || Math.hypot((x - 2090) / 1200, (y - 1085) / 640) < 1.02 + m / 900;
   const green = []; for (let i = 0; i < 6000 && green.length < 62; i++) { const x = R(560, 3800), y = R(320, 3080), kind = rnd(), r = kind < .12 ? R(70, 105) : kind < .3 ? R(52, 70) : R(22, 40); if (!inPoly(x, y, area) || x > coastX(y) - r - 90 || busy(x, y, r + 14) || wall.some(q => Math.hypot(x - q[0], y - q[1]) < r + 34) || green.some(o => Math.hypot(x - o[0], y - o[1]) < r + o[2] + 40)) continue; green.push([x, y, r, kind]); }
   green.sort((a, b) => a[1] - b[1]).forEach(([x, y, r, k]) => k < .12 ? canopy(x, y, r) : k < .3 ? palm(x, y, r) : (bush(x, y, r), bush(x + r * 1.2, y + r * .4, r * .7), bush(x - r * .9, y + r * .7, r * .55), (() => { const col = pick(['#f2a3b3', '#f4d35e', '#e8e4f4', '#e8743b']); for (let m = 0; m < 14; m++) ell(x + R(-r * 1.6, r * 1.8), y + R(-r * .4, r * 1.4), 3.8, 3.8, col); })()));
   for (let i = 0; i < 380; i++) { const x = R(100, 3760), y = R(100, 3300); if (!inPoly(x, y, area)) stone(x, y, R(5, 17)); }
@@ -288,11 +294,6 @@ function draw(GRID) {
     for (let ring = 0; ring < 3; ring++) for (let k = 0; k < [120, 90, 45][ring]; k++) { const a = R(0, TAU), d0 = r * R(0, [.5, .3, .15][ring]), L = r * R(.45, .65) * (1 - ring * .18), sx = x + Math.cos(a) * d0 - ring * 5, sy = y + Math.sin(a) * d0 - ring * 7, ex = sx + Math.cos(a) * L, ey = sy + Math.sin(a) * L + 14;
       g.beginPath(); g.moveTo(sx, sy); g.quadraticCurveTo(sx + Math.cos(a) * L * .8, sy + Math.sin(a) * L * .8 - 8, ex, ey); stroke(hsl(R(68, 92), R(38, 56), R(24, 36) + ring * 8 - Math.cos(a - .8) * 7, .92), R(3, 6)); } };
   for (const [x, o, r] of [[780, -1.6, 70], [1060, 1.5, 76], [1520, -1.55, 66], [3500, 1.5, 70]]) { const [px, py] = at(x, o); willow(px, py, r); }
-  // cordões de lanternas na praça
-  const posts = [[1660, 930], [2130, 870], [2640, 960], [2660, 1330], [2140, 1420], [1650, 1320]];
-  posts.forEach((a, i) => { const b = posts[(i + 1) % posts.length], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2 + 55; g.beginPath(); g.moveTo(...a); g.quadraticCurveTo(mx, my, ...b); stroke('rgba(30,18,8,.75)', 3);
-    for (let k = 1; k < 8; k++) { const u = k / 8, x = (1 - u) ** 2 * a[0] + 2 * u * (1 - u) * mx + u * u * b[0], y = (1 - u) ** 2 * a[1] + 2 * u * (1 - u) * my + u * u * b[1], gl = g.createRadialGradient(x, y + 8, 1, x, y + 8, 46); gl.addColorStop(0, 'rgba(255,200,90,.55)'); gl.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = gl; g.fillRect(x - 46, y - 38, 92, 92); ell(x, y + 8, 8, 10, pick(['#ffd27a', '#ff9d5c', '#ffe6a8'])); ln(x, y - 2, x, y + 2, '#2b1b0c', 4); } });
-  posts.forEach(([x, y]) => { ell(x + 8, y + 10, 13, 13, 'rgba(10,8,0,.4)'); ell(x, y, 12, 12, '#4a2f18'); ell(x - 2, y - 2, 6, 6, '#b48a58'); });
   // sombras de nuvens e raios de sol
   g.save(); g.filter = 'blur(70px)'; for (const [x, y, rx, ry] of [[500, 2900, 520, 260], [3600, 300, 480, 240], [1200, 150, 420, 200]]) ell(x, y, rx, ry, 'rgba(10,20,50,.26)', -.4);
   g.globalCompositeOperation = 'soft-light'; for (const [x, w] of [[500, 190], [1350, 110], [2250, 240]]) { poly([[x, -100], [x + w, -100], [x + w + 1900, H + 100], [x + 1900, H + 100]]); g.fillStyle = 'rgba(255,232,170,.5)'; g.fill(); } g.restore();
@@ -313,7 +314,7 @@ function draw(GRID) {
   await p.setContent('<canvas id="c"></canvas>'); const fs = require('fs');
   for (const GRID of [false, true]) {
   await p.evaluate(`(${draw})(${GRID})`);
-  for (const [f, q, w] of [[GRID ? 'grade.jpg' : 'limpo.jpg', .86, 4480], [GRID ? 'previa_grade.jpg' : 'previa7.jpg', .9, 1900]]) {
+  for (const [f, q, w] of [[GRID ? 'grade.jpg' : 'limpo.jpg', .86, 4480], [GRID ? 'previa_grade.jpg' : 'previa8.jpg', .9, 1900]]) {
     const u = await p.evaluate(([q, w]) => { const c = document.getElementById('c'), o = document.createElement('canvas'); o.width = w; o.height = w * c.height / c.width; o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); return o.toDataURL('image/jpeg', q); }, [q, w]);
     fs.writeFileSync(__dirname + '/' + f, Buffer.from(u.split(',')[1], 'base64'));
   }
