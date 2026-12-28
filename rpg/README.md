@@ -34,3 +34,10 @@ Comunidades e facções (`js/factions.js`): ficha com liderança, recursos, nece
 
 Acampamento (`js/camp.js`): perguntas sobre tamanho, localização, renda, água, propriedade ocupada, energia, veículos e defesa geram o mapa; estoque, moradores, construções, expedições e passagem dos dias. O povoado cresce em volta de uma construção antiga: casas de madeira, horta, cavalos, trilhas e um muro que acompanha o terreno (`js/campart.js`), pintados vistos de cima (`js/campaint.js`). Os anos do cenário definem o estágio: recente (<8), adaptado (8–19) e consolidado (20+).
 Imagens do Google Maps/Earth não são usadas: os termos do Google não permitem desenhar mapas a partir delas.
+
+## Oficina de histórias
+
+Primeira tela do app: ideias soltas, campanhas, one-shots e mesas (`js/story.js`, `story.css`).
+No artefato, os textos ficam no banco do próprio artefato, visíveis só para o dono; fora dele, no
+`localStorage` do navegador. "Salvar cópia" baixa tudo em JSON.
+

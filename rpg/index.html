@@ -3,10 +3,11 @@
 <head>
 <meta charset="utf-8">
 <title>Atlas — criação de mundos para RPG</title>
-<meta name="claude:search" content="Gerenciador de mundos para campanhas de RPG, com editor de mapas globais em hexágonos e mapas locais em grade. Os mapas têm aparência de cartografia desenhada à mão, em pergaminho. Pinte terrenos, desenhe rios e estradas, coloque símbolos, nomes e marcadores com anotações, e ligue um lugar do mapa do mundo a um mapa detalhado.">
+<meta name="claude:search" content="Oficina para escrever campanhas, one-shots e mesas de RPG, com cenas, personagens, lugares e segredos. Tem também um gerenciador de mundos, com editor de mapas globais em hexágonos e mapas locais em grade. Os mapas têm aparência de cartografia desenhada à mão, em pergaminho. Pinte terrenos, desenhe rios e estradas, coloque símbolos, nomes e marcadores com anotações, e ligue um lugar do mapa do mundo a um mapa detalhado.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="story.css">
 </head>
 <body>
 <header>
@@ -16,6 +17,7 @@
   <button id="scenarioBtn" title="Configurações do cenário">☢ Cenário</button>
   <button id="campBtn" title="Gerenciar o acampamento">⛺ Acampamento</button>
   <button id="worldNew">+ Campanha</button>
+  <button id="storyBtn" title="Campanhas, one-shots e mesas">✍ Histórias</button>
   <span class="grow"></span>
   <button id="undo" title="Desfazer (Ctrl+Z)">↶</button>
   <button id="redo" title="Refazer (Ctrl+Y)">↷</button>
@@ -25,6 +27,7 @@
   <input type="file" id="file" accept=".json,application/json" hidden>
 </header>
 <div id="home" hidden></div>
+<div id="story" hidden></div>
 <main>
   <aside id="left">
     <section>
@@ -61,6 +64,7 @@
 <script src="js/factions.js"></script>
 <script src="js/camp.js"></script>
 <script src="js/home.js"></script>
+<script src="js/story.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

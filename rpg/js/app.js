@@ -753,6 +753,7 @@
   canvas.addEventListener('contextmenu', e => e.preventDefault());
 
   addEventListener('keydown', e => {
+    if (!$('story').hidden) return;                       // escrevendo histórias: atalhos do mapa não valem
     if (/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || $('dialog').open || !$('home').hidden) return;
     const k = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); e.shiftKey ? travel('redo', 'undo') : travel('undo', 'redo'); }
@@ -832,6 +833,8 @@
 
   if (world) header();
   goHome();
+  $('storyBtn').onclick = () => Story.abrir();
+  Story.iniciar({ onMaps: () => { draw(); } });
   /* Redesenha quando a fonte manuscrita terminar de carregar. */
   document.fonts?.load('20px "IM Fell English"').then(() => { Render.invalidate(); draw(); }).catch(() => {});
 })();
