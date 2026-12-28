@@ -13,7 +13,7 @@ const Render = (() => {
     return [col * HW + HW / 2 + (row & 1 ? HW / 2 : 0), row * ROW + HH / 2];
   }
   function size(map) {
-    if (map.type === 'city') return [map.w, map.h];
+    if (map.type === 'city' || map.type === 'sat') return [map.w, map.h];
     if (map.type === 'local') return [map.w * S, map.h * S];
     return [map.w * HW + HW / 2, (map.h - 1) * ROW + HH];
   }
@@ -700,6 +700,11 @@ const Render = (() => {
     const [W, H] = size(map), local = map.type === 'local';
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+    if (map.type === 'sat') {                                // foto de satélite
+      if (photo(map).complete) ctx.drawImage(photo(map), 0, 0, W, H);
+      ctx.restore();
+      return;
+    }
     if (map.type === 'city') {                               // cidade real: desenho próprio
       City.terrain(ctx, map);
       ctx.fillStyle = paperGrain(ctx); ctx.fillRect(0, 0, W, H);
@@ -967,7 +972,15 @@ const Render = (() => {
   }
 
   /* Cidades são mapas grandes: marcas e nomes são ampliados para continuarem legíveis. */
-  const zoomOf = map => map.type === 'city' ? 1.6 : 1;
+  /* Na foto, marcas e nomes mantêm um tamanho legível em qualquer aproximação. */
+  let satZoom = 3;
+  const zoomOf = map => map.type === 'city' ? 1.6 : map.type === 'sat' ? satZoom : 1;
+  const photos = {};
+  let repaint = () => {};
+  const onPhoto = fn => { repaint = fn; };
+  function photo(map) {
+    return photos[map.src] ||= Object.assign(new Image(), { onload: () => repaint(), src: map.src });
+  }
 
   function objects(ctx, map, selected, live, factions = []) {
     const k = zoomOf(map);
@@ -1019,12 +1032,15 @@ const Render = (() => {
 
   function draw(ctx, map, { grid = false, selected = null, draft = false, live = null, factions } = {}) {
     const [w, h] = size(map);
-    ctx.drawImage(cached(map, grid, draft, live), 0, 0, w, h);
+    if (map.type === 'sat') {                                // sem imagem guardada, para não perder nitidez
+      satZoom = Math.min(8, Math.max(1, (devicePixelRatio || 1) / ctx.getTransform().a));
+      terrain(ctx, map);
+    } else ctx.drawImage(cached(map, grid, draft, live), 0, 0, w, h);
     objects(ctx, map, selected, live, factions);
   }
   /* Desenho direto, sem a imagem guardada (exportação). */
-  function full(ctx, map, options = {}) { terrain(ctx, map, options); objects(ctx, map, null, null, options.factions); }
+  function full(ctx, map, options = {}) { satZoom = 3; terrain(ctx, map, options); objects(ctx, map, null, null, options.factions); }
 
   const kit = { INK, STEP, hash, random, noise, contour, blob, line, disc, paper, text };
-  return { S, center, size, cellAt, neighbors, shift, zoomOf, draw, full, stamp, invalidate, kit };
+  return { S, center, size, cellAt, neighbors, shift, zoomOf, onPhoto, draw, full, stamp, invalidate, kit };
 })();

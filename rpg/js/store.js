@@ -16,7 +16,7 @@ const Store = (() => {
     return !!db && Array.isArray(db.worlds) && db.worlds.every(w =>
       typeof w.name === 'string' && Array.isArray(w.maps) && w.maps.every(m =>
         Number.isInteger(m.w) && Number.isInteger(m.h) && m.w > 0 && m.h > 0 &&
-        Array.isArray(m.objects) && Array.isArray(m.paths) && (m.type === 'city'
+        Array.isArray(m.objects) && Array.isArray(m.paths) && (m.type === 'sat' ? m.w <= 10000 && m.h <= 10000 && /^mapas\/[\w-]+\.jpg$/.test(m.src) : m.type === 'city'
           ? m.w <= 4000 && m.h <= 4000 && Array.isArray(m.city?.features) && m.city.features.every(f => Array.isArray(f.p))
           : !!TERRAIN[m.type] && m.w <= 200 && m.h <= 200 && typeof m.cells === 'string' && m.cells.length === m.w * m.h)));
   }

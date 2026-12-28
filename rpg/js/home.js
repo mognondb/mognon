@@ -47,7 +47,7 @@ const Home = (() => {
     box().scrollTop = 0;
   }
 
-  function show({ worlds, onOpen, onChoose }) {
+  function show({ worlds, onOpen, onChoose, onSatellite }) {
     const cards = SCENARIOS.map(s => el('button', {
       className: 'card', disabled: !s.ready, onclick: () => onChoose(s.id)
     }, el('span', { className: 'big', textContent: s.icon }), el('b', { textContent: s.name }),
@@ -57,6 +57,7 @@ const Home = (() => {
       el('span', { textContent: [SCENARIOS.find(s => s.id === w.setting)?.name || 'Mundo', w.scenario && `${w.scenario.years} anos depois`, `${w.maps.length} mapa${w.maps.length === 1 ? '' : 's'}`].filter(Boolean).join(' · ') })));
     screen(el('h1', { textContent: 'Atlas' }),
       el('button', { className: 'saved', onclick: () => Story.abrir() }, el('b', { textContent: '✍ Escrever histórias' }), el('span', { textContent: 'Campanhas, one-shots e mesas' })),
+      el('button', { className: 'saved', onclick: onSatellite }, el('b', { textContent: '🛰 Florianópolis vista de satélite' }), el('span', { textContent: 'Para anotar por cima' })),
       saved.length ? el('h2', { textContent: 'Continuar campanha' }) : null,
       saved.length ? el('div', { className: 'savedList' }, ...saved) : null,
       el('h2', { textContent: 'Nova campanha: escolha o cenário' }),

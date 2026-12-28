@@ -126,10 +126,10 @@
   function mapList() {
     $('mapList').replaceChildren(...world.maps.map(m => el('li', {}, el('button', {
       className: m === map ? 'on' : '', onclick: () => open(m.id), title: m.name
-    }, el('span', { className: 'tag', textContent: { global: '⬢', local: '▦', city: '☢' }[m.type] }), m.name))));
+    }, el('span', { className: 'tag', textContent: { global: '⬢', local: '▦', city: '☢', sat: '🛰' }[m.type] }), m.name))));
   }
   function toolbar() {
-    const usable = TOOLS.filter(([id]) => (map?.type !== 'city' && !map?.scene) || (id !== 'brush' && id !== 'fill'));
+    const usable = TOOLS.filter(([id]) => (map?.type !== 'city' && map?.type !== 'sat' && !map?.scene) || (id !== 'brush' && id !== 'fill'));
     if (!usable.some(([id]) => id === ui.tool)) ui.tool = 'pan';
     if (map && !pathTypes().includes(ui.path)) ui.path = pathTypes()[0];
     $('tools').replaceChildren(...usable.map(([id, name]) => el('button', {
@@ -165,7 +165,7 @@
     }
     box.append(el('p', { className: 'hint', textContent: HINTS[ui.tool] }));
   }
-  const pathTypes = () => Object.keys(PATHS).filter(k => k === 'territory' || (map?.type === 'city' ? PATHS[k].city : !PATHS[k].city))
+  const pathTypes = () => Object.keys(PATHS).filter(k => k === 'territory' || (map?.type === 'city' || map?.type === 'sat' ? PATHS[k].city : !PATHS[k].city))
     .sort((a, b) => (a === 'territory') - (b === 'territory'));
   const territoryOwner = () => world.factions.some(f => f.id === ui.faction) ? ui.faction : world.factions[0]?.id;
   function setTool(id) { ui.tool = id; ui.baseFor = null; toolbar(); }
@@ -226,6 +226,14 @@
     name.onchange = () => { map.name = name.value.trim() || map.name; name.value = map.name; mapList(); persist(); };
     if (map.type === 'city') {
       box.append(el('div', { className: 'form' }, name, ...cityControls(),
+        el('button', { className: 'danger', textContent: 'Excluir mapa', onclick: deleteMap })));
+      Factions.list(context);
+      placeList(box);
+      return;
+    }
+    if (map.type === 'sat') {
+      box.append(el('div', { className: 'form' }, name,
+        el('p', { className: 'hint', textContent: 'Foto de satélite. Use Marcador, Nome, Símbolo e Traçar para anotar por cima.' }),
         el('button', { className: 'danger', textContent: 'Excluir mapa', onclick: deleteMap })));
       Factions.list(context);
       placeList(box);
@@ -314,8 +322,22 @@
     if (!map) status('Esta campanha ainda não tem mapas. Use "+ Novo mapa" ou "Cidade real".');
   }
 
+  /* ---------- mapa de satélite ---------- */
+  function openSatellite() {
+    let w = db.worlds.find(x => x.maps.some(m => m.type === 'sat'));
+    if (!w) {
+      w = world || Store.newWorld('Florianópolis');
+      if (!db.worlds.includes(w)) db.worlds.push(w);
+      const m = Store.newMap('Florianópolis (satélite)', 'global', 1, 1);
+      Object.assign(m, { type: 'sat', w: 3496, h: 6706, cells: '', src: 'mapas/floripa-satelite.jpg' });
+      w.maps.push(m);
+    }
+    w.currentMap = w.maps.find(m => m.type === 'sat').id;
+    openWorld(w);
+  }
+
   /* ---------- tela inicial e cenário ---------- */
-  const goHome = () => Home.show({ worlds: db.worlds, onOpen: openWorld, onChoose: newCampaign });
+  const goHome = () => Home.show({ worlds: db.worlds, onOpen: openWorld, onChoose: newCampaign, onSatellite: openSatellite });
   const stateOf = s => ({ years: s.years, ruin: s.ruin, green: s.green, flood: s.flood });
 
   function newCampaign(setting) {
@@ -785,12 +807,13 @@
 
   $('png').onclick = () => {
     const [w, h] = Render.size(map);
-    const k = Math.min(2, 8000 / Math.max(w, h));
+    const foto = map.type === 'sat';
+    const k = foto ? 1 : Math.min(2, 8000 / Math.max(w, h));
     const c = el('canvas', { width: Math.ceil(w * k), height: Math.ceil(h * k) });
     const g = c.getContext('2d');
     g.scale(k, k);
     Render.full(g, map, { grid: ui.grid, factions: world.factions });
-    c.toBlob(b => b && download(`${slug(map.name)}.png`, b), 'image/png');
+    c.toBlob(b => b && download(`${slug(map.name)}.${foto ? 'jpg' : 'png'}`, b), foto ? 'image/jpeg' : 'image/png', 0.9);
   };
   $('backup').onclick = () => { flush(); download('atlas-mundos.json', new Blob([JSON.stringify(db)], { type: 'application/json' })); };
   $('restore').onclick = () => $('file').click();
@@ -831,6 +854,7 @@
     if (canvas.clientWidth !== lastWidth) { lastWidth = canvas.clientWidth; fit(); } else draw();
   }).observe(canvas);
 
+  Render.onPhoto(draw);
   if (world) header();
   goHome();
   $('storyBtn').onclick = () => Story.abrir();
