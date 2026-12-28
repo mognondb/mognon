@@ -346,6 +346,17 @@
     }
     for (const o of sat.objects) if (o.kind === 'pin' && o.text === 'Naufragados') o.text = 'A Comuna';   // nome novo
     if (!sat.sea) { sat.sea = true; sat.src = 'mapas/floripa-30anos.jpg'; }     // o mar subiu
+    if (!sat.options) {                                   // lugares possíveis para A Comuna
+      sat.options = true;
+      /* o ponto no litoral foi descartado */
+      sat.objects = sat.objects.filter(o => !(o.kind === 'pin' && o.text === 'A Comuna' && o.x === 782 && o.y === 6210));
+      sat.paths = sat.paths.filter(q => !(q.type === 'route' && q.pts.at(-1)?.[0] === 782 && q.pts.at(-1)?.[1] === 6210));
+      sat.objects.push(
+        { id: Store.uid(), kind: 'pin', x: 2018, y: 1804, text: '1 · Vale do norte', notes: 'Cerca de 40 m de altura. Bem plano, longe de construções. A água do mar alto chega a 700 m.' },
+        { id: Store.uid(), kind: 'pin', x: 1562, y: 2188, text: '2 · Morros de Ratones', notes: 'Cerca de 200 m. Escondido e longe do mar, mas com pouco terreno plano.' },
+        { id: Store.uid(), kind: 'pin', x: 1490, y: 3676, text: '3 · Maciço da Costeira', notes: 'Cerca de 190 m. O mais longe de construções. Cidade em ruínas dos dois lados do morro.' },
+        { id: Store.uid(), kind: 'pin', x: 962, y: 5140, text: '4 · Sertão do Peri', notes: 'Cerca de 120 m. O mais plano, bom para plantar. Há construções antigas e estrada perto.' });
+    }
     w.currentMap = w.maps.find(m => m.type === 'sat').id;
     openWorld(w);
   }
