@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>O Que Resta — Mesa</title>
-<meta name="claude:search" content="Mesa de jogo do RPG O Que Resta. Cada jogador cria e usa a própria ficha e rola os dados; o mestre acompanha todas as fichas, as provisões e a comunidade.">
+<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Source+Sans+3:wght@400;600&family=Special+Elite&display=swap">
 <style>
@@ -28,7 +28,7 @@ button.primary{background:var(--accent);border-color:var(--accent);color:#fff;fo
 button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 button:disabled{opacity:.45;cursor:default}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-input[type=text],textarea,select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0}
+input[type=text],input[type=password],textarea,select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:0}
 textarea{resize:vertical;min-height:60px}
 label.f{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--muted)} label.f>*{color:var(--ink);font-size:15px}
 .track{display:flex;align-items:center;gap:8px} .track b{width:86px;font-weight:600}
@@ -83,6 +83,7 @@ label.f{font:13px "Special Elite",monospace} label.f>input,label.f>textarea,labe
   <span class="stamp">AINDA VIVO</span>
   <span class="muted" id="who"></span>
   <button id="switch" hidden></button>
+  <button id="sair" hidden>Sair</button>
 </header>
 <main id="main"><p class="muted" id="loading">Abrindo a mesa…</p></main>
 
@@ -135,7 +136,7 @@ async function despejar(caminho) {
     aviso("");
   } catch (e) {
     if (e && e.code === "unavailable") { f.pend = { ...dados, ...f.pend }; f.criar = criar || f.criar; aviso("Sem conexão. Tentando salvar de novo…"); setTimeout(() => despejar(caminho), 1500); }
-    else aviso("Não foi possível salvar. Peça ao mestre para conferir se o seu convite é de Editor.");
+    else aviso("Não foi possível salvar. Recarregue a página e tente de novo.");
   }
   f.ocupado = false;
   if (Object.keys(f.pend).length) { clearTimeout(f.timer); f.timer = setTimeout(() => despejar(caminho), 300); }
@@ -438,7 +439,7 @@ function montarMestre() {
     pintar() {
       atualiza.forEach(a => a());
       const lista = Object.entries(fichas).sort((a, b) => (a[1].usuario || "").localeCompare(b[1].usuario || ""));
-      jogadores.replaceChildren(...(lista.length ? lista.map(([id, f]) => cartao(id, f)) : [el("div", { class: "card muted" }, "Nenhuma ficha ainda. Convide os jogadores pelo menu Compartilhar, como Editor, e peça para abrirem o link.")]));
+      jogadores.replaceChildren(...(lista.length ? lista.map(([id, f]) => cartao(id, f)) : [el("div", { class: "card muted" }, "Nenhuma ficha ainda. Mande aos jogadores o endereço desta página e o código da mesa.")]));
       if (fichaAberta) { if (fichas[fichaAberta.id]) fichaAberta.aplicar(fichas[fichaAberta.id]); else { fichaAberta = null; detalhe.replaceChildren(); } }
     }
   };
@@ -454,16 +455,105 @@ function desenhar() {
   painelMestre.pintar();
 }
 
+/* ---------- conta e banco (Supabase, o mesmo projeto do caderno) ---------- */
+const SUPABASE_URL = "https://yiijoqesiadcuoqmyogf.supabase.co";
+const SUPABASE_CHAVE = "sb_publishable_C7gWfaR3_bFOe06KhJeAOA_bE3AY-MB";   // chave pública
+const SESSAO = "oqueresta-sessao";
+const lerSessao = () => { try { return JSON.parse(localStorage.getItem(SESSAO)); } catch (e) { return null; } };
+function sair() { try { localStorage.removeItem(SESSAO); } catch (e) {} location.reload(); }
+
+async function chamar(funcao, corpo) {
+  let r;
+  try {
+    r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${funcao}`, { method: "POST", body: JSON.stringify(corpo),
+      headers: { apikey: SUPABASE_CHAVE, Authorization: "Bearer " + SUPABASE_CHAVE, "Content-Type": "application/json" } });
+  } catch (e) { throw { code: "unavailable" }; }
+  if (!r.ok) throw { code: r.status >= 500 ? "unavailable" : "failed", status: r.status };
+  const d = await r.json();
+  if (d?.erro === "sessao") sair();
+  return d;
+}
+
+/* consulta o banco a cada poucos segundos e avisa só o que mudou */
+function banco(token) {
+  const ouvintes = [];
+  let escritas = 0, pendentes = 0, timer = 0, lendo = false;
+  const foto = d => ({ exists: d !== undefined, data: () => d, metadata: { fromCache: false } });
+  async function ler() {
+    clearTimeout(timer);
+    if (!lendo && !pendentes && !document.hidden) {
+      lendo = true;
+      const antes = escritas;
+      try {
+        const r = await chamar("rpg_ler", { p_token: token });
+        if (r.erro) throw r;
+        if (antes === escritas) for (const o of ouvintes) {        // leitura mais velha que uma gravação é descartada
+          const valor = o.pegar(r.docs), marca = JSON.stringify(valor ?? null);
+          if (marca !== o.marca) { o.marca = marca; o.fn(valor); }
+        }
+        if ($("aviso")?.textContent.startsWith("Sem conexão")) aviso("");
+      } catch (e) {
+        if (e.code === "unavailable") aviso("Sem conexão com a mesa. Tentando de novo…");
+        else ouvintes[0]?.erro();
+      }
+      lendo = false;
+    }
+    timer = setTimeout(ler, 3500);
+  }
+  const ouvir = (pegar, fn, erro) => { ouvintes.push({ pegar, fn, erro }); clearTimeout(timer); timer = setTimeout(ler, 0); };
+  async function escrever(funcao, corpo) {
+    escritas++; pendentes++;
+    try { const r = await chamar(funcao, { p_token: token, ...corpo }); if (r.erro) throw { code: r.erro }; }
+    finally { pendentes--; escritas++; }
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) ler(); });
+  return {
+    doc: caminho => ({
+      set: d => escrever("rpg_gravar", { p_caminho: caminho, p_data: d, p_juntar: false }),
+      update: d => escrever("rpg_gravar", { p_caminho: caminho, p_data: d, p_juntar: true }),
+      delete: () => escrever("rpg_apagar", { p_caminho: caminho }),
+      onSnapshot: (fn, erro) => ouvir(docs => docs[caminho], d => fn(foto(d)), erro)
+    }),
+    collection: nome => ({
+      onSnapshot: (fn, erro) => ouvir(docs => Object.entries(docs).filter(([k]) => k.startsWith(nome + "/")),
+        l => fn({ docs: l.map(([k, d]) => ({ id: k.slice(nome.length + 1), data: () => d })), metadata: { fromCache: false } }), erro)
+    })
+  };
+}
+
+function telaLogin() {
+  let criando = false;
+  const campo = (rotulo, tipo, auto) => { const i = el("input", { type: tipo, autocomplete: auto, maxLength: 72 }); return { i, node: el("label", { class: "f" }, rotulo, i) }; };
+  const nome = campo("Nome de jogador", "text", "username"), senha = campo("Senha", "password", "current-password"), codigo = campo("Código da mesa (o mestre passa)", "text", "off");
+  const msg = el("div", { class: "alert", role: "status", hidden: true });
+  const enviar = el("button", { type: "submit", class: "primary" }), trocar = el("button", { type: "button" });
+  const titulo = el("h2", {});
+  const pintar = () => { titulo.textContent = criando ? "Criar conta" : "Entrar na mesa"; enviar.textContent = criando ? "Criar e entrar" : "Entrar";
+    trocar.textContent = criando ? "Já tenho conta" : "É a primeira vez"; codigo.node.hidden = !criando; msg.hidden = true; };
+  trocar.addEventListener("click", () => { criando = !criando; pintar(); });
+  const form = el("form", { class: "card" }, titulo, nome.node, senha.node, codigo.node, msg, enviar, trocar);
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault(); enviar.disabled = true; msg.hidden = true;
+    let r;
+    try { r = await chamar("rpg_entrar", { p_nome: nome.i.value, p_senha: senha.i.value, p_codigo: criando ? codigo.i.value.trim() : null }); }
+    catch (e) { r = { erro: e.status === 404 ? "O banco da mesa ainda não foi criado." : "Não foi possível conectar. Tente de novo." }; }
+    enviar.disabled = false;
+    if (r.erro) { msg.textContent = r.erro; msg.hidden = false; return; }
+    try { localStorage.setItem(SESSAO, JSON.stringify(r)); } catch (e) { msg.textContent = "Este navegador não deixa guardar o login."; msg.hidden = false; return; }
+    location.reload();
+  });
+  pintar();
+  $("main").replaceChildren(form);
+}
+
 /* ---------- início ---------- */
 function falha(msg) { $("main").replaceChildren(el("div", { class: "card" }, el("h2", {}, "A mesa não abriu"), el("p", {}, msg))); }
 async function iniciar() {
-  let user = null;
-  try { [db, user] = await Promise.all([window.claude?.use("db"), window.claude?.use("user")]); } catch (e) { db = null; }
-  uid = user ? await user.id() : null;
-  if (!db || !uid) return falha("Entre com a sua conta no claude.ai e abra o link que o mestre enviou.");
-  dono = await user.isOwner();
-  if (!dono && (await user.can("data.write")) === false) return falha("Sua conta consegue ver, mas não salvar. Peça ao mestre para convidar você como Editor no menu Compartilhar.");
+  const sessao = lerSessao();
+  if (!sessao) return telaLogin();
+  uid = sessao.id; dono = !!sessao.mestre; db = banco(sessao.token);
   modo = dono ? "mestre" : "jogador";
+  $("sair").hidden = false; $("sair").addEventListener("click", sair);
 
   const lento = setTimeout(() => aviso("A mesa está demorando a responder…"), 10000);
   const erro = () => { clearTimeout(lento); falha("Não foi possível ler os dados da mesa. Recarregue a página."); };
@@ -471,7 +561,9 @@ async function iniciar() {
   db.doc("fichas/" + uid).onSnapshot(s => {
     chegou(s);
     if (s.exists) { minha = comPendentes("fichas/" + uid, s.data()); if (!dono) fichas[uid] = minha; }
-    else if (!s.metadata.fromCache && !filas["fichas/" + uid]?.ocupado && !Object.keys(filas["fichas/" + uid]?.pend || {}).length) { minha = null; painel = null; }
+    else if (!dono && !filas["fichas/" + uid]?.ocupado && !Object.keys(filas["fichas/" + uid]?.pend || {}).length) {
+      painel = null; minha = novaFicha(lerSessao().nome); fichas[uid] = minha; gravar("fichas/" + uid, minha, true);   // primeira vez: a ficha nasce com a conta
+    } else if (dono && !minha) minha = null;
     desenhar();
   }, erro);
   db.doc("mesa/estado").onSnapshot(s => { if (s.exists) estado = comPendentes("mesa/estado", s.data()); desenhar(); }, erro);
