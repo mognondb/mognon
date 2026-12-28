@@ -47,10 +47,16 @@ td { border-bottom: 1px solid #cdc3ad; padding: 5px 8px; vertical-align: top; }
 .index td { padding: .6px 8px; } .index th { padding: 1.5px 8px; }
 .tar td:first-child { width: 150px; } .tar ul { list-style: none; padding: 0; margin: 0; } .tar li { margin: 0 0 1px; padding-left: 15px; text-indent: -15px; }
 .tar li::before { content: '\25A2  '; } .tar small { display: block; font-size: 8.4pt; color: var(--muted); line-height: 1.25; margin-top: 2px; }
+.vila .field { height: 24px; margin: 0; }
+.vila h3 { margin: 7px 0 2px; font-size: 10.5pt; display: flex; } .vila h3 span { margin-left: auto; margin-right: 190px; font: 8pt 'Elite', monospace; color: var(--muted); text-transform: none; letter-spacing: 0; }
+.vf { margin: 0; table-layout: fixed; font-size: 8.8pt; } .vf th { padding: 1px 4px; font-size: 7.6pt; } .vf th:first-child { width: 46%; } .vf td { border: 1px solid #b9ae98; padding: 1px 4px; height: 24px; vertical-align: middle; line-height: 1.15; }
+.vf td b { display: block; font: 600 8.6pt 'Sans', sans-serif; } .vf small { display: block; font-size: 6.8pt; color: var(--muted); white-space: nowrap; overflow: hidden; } .vf td.n { text-align: center; color: var(--red); padding: 1px; }
+.parar { font: 8pt 'Elite', monospace; color: var(--muted); margin: 1px 0 0; } .leg { font-size: 7.8pt; color: var(--muted); margin: 3px 0 0; }
+.index { font-size: 9.2pt; margin: 2px 0 0; line-height: 1.3; } .index td, .index th { padding-top: 0; padding-bottom: 0; }
 </style></head><body>
 
 <div class="capa"><h1>O Que Resta</h1><span class="carimbo">AINDA VIVO</span></div>
-<div class="sub">RPG narrativo de sobrevivência e terror depois do fim do mundo · versão 0.19, ainda não testada em mesa</div>
+<div class="sub">RPG narrativo de sobrevivência e terror depois do fim do mundo · versão 0.20, ainda não testada em mesa</div>
 
 <p>O mundo acabou há anos. Os mortos ainda andam, mas já não são a maior pergunta. A pergunta é: <b>o que as pessoas fazem umas com as outras para continuar vivas, e o que isso faz com elas?</b></p>
 
@@ -93,8 +99,9 @@ td { border-bottom: 1px solid #cdc3ad; padding: 5px 8px; vertical-align: top; }
 <tr><th colspan="2">Parte 3 · A campanha</th></tr>
 <tr><td>13. A expedição</td><td>p. 22</td></tr>
 <tr><td>14. A volta e a virada</td><td>p. 23</td></tr>
-<tr><td>15. Guia do Narrador</td><td>p. 24</td></tr>
-<tr><td>Exemplo, resumo e fichas</td><td>p. 25 a 28</td></tr>
+<tr><td>15. Os estoques do vilarejo</td><td>p. 24</td></tr>
+<tr><td>16. Guia do Narrador</td><td>p. 25</td></tr>
+<tr><td>Exemplo, resumo e fichas</td><td>p. 26 a 31</td></tr>
 </table>
 
 <section>
@@ -585,6 +592,7 @@ td { border-bottom: 1px solid #cdc3ad; padding: 5px 8px; vertical-align: top; }
 <li>Role o Combustível, se houver gerador. Cada vizinho dá um passo em direção ao que precisa.</li>
 <li>Escolham a próxima obra, se quiserem, e sorteiem as necessidades. Recomeça o ciclo.</li>
 </ol></div>
+<p>Para acompanhar o que o vilarejo gasta e o que vai faltar, há os <b>estoques</b> (15), opcionais.</p>
 <p>Fora das obras, uma força só <b>sobe</b> com um grande feito em jogo, como uma aliança.</p>
 <h3>Quando a comunidade age</h3>
 <p>Para negociar, resistir a um ataque ou atravessar um inverno, role <b>tantos dados quanto a força usada</b>. +1 se os personagens prepararam o terreno. -1 se o adversário tem essa força 2 pontos ou mais acima. Os resultados são os de sempre: 6, 4-5, 1-3.</p>
@@ -598,8 +606,43 @@ td { border-bottom: 1px solid #cdc3ad; padding: 5px 8px; vertical-align: top; }
 <tr><td>Os da Ponte</td><td>2</td><td>0</td><td>3</td><td>2</td><td>comida</td><td>já comeram o que não se come</td></tr>
 </table>
 </section>
+<section class="c7">
+<h2>15. Os estoques do vilarejo</h2>
+<div class="liga">Parte 3 · A campanha · opcional · usa a ficha de vilarejo, no fim do livro</div>
+<p>Cozinha, água, enfermaria, lavoura: cada setor gasta coisas para continuar de pé. A ficha de vilarejo mostra, antes que seja tarde, o que vai faltar. <b>O que falta é a próxima aventura.</b> Quem cuida dela é o Narrador, à vista de todos.</p>
+<h3>Para começar</h3>
+<div class="key"><ol>
+<li>Circulem a coluna do nível do vilarejo: <b>P</b>, <b>M</b> ou <b>G</b>. É quanto cada item gasta por virada.</li>
+<li>Para o que é <b>consumido</b>, o estoque inicial é 1d6+1 vezes o gasto. Role linha por linha, para nada acabar tudo junto.</li>
+<li>Para as <b>ferramentas</b> (&#9874;), o número é quantas o setor precisa ter. Comecem com uma a mais.</li>
+</ol></div>
+<h3>A cada virada</h3>
+<ul>
+<li>Tire o gasto de cada item e anote o que sobrou na coluna seguinte.</li>
+<li>Para cada linha de ferramenta, role 1d6: com <b>1 ou 2</b>, uma quebra ou some.</li>
+<li>Se quiserem, role um imprevisto.</li>
+</ul>
+<table>
+<tr><th>d8</th><th>Imprevisto (perde 1)</th><th>d8</th><th>Imprevisto (perde 1)</th></tr>
+<tr><td>1</td><td>Ratos no depósito</td><td>5</td><td>Sumiu coisa sem explicação</td></tr>
+<tr><td>2</td><td>Um galão furado vazou a noite toda</td><td>6</td><td>Uma ferramenta quebrou no meio do serviço</td></tr>
+<tr><td>3</td><td>A chuva entrou no armazém e estragou parte</td><td>7</td><td>Uma família de fora pediu ajuda e recebeu</td></tr>
+<tr><td>4</td><td>Alguém adoeceu e gastou mais que o previsto</td><td>8</td><td>Fogo pequeno, apagado a tempo</td></tr>
+</table>
+<h3>Ler a ficha</h3>
+<table>
+<tr><th>Estado</th><th>Consumido</th><th>Ferramenta</th></tr>
+<tr><td><b>Bem</b></td><td>Dá para duas viradas ou mais</td><td>Tem o que precisa</td></tr>
+<tr><td><b>No limite</b></td><td>Menos que duas viradas</td><td>Menos do que precisa</td></tr>
+<tr><td><b>Em falta</b></td><td>Zerou</td><td>Menos da metade</td></tr>
+</table>
+<p>Um setor com algo em falta <b>para</b>, e acontece o que a ficha diz em "se parar".</p>
+<h3>Da falta à aventura</h3>
+<p>Usando os estoques, as <b>necessidades</b> não são sorteadas: os jogadores escolhem 1, 2 ou 3, conforme o nível, entre o que está em falta ou no limite. O que não voltar custa 1 de força, como sempre (14). O que voltar enche o estoque com o gasto de 1d3+1 viradas; ferramentas, 1d3 unidades.</p>
+<div class="ex"><p>Naufragados zera os remédios. Joana avisa que o filho de um pescador está com febre. Há uma farmácia na cidade, e a ponte no caminho.</p></div>
+</section>
 <section>
-<h2>15. Guia do Narrador</h2>
+<h2>16. Guia do Narrador</h2>
 <div class="liga">Parte 3 · A campanha</div>
 <p>Na criação, o seu trabalho é perguntar. Na campanha, é cobrar o que os jogadores inventaram: a regra deles, o segredo deles, a gente deles.</p>
 <h3>Conduzindo</h3>
@@ -674,5 +717,71 @@ td { border-bottom: 1px solid #cdc3ad; padding: 5px 8px; vertical-align: top; }
 <h3>Dados de provisão da expedição</h3>
 <div class="field"><b>Água</b> <i>d4 · d6 · d8 · d10 · d12</i></div>
 <div class="field"><b>Comida</b> <i>d4 · d6 · d8 · d10 · d12</i></div>
+</section>
+<section class="vila">
+<h2>Ficha de vilarejo · 1</h2>
+<div class="field"><b>Vilarejo</b></div>
+<p class="leg">P · M · G: gasto por virada &nbsp; &#9874; ferramenta (precisa ter; 1-2 no d6 quebra uma) &nbsp; nas colunas em branco, o que sobrou</p>
+<h3>Cozinha <span>quem cuida:</span></h3>
+<table class="vf"><tr><th>Item · onde conseguir</th><th>P</th><th>M</th><th>G</th><th>Início</th><th></th><th></th><th></th><th></th><th></th></tr>
+<tr><td><b>Comida (sacos)</b><small>Caça, pesca, troca com vizinhos, um depósito esquecido.</small></td><td class="n">4</td><td class="n">10</td><td class="n">25</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td><b>Sal</b><small>Ferver água do mar, um mercado antigo, comerciantes.</small></td><td class="n">1</td><td class="n">2</td><td class="n">4</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td><b>Lenha ou gás (cargas)</b><small>Cortar na mata, casas abandonadas.</small></td><td class="n">3</td><td class="n">6</td><td class="n">12</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td><b>&#9874; Panelas e facas</b><small>Cozinhas de casas e restaurantes.</small></td><td class="n">3</td><td class="n">6</td><td class="n">12</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+<p class="parar">Se parar: Ninguém come direito. Começam as brigas por comida.</p>
+<h3>Água <span>quem cuida:</span></h3>
+<table class="vf"><tr><th>Item · onde conseguir</th><th>P</th><th>M</th><th>G</th><th>Início</th><th></th><th></th><th></th><th></th><th></th></tr>
+<tr><td><b>Filtros ou cloro</b><small>Loja de piscina, estação de tratamento.</small></td><td class="n">1</td><td class="n">2</td><td class="n">4</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td><b>&#9874; Galões e baldes</b><small>Depósitos, postos, obras.</small></td><td class="n">6</td><td class="n">15</td><td class="n">30</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+<p class="parar">Se parar: Bebem água suja. A doença aparece em poucos dias.</p>
+<h3>Enfermaria <span>quem cuida:</span></h3>
+<table class="vf"><tr><th>Item · onde conseguir</th><th>P</th><th>M</th><th>G</th><th>Início</th><th></th><th></th><th></th><th></th><th></th></tr>
+<tr><td><b>Remédios</b><small>Farmácias, hospital da cidade, quem guarda escondido.</small></td><td class="n">1</td><td class="n">3</td><td class="n">6</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td><b>Ataduras e panos limpos</b><small>Postos de saúde, lençóis fervidos.</small></td><td class="n">2</td><td class="n">4</td><td class="n">10</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td><b>Álcool ou desinfetante</b><small>Destilar, mercados, oficinas.</small></td><td class="n">1</td><td class="n">2</td><td class="n">4</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td><b>&#9874; Instrumentos</b><small>Consultório de dentista, veterinária.</small></td><td class="n">1</td><td class="n">2</td><td class="n">4</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+<p class="parar">Se parar: Ferimento pequeno vira morte.</p>
+<h3>Lavoura <span>quem cuida:</span></h3>
+<table class="vf"><tr><th>Item · onde conseguir</th><th>P</th><th>M</th><th>G</th><th>Início</th><th></th><th></th><th></th><th></th><th></th></tr>
+<tr><td><b>Sementes</b><small>Guardar da colheita, agropecuária, outra comunidade.</small></td><td class="n">1</td><td class="n">2</td><td class="n">5</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td><b>Adubo</b><small>Esterco dos animais, restos, algas.</small></td><td class="n">2</td><td class="n">4</td><td class="n">10</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td><b>&#9874; Enxadas e pás</b><small>Sítios, lojas de construção.</small></td><td class="n">4</td><td class="n">10</td><td class="n">25</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+<p class="parar">Se parar: A próxima colheita não vem.</p>
+</section>
+<section class="vila">
+<h2>Ficha de vilarejo · 2</h2>
+<div class="field"><b>Vilarejo</b></div>
+<p class="leg">P · M · G: gasto por virada &nbsp; &#9874; ferramenta (precisa ter; 1-2 no d6 quebra uma) &nbsp; nas colunas em branco, o que sobrou</p>
+<h3>Armazém de ferramentas <span>quem cuida:</span></h3>
+<table class="vf"><tr><th>Item · onde conseguir</th><th>P</th><th>M</th><th>G</th><th>Início</th><th></th><th></th><th></th><th></th><th></th></tr>
+<tr><td><b>Pregos e arame</b><small>Desmontar construções, ferragens.</small></td><td class="n">2</td><td class="n">4</td><td class="n">8</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td><b>Óleo e graxa</b><small>Carros abandonados, oficinas.</small></td><td class="n">1</td><td class="n">2</td><td class="n">3</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td><b>&#9874; Martelos e serrotes</b><small>Garagens, obras paradas.</small></td><td class="n">3</td><td class="n">6</td><td class="n">12</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+<p class="parar">Se parar: Nada se conserta: o que quebra fica quebrado.</p>
+<h3>Energia <span>quem cuida:</span></h3>
+<table class="vf"><tr><th>Item · onde conseguir</th><th>P</th><th>M</th><th>G</th><th>Início</th><th></th><th></th><th></th><th></th><th></th></tr>
+<tr><td><b>Diesel (galões)</b><small>Postos, barcos encalhados, tratores.</small></td><td class="n">2</td><td class="n">4</td><td class="n">8</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td><b>&#9874; Peças do gerador</b><small>Outro gerador, oficina náutica.</small></td><td class="n">1</td><td class="n">2</td><td class="n">3</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+<p class="parar">Se parar: O frio para. O que estava guardado estraga.</p>
+<h3>Defesa <span>quem cuida:</span></h3>
+<table class="vf"><tr><th>Item · onde conseguir</th><th>P</th><th>M</th><th>G</th><th>Início</th><th></th><th></th><th></th><th></th><th></th></tr>
+<tr><td><b>Munição e flechas</b><small>Delegacia, caçadores, fazer à mão.</small></td><td class="n">1</td><td class="n">3</td><td class="n">6</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td><b>&#9874; Lanças e lâminas</b><small>Forjar, casas, lojas de pesca.</small></td><td class="n">6</td><td class="n">16</td><td class="n">40</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+<p class="parar">Se parar: O muro fica sem quem o segure.</p>
+<h3>Outro setor: <span>quem cuida:</span></h3>
+<table class="vf"><tr><th>Item · onde conseguir</th><th>P</th><th>M</th><th>G</th><th></th><th></th><th></th><th></th><th></th><th></th></tr>
+<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+<tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+</table>
+<p class="parar">Se parar:</p>
+<h3>O que aconteceu</h3><div class="field"></div><div class="field"></div><div class="field"></div><div class="field"></div>
 </section>
 </body></html>
