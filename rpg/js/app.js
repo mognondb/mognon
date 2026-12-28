@@ -336,10 +336,11 @@
     if (!sat.seeded) {                                     // a comunidade dos protagonistas, uma vez só
       sat.seeded = true;
       sat.objects.push(
-        { id: Store.uid(), kind: 'pin', x: 782, y: 6210, text: 'Naufragados', notes: 'A comunidade dos protagonistas. Cerca de 20 pessoas em volta de um antigo restaurante de praia e das casas de pescador. Só se chega por trilha no mato ou pelo mar.' },
+        { id: Store.uid(), kind: 'pin', x: 782, y: 6210, text: 'A Comuna', notes: 'A comunidade dos protagonistas. Cerca de 20 pessoas em volta de um antigo restaurante de praia e das casas de pescador. Só se chega por trilha no mato ou pelo mar.' },
         { id: Store.uid(), kind: 'pin', x: 802, y: 5991, text: 'Caieira da Barra do Sul', notes: 'Vizinhos com quem se troca. A estrada acaba aqui e começa a trilha.' });
       sat.paths.push({ id: Store.uid(), type: 'route', pts: [[802, 5991], [808, 6024], [797, 6064], [792, 6111], [788, 6151], [782, 6191], [782, 6210]] });
     }
+    for (const o of sat.objects) if (o.kind === 'pin' && o.text === 'Naufragados') o.text = 'A Comuna';   // nome novo
     w.currentMap = w.maps.find(m => m.type === 'sat').id;
     openWorld(w);
   }
