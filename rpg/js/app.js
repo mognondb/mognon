@@ -361,6 +361,14 @@
       sat.costa = true;
       sat.objects.push({ id: Store.uid(), kind: 'pin', x: 1964, y: 2406, text: 'A Comuna (Costa da Lagoa)', notes: 'Margem oeste da Lagoa da Conceição, ao pé do morro. Casas na encosta, canoas escondidas na beira. Peixe, siri e camarão na lagoa; água doce nos riachos do morro. Sem estrada: só trilha ou barco.' });
     }
+    if (!sat.chosen) {                                      // lugar escolhido: Praia do Saquinho
+      sat.chosen = true;
+      const velhos = ['782,6210', '2018,1804', '1562,2188', '1490,3676', '962,5140', '1964,2406'];
+      sat.objects = sat.objects.filter(o => !(o.kind === 'pin' && velhos.includes(`${o.x},${o.y}`)));
+      sat.paths = sat.paths.filter(q => !(q.type === 'route' && q.pts.at(-1)?.join() === '782,6210'));
+      sat.objects = sat.objects.filter(o => !(o.kind === 'pin' && o.text === 'Caieira da Barra do Sul' && o.y > 5500));
+      sat.objects.push({ id: Store.uid(), kind: 'pin', x: 2190, y: 2078, text: 'A Comuna', notes: 'Praia do Saquinho, na Costa da Lagoa, ao pé do morro, junto à ruína do Castelinho. Sem estrada: só barco ou trilha. Com o mar alto, a praia e o trapiche somem e as casas sobem a encosta. Lagoa salgada para peixe; água doce do morro.' });
+    }
     w.currentMap = w.maps.find(m => m.type === 'sat').id;
     openWorld(w);
   }
