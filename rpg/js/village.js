@@ -45,7 +45,7 @@ const Village = ({ el, btn, campo, apagar, data, salvar, remover, uid, render, i
   const novaVila = t => ({ nome: '', tamanho: t, pessoas: '', periodo: 'semana', historia: '', passados: 0, diario: [],
     setores: SETORES.map(([nome, parar, itens]) => ({ id: uid(), nome, parar, quem: '', itens: itens.map(i => item(i, t)) })) });
 
-  const preciso = (i, v) => Math.max(0, +i.qtd[v.tamanho] || 0);
+  const preciso = (i, v) => i.tipo === 'l' ? 0 : Math.max(0, +i.qtd[v.tamanho] || 0);
   /* 2 = faltou, 1 = atenção, 0 = bem */
   function nivel(i, v) {
     const n = preciso(i, v);
@@ -57,6 +57,7 @@ const Village = ({ el, btn, campo, apagar, data, salvar, remover, uid, render, i
   const faltas = v => v.setores.flatMap(s => s.itens.map(i => ({ s, i, n: nivel(i, v) }))).filter(x => x.n).sort((a, b) => b.n - a.n);
   function dura(i, v) {
     const n = preciso(i, v);
+    if (i.tipo === 'l') return 'há de sobra';
     if (!n) return 'não se usa';
     if (i.tipo === 'f') return i.estoque < n ? `faltam ${n - i.estoque}` : `precisa de ${n}`;
     const k = Math.floor(i.estoque / n), [um, varios] = PLURAL[v.periodo];
@@ -140,7 +141,7 @@ const Village = ({ el, btn, campo, apagar, data, salvar, remover, uid, render, i
     ajuste.ontoggle = () => { if (ajuste.open) r.ajuste = i.id; else if (r.ajuste === i.id) r.ajuste = null; };
     ajuste.append(el('summary', { textContent: 'ajustar' }),
       campo('Nome', i, 'nome', () => salvar('vilas', r.id), { curto: true }),
-      select('Como se gasta', [['g', 'Consumido a cada período'], ['f', 'Ferramenta: quebra às vezes']], i.tipo, x => { i.tipo = x; mudou(); }),
+      select('Como se gasta', [['g', 'Consumido a cada período'], ['f', 'Ferramenta: quebra às vezes'], ['l', 'O lugar dá de sobra: não se gasta']], i.tipo, x => { i.tipo = x; mudou(); }),
       el('div', { className: 'vl-sizes' }, TAMANHOS.map((n, k) => el('label', { className: 'st-field' }, el('span', { textContent: n }), numero(i.qtd[k], `${n}: quantidade`, x => { i.qtd[k] = x; mudou(); })))),
       campo('Onde conseguir', i, 'onde', () => salvar('vilas', r.id)),
       el('div', {}, apagar('item', () => { s.itens.splice(s.itens.indexOf(i), 1); mudou(); })));
