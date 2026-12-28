@@ -357,6 +357,10 @@
         { id: Store.uid(), kind: 'pin', x: 1490, y: 3676, text: '3 · Maciço da Costeira', notes: 'Cerca de 190 m. O mais longe de construções. Cidade em ruínas dos dois lados do morro.' },
         { id: Store.uid(), kind: 'pin', x: 962, y: 5140, text: '4 · Sertão do Peri', notes: 'Cerca de 120 m. O mais plano, bom para plantar. Há construções antigas e estrada perto.' });
     }
+    if (!sat.costa) {
+      sat.costa = true;
+      sat.objects.push({ id: Store.uid(), kind: 'pin', x: 1964, y: 2406, text: 'A Comuna (Costa da Lagoa)', notes: 'Margem oeste da Lagoa da Conceição, ao pé do morro. Casas na encosta, canoas escondidas na beira. Peixe, siri e camarão na lagoa; água doce nos riachos do morro. Sem estrada: só trilha ou barco.' });
+    }
     w.currentMap = w.maps.find(m => m.type === 'sat').id;
     openWorld(w);
   }
