@@ -1,5 +1,5 @@
 const { chromium } = require('playwright');
-function draw() {
+function draw(GRID) {
   const G = 70, COLS = 64, ROWS = 48, W = G * COLS, H = G * ROWS;
   const c = document.getElementById('c'); c.width = W; c.height = H; const g = c.getContext('2d');
   let s = 12345; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647), R = (a, b) => a + rnd() * (b - a), pick = a => a[Math.floor(rnd() * a.length)];
@@ -13,11 +13,12 @@ function draw() {
   const smooth = (p, n = 3) => { for (let t = 0; t < n; t++) { const o = [p[0]]; for (let i = 0; i < p.length - 1; i++) { const [a, b] = [p[i], p[i + 1]]; o.push([a[0] * .75 + b[0] * .25, a[1] * .75 + b[1] * .25], [a[0] * .25 + b[0] * .75, a[1] * .25 + b[1] * .75]); } o.push(p[p.length - 1]); p = o; } return p; };
 
   // ---- chão: capim em camadas ----
-  g.fillStyle = hsl(78, 28, 30); g.fillRect(0, 0, W, H);
-  for (let i = 0; i < 6200; i++) { const x = R(0, W), y = R(0, H), r = R(30, 120); const gr = g.createRadialGradient(x, y, 0, x, y, r); const col = [R(62, 98), R(22, 40), R(20, 42)]; gr.addColorStop(0, hsl(...col, .38)); gr.addColorStop(1, hsl(...col, 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
-  for (let i = 0; i < 125000; i++) { const x = R(0, W), y = R(0, H), a = R(-2.4, -.7), l = R(4, 13); ln(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, hsl(R(60, 95), R(25, 45), R(18, 52), .55), R(1, 2.2)); }
+  g.fillStyle = hsl(84, 38, 34); g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 6200; i++) { const x = R(0, W), y = R(0, H), r = R(30, 120); const gr = g.createRadialGradient(x, y, 0, x, y, r); const col = [R(66, 112), R(26, 46), R(22, 40)]; gr.addColorStop(0, hsl(...col, .38)); gr.addColorStop(1, hsl(...col, 0)); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  for (let i = 0; i < 125000; i++) { const x = R(0, W), y = R(0, H), a = R(-2.4, -.7), l = R(4, 13); ln(x, y, x + Math.cos(a) * l, y + Math.sin(a) * l, hsl(R(68, 108), R(30, 52), R(20, 48), .55), R(1, 2.2)); }
 
   for (let i = 0; i < 700; i++) { const x = R(0, W), y = R(0, H), col = pick(['#e8e0b0', '#e7b7c2', '#d9d4ee', '#f0c75e']); for (let k = 0; k < 6; k++) ell(x + R(-22, 22), y + R(-16, 16), 3.2, 3.2, col); }
+  for (let i = 0; i < 1500; i++) { const x = R(0, W), y = R(0, H), hu = R(70, 110); ell(x + 5, y + 6, 14, 9, 'rgba(15,30,5,.22)'); for (let k = 0; k < 16; k++) { const a = R(-3, -.15), l = R(10, 26); g.beginPath(); g.moveTo(x + R(-8, 8), y); g.quadraticCurveTo(x + Math.cos(a) * l * .4, y + Math.sin(a) * l, x + Math.cos(a) * l, y + Math.sin(a) * l * .8); stroke(hsl(hu + R(-10, 10), R(32, 50), R(24, 46), .85), 2.4); } }
   // ---- terra: terreiro e trilhas ----
   const dirt = (x, y, r, a = 1) => { for (let i = 0; i < r * r / 55; i++) { const t = R(0, TAU), d = Math.sqrt(rnd()) * r; ell(x + Math.cos(t) * d, y + Math.sin(t) * d, R(5, 17), R(4, 13), hsl(R(28, 38), R(30, 42), R(34, 50), R(.14, .42) * a), R(0, 3)); } };
   // vila agrupada em volta da praça
@@ -37,12 +38,15 @@ function draw() {
   roads.forEach((p, i) => along(p, 14, (x, y) => dirt(x + R(-7, 7), y + R(-7, 7), i ? 34 : 52, i ? .65 : .85)));
   for (let i = 0; i < 4600; i++) { const p = pick(roads), q = pick(p), x = q[0] + R(-34, 34), y = q[1] + R(-34, 34), r = R(1.5, 5); ell(x + 2, y + 2, r, r * .8, 'rgba(30,20,8,.3)'); ell(x, y, r, r * .8, hsl(34, R(10, 25), R(45, 65))); }
 
+  for (let i = 0; i < 2300; i++) { const a = R(0, TAU), d = Math.sqrt(rnd()), x = YX + 60 + Math.cos(a) * d * 500, y = YY + 20 + Math.sin(a) * d * 250; if (rnd() < (d - .75) * 3) continue; const r = R(9, 19), an = R(0, 3); ell(x + 3, y + 3, r, r * .78, 'rgba(35,22,8,.4)', an); ell(x, y, r, r * .78, hsl(R(28, 46), R(12, 22), R(34, 50)), an); ell(x - r * .2, y - r * .22, r * .55, r * .35, 'rgba(255,245,220,.13)', an); }
   // ---- rio ----
   const river = smooth([[-80, 1960], [260, 2010], [620, 2070], [1000, 1940], [1500, 1900], [2090, 1970], [2650, 2080], [3230, 1960], [3600, 1870], [3960, 1930], [4200, 1950]], 4);
   const riverDist = (x, y) => { let m = 1e9; for (const q of river) m = Math.min(m, Math.hypot(x - q[0], y - q[1])); return m; };
   const flow = (w, col) => { g.beginPath(); river.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); stroke(col, w); };
-  flow(262, 'rgba(70,52,30,.45)'); flow(228, '#6e5a38'); flow(196, '#8a7750'); flow(176, '#4f7f74'); flow(130, '#3a6b6c'); flow(72, '#2c585f');
+  flow(262, 'rgba(70,52,30,.45)'); flow(228, '#6e5a38'); flow(196, '#8a7750'); flow(180, '#6fae9a'); flow(150, '#4a958f'); flow(110, '#337f86'); flow(66, '#256773'); flow(30, '#1f5a69');
   along(river, 9, (x, y, a) => { for (let i = 0; i < 2; i++) { const o = R(-72, 72), px = x - Math.sin(a) * o, py = y + Math.cos(a) * o; if (rnd() < .5) ln(px, py, px + Math.cos(a) * R(10, 30), py + Math.sin(a) * R(10, 30), rnd() < .3 ? 'rgba(225,245,238,.45)' : 'rgba(150,200,195,.3)', R(1.5, 3)); } });
+  along(river, 70, (x, y, a) => { if (rnd() < .45) return; const o = (rnd() < .5 ? -1 : 1) * R(50, 70), px = x - Math.sin(a) * o, py = y + Math.cos(a) * o; for (let i = 0; i < R(2, 6); i++) { const lx = px + R(-28, 28), ly = py + R(-14, 14), r = R(8, 14), st = R(0, TAU); ell(lx + 4, ly + 6, r, r * .8, 'rgba(5,35,35,.35)'); g.beginPath(); g.moveTo(lx, ly); g.arc(lx, ly, r, st + .5, st + TAU); g.closePath(); g.fillStyle = hsl(R(90, 125), R(40, 55), R(36, 50)); g.fill(); if (rnd() < .18) { for (let k = 0; k < 6; k++) ell(lx + Math.cos(k) * 4, ly + Math.sin(k) * 4, 4.5, 3, '#f2d9e4', k); ell(lx, ly, 3, 3, '#f2c14e'); } } });
+  along(river, 6, (x, y, a) => { for (const sd of [-1, 1]) { const o = sd * R(94, 118), px = x - Math.sin(a) * o, py = y + Math.cos(a) * o, hu = R(70, 112); for (let k = 0; k < 3; k++) ell(px + R(-7, 7), py + R(-7, 7), R(4, 9), R(2, 4), hsl(hu, R(40, 58), R(28, 52)), R(0, 3)); } });
   along(river, 15, (x, y, a) => { for (const sd of [-1, 1]) { const o = sd * R(92, 128), px = x - Math.sin(a) * o + R(-8, 8), py = y + Math.cos(a) * o + R(-8, 8), k = rnd();
     if (k < .32) { const r = R(6, 17); ell(px + 4, py + 5, r, r * .8, 'rgba(10,8,0,.35)'); ell(px, py, r, r * .8, hsl(R(30, 60), 9, R(40, 58)), R(0, 3)); ell(px - r * .25, py - r * .25, r * .5, r * .35, 'rgba(255,250,235,.22)'); }
     else if (k < .46) for (let i = 0; i < 9; i++) { const bx = px + R(-12, 12), by = py + R(-8, 8); ln(bx, by, bx + R(-7, 7), by - R(14, 30), hsl(R(70, 100), R(35, 55), R(30, 50)), 3); if (rnd() < .2) ell(bx, by - 26, 3, 7, '#7a5530'); } } });
@@ -52,7 +56,7 @@ function draw() {
   along(coast, 14, (x, y) => { for (let i = 0; i < 8; i++) ell(x - R(0, 95), y + R(-14, 14), R(9, 24), R(7, 18), hsl(R(38, 46), R(30, 45), R(48, 66), .55)); });
   for (let i = 0; i < 2200; i++) { const q = pick(coast); ell(q[0] - R(4, 100), q[1] + R(-12, 12), R(1, 4), R(1, 3), hsl(36, 20, R(35, 75), .8)); }
   const sea = () => poly([...coast, [W + 50, H + 80], [W + 50, -80]]);
-  g.save(); sea(); g.clip(); const gr = g.createLinearGradient(3800, 0, W, 0); gr.addColorStop(0, '#5f8f87'); gr.addColorStop(.25, '#356a6e'); gr.addColorStop(1, '#173b47'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  g.save(); sea(); g.clip(); const gr = g.createLinearGradient(3800, 0, W, 0); gr.addColorStop(0, '#79c2ad'); gr.addColorStop(.18, '#3f978f'); gr.addColorStop(.45, '#24707c'); gr.addColorStop(1, '#123e55'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   for (let i = 0; i < 2400; i++) { const x = R(3750, W), y = R(0, H); ell(x, y, R(14, 60), R(4, 14), hsl(R(180, 200), 35, R(16, 48), .22), R(-.2, .2)); }
   for (let i = 0; i < 1000; i++) { const x = R(3900, W), y = R(0, H), w = R(16, 46); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - R(5, 10), x + w, y); stroke('rgba(200,230,225,.22)', 2.5); }
   for (const [off, a, w] of [[6, .85, 7], [30, .45, 4], [62, .22, 3]]) along(coast, 22, (x, y) => { if (rnd() < .8) { g.beginPath(); g.moveTo(x + off + R(-5, 5), y); g.quadraticCurveTo(x + off + R(-12, 12), y + 14, x + off + R(-5, 5), y + 28); stroke(`rgba(232,244,238,${a})`, R(w * .5, w)); } });
@@ -109,6 +113,18 @@ function draw() {
   // casas vistas de cima
   const roof = (cx, cy, w, h, ang, type, hue, face = 1) => { g.save(); g.filter = 'blur(9px)'; g.translate(cx + 40, cy + 46); g.rotate(ang); g.fillStyle = 'rgba(8,12,4,.46)'; g.fillRect(-w / 2, -h / 2, w, h); g.restore(); g.save(); g.translate(cx, cy); g.rotate(ang);
     const X = -w / 2, Y = -h / 2;
+    { g.restore(); g.save();
+      const ca = Math.cos(ang), sa = Math.sin(ang), P = [[X + 10, Y + 10], [-X - 10, Y + 10], [-X - 10, -Y - 10], [X + 10, -Y - 10]].map(([u, v]) => [cx + u * ca - v * sa, cy + u * sa + v * ca]), D = 46;
+      for (let i = 0; i < 4; i++) { const a = P[i], b = P[(i + 1) % 4], nx = b[1] - a[1], ny = a[0] - b[0]; if (ny <= 0) continue;
+        const face = [a, b, [b[0], b[1] + D], [a[0], a[1] + D]]; poly(face); g.fillStyle = hsl(27, 34, nx > 0 ? 23 : 31); g.fill(); stroke('#1d1208', 4);
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]), at = (k, dy) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k + dy];
+        for (let k = 22; k < len; k += 24) ln(...at(k / len, 3), ...at(k / len, D - 3), 'rgba(20,10,3,.5)', 2);
+        for (let k = 62; k < len - 40; k += 96) { const [wx, wy] = at(k / len, D * .42), gl = g.createRadialGradient(wx, wy + 24, 2, wx, wy + 24, 66); gl.addColorStop(0, 'rgba(255,190,80,.42)'); gl.addColorStop(1, 'rgba(255,170,60,0)'); g.fillStyle = gl; g.fillRect(wx - 66, wy - 42, 132, 132);
+          poly([at((k - 17) / len, 11), at((k + 17) / len, 11), at((k + 17) / len, 37), at((k - 17) / len, 37)]); g.fillStyle = '#ffcf6b'; g.fill(); stroke('#2b1b0c', 5); ln(...at(k / len, 11), ...at(k / len, 37), '#2b1b0c', 3); }
+        for (let k = 8; k < len; k += 26) { const [sx, sy] = at(k / len, D + 3); ell(sx, sy, R(10, 15), R(7, 10), hsl(R(30, 50), 10, R(36, 56))); }
+        if (rnd() < .9) for (let k = 20; k < len; k += R(34, 70)) { const [fx, fy] = at(k / len, D + 14), col = pick(['#f2a3b3', '#f4d35e', '#e8e4f4', '#e8743b', '#b69ae0']); for (let m = 0; m < 7; m++) ell(fx + R(-14, 14), fy + R(-7, 7), R(6, 10), R(4, 6), hsl(R(80, 120), 45, R(24, 42)), R(0, 3)); for (let m = 0; m < 5; m++) ell(fx + R(-13, 13), fy + R(-9, 5), 3.6, 3.6, col); }
+      }
+      g.restore(); g.save(); g.translate(cx, cy); g.rotate(ang); }
     planks(X + w * .25, face > 0 ? Y + h - 8 : Y - 46, w * .5, 54, true, [30, 28, 40]);
     for (const [y0, hh, lk] of [[Y, h / 2, 9], [0, h / 2, -7]]) {
       rect(X, y0, w, hh); g.fillStyle = type === 'metal' ? hsl(hue, 9, 50 + lk) : type === 'palha' ? hsl(42, 40, 44 + lk) : type === 'telha' ? hsl(14, 50, 40 + lk) : hsl(26, 24, 34 + lk); g.fill();
@@ -120,7 +136,8 @@ function draw() {
         for (let row = 0, y = y0; y < y0 + hh; y += sh, row++) for (let x = X - (row % 2) * sw / 2; x < X + w; x += sw) { g.beginPath(); g.moveTo(x + 1, y); g.lineTo(x + 1, y + sh - 8); g.quadraticCurveTo(x + sw / 2, y + sh + (type === 'telha' ? 5 : -2), x + sw - 1, y + sh - 8); g.lineTo(x + sw - 1, y); g.closePath();
             g.fillStyle = type === 'telha' ? hsl(R(9, 20), R(42, 58), R(33, 49) + lk) : hsl(R(22, 34), R(18, 30), R(27, 43) + lk); g.fill(); stroke('rgba(30,12,4,.55)', 1.6); } }
       for (let i = 0; i < 9; i++) ell(R(X, X + w), R(y0, y0 + hh), R(5, 22), R(4, 14), hsl(R(75, 100), 35, R(25, 40), .4)); g.restore(); }
-    planks(X - 4, -8, w + 8, 16, false, [26, 26, 28]);
+    for (const [y0, a0, a1] of [[Y, 'rgba(10,5,0,.26)', 'rgba(255,238,195,.34)'], [0, 'rgba(255,220,160,.05)', 'rgba(10,5,0,.42)']]) { const lg = g.createLinearGradient(0, y0, 0, y0 + h / 2); lg.addColorStop(0, a0); lg.addColorStop(1, a1); g.fillStyle = lg; g.fillRect(X, y0, w, h / 2); }
+    planks(X - 4, -8, w + 8, 16, false, [26, 26, 28]); for (let x = X + 10; x < X + w; x += 34) { ell(x, -1, 14, 9, type === 'telha' ? '#8e3f2a' : '#5b3b20'); ell(x - 3, -4, 7, 4, 'rgba(255,230,190,.3)'); }
     rect(X, Y, w, h); stroke('#22160b', 5); ln(X + 3, Y + 4, X + w - 3, Y + 4, 'rgba(255,235,200,.35)', 3);
     if (type === 'telha') { g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(X + w * .74 + 14, Y + 40, 46, 46); rect(X + w * .74, Y + 24, 46, 46); g.fillStyle = '#9a5a44'; g.fill(); stroke('#22160b', 4); ell(X + w * .74 + 23, Y + 47, 13, 13, '#1c130d'); }
     else if (rnd() < .7) { g.save(); g.translate(R(X + 30, X + w - 90), R(Y + 24, Y + 60)); g.rotate(R(-.2, .2)); planks(0, 0, R(50, 70), R(40, 54), true, [200, 10, 42]); g.restore(); }
@@ -193,11 +210,13 @@ function draw() {
 
   // vegetação
   const canopy = (x, y, r) => { ell(x + r * .42, y + r * .5, r, r * .92, 'rgba(6,14,4,.42)');
-    const hue = R(75, 118), base = R(17, 26);
+    const flor = rnd() < .07, hue = R(72, 128), base = R(22, 32);
     for (let ring = 0; ring < 4; ring++) { const n = [14, 11, 8, 4][ring], d = r * [.74, .5, .28, .1][ring];
       for (let i = 0; i < n; i++) { const a = i / n * TAU + R(-.3, .3), cx = x + Math.cos(a) * d - ring * 3, cy = y + Math.sin(a) * d - ring * 3.5, cr = r * R(.24, .36);
         ell(cx + 3, cy + 4, cr, cr, hsl(hue, 40, base - 8, .7));
-        for (let k = 0; k < cr * 1.3; k++) { const t = R(0, TAU), q = Math.sqrt(rnd()) * cr, lx = cx + Math.cos(t) * q, ly = cy + Math.sin(t) * q, lit = (-(lx - cx) - (ly - cy)) / cr * 7; ell(lx, ly, R(5, 9), R(2.5, 4.5), hsl(hue + R(-10, 10), R(32, 52), base + ring * 6 + lit + R(-5, 6)), R(0, 3)); } } } };
+        for (let k = 0; k < cr * 1.3; k++) { const t = R(0, TAU), q = Math.sqrt(rnd()) * cr, lx = cx + Math.cos(t) * q, ly = cy + Math.sin(t) * q, lit = (-(lx - cx) - (ly - cy)) / cr * 7; ell(lx, ly, R(5, 9), R(2.5, 4.5), hsl(hue + R(-10, 10) - lit * .8, R(34, 54), base + ring * 6 + lit + R(-5, 6)), R(0, 3)); } } }
+    if (flor) { const col = pick(['#f3a6c0', '#f6d365', '#f08a5d']); for (let k = 0; k < r * 1.6; k++) { const a = R(0, TAU), d = Math.sqrt(rnd()) * r * .8; ell(x + Math.cos(a) * d - 8, y + Math.sin(a) * d - 8, R(2.5, 5), R(2.5, 5), col); } }
+    const hl = g.createRadialGradient(x - r * .4, y - r * .45, 0, x - r * .4, y - r * .45, r); hl.addColorStop(0, 'rgba(255,238,150,.22)'); hl.addColorStop(1, 'rgba(255,238,150,0)'); ell(x, y, r, r, hl); };
   const area = [...wall, [4300, 2990], [4300, 420]], placed = [];
   const coastX = y => coast.reduce((b, q) => Math.abs(q[1] - y) < Math.abs(b[1] - y) ? q : b)[0];
   for (let i = 0; i < 24000; i++) { const x = R(-60, 3900), y = R(-60, H + 60), r = R(62, 118);
@@ -207,26 +226,32 @@ function draw() {
   const bush = (x, y, r) => { ell(x + 8, y + 10, r, r * .9, 'rgba(6,14,4,.4)'); for (let k = 0; k < r * 2.4; k++) { const t = R(0, TAU), q = Math.sqrt(rnd()) * r; ell(x + Math.cos(t) * q, y + Math.sin(t) * q, R(5, 9), R(3, 5), hsl(R(75, 115), R(35, 55), R(22, 46)), R(0, 3)); } };
   const palm = (x, y, r) => { ell(x + r * .5, y + r * .6, r * .8, r * .6, 'rgba(6,14,4,.35)'); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + R(-.25, .25), ex = x + Math.cos(a) * r, ey = y + Math.sin(a) * r, mx = x + Math.cos(a) * r * .6, my = y + Math.sin(a) * r * .6 - 8; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(mx - Math.sin(a) * r * .28, my + Math.cos(a) * r * .28, ex, ey); g.quadraticCurveTo(mx + Math.sin(a) * r * .28, my - Math.cos(a) * r * .28, x, y); g.fillStyle = hsl(R(80, 105), R(40, 55), R(28, 44)); g.fill(); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(mx, my, ex, ey); stroke('rgba(225,235,150,.45)', 2.5); } ell(x, y, 12, 12, '#6d4c2c'); };
   const busy = (x, y, m) => HOUSES.some(h => Math.hypot(x - h[0], y - h[1]) < h[3] * .62 + m) || riverDist(x, y) < 130 + m || (x > 690 - m && x < 3030 + m && y > 2220 - m && y < 3100 + m) || roads.some(p => p.some(q => Math.hypot(x - q[0], y - q[1]) < m + 30)) || Math.hypot((x - YX) / 1.35, y - YY) < 420 || (x > 2900 && x < 3780 && y > 2220 && y < 3050) || (x > 700 && x < 1200 && y > 420 && y < 830) || (x > 3000 && x < 3800 && y > 580 && y < 1000) || (x > 3330 && x < 3720 && y > 1400 && y < 1700) || (x > 840 && x < 1680 && y > 1660 && y < 1860);
-  const green = []; for (let i = 0; i < 6000 && green.length < 95; i++) { const x = R(560, 3800), y = R(320, 3080), kind = rnd(), r = kind < .12 ? R(70, 105) : kind < .3 ? R(52, 70) : R(22, 40); if (!inPoly(x, y, area) || x > coastX(y) - r - 90 || busy(x, y, r + 14) || wall.some(q => Math.hypot(x - q[0], y - q[1]) < r + 34) || green.some(o => Math.hypot(x - o[0], y - o[1]) < r + o[2] + 40)) continue; green.push([x, y, r, kind]); }
-  green.sort((a, b) => a[1] - b[1]).forEach(([x, y, r, k]) => k < .12 ? canopy(x, y, r) : k < .3 ? palm(x, y, r) : bush(x, y, r));
+  const green = []; for (let i = 0; i < 6000 && green.length < 62; i++) { const x = R(560, 3800), y = R(320, 3080), kind = rnd(), r = kind < .12 ? R(70, 105) : kind < .3 ? R(52, 70) : R(22, 40); if (!inPoly(x, y, area) || x > coastX(y) - r - 90 || busy(x, y, r + 14) || wall.some(q => Math.hypot(x - q[0], y - q[1]) < r + 34) || green.some(o => Math.hypot(x - o[0], y - o[1]) < r + o[2] + 40)) continue; green.push([x, y, r, kind]); }
+  green.sort((a, b) => a[1] - b[1]).forEach(([x, y, r, k]) => k < .12 ? canopy(x, y, r) : k < .3 ? palm(x, y, r) : (bush(x, y, r), bush(x + r * 1.2, y + r * .4, r * .7), bush(x - r * .9, y + r * .7, r * .55), (() => { const col = pick(['#f2a3b3', '#f4d35e', '#e8e4f4', '#e8743b']); for (let m = 0; m < 14; m++) ell(x + R(-r * 1.6, r * 1.8), y + R(-r * .4, r * 1.4), 3.8, 3.8, col); })()));
   canopy(1560, 1330, 125);
   for (let i = 0; i < 380; i++) { const x = R(100, 3760), y = R(100, 3300); if (!inPoly(x, y, area)) stone(x, y, R(5, 17)); }
   for (const [x, y, r] of [[3890, 3080, 36], [3940, 3020, 22], [3900, 260, 30], [3950, 210, 22]]) stone(x, y, r);
 
-  // luz, grão e grade
-  const warm = g.createLinearGradient(0, 0, W, H); warm.addColorStop(0, 'rgba(255,214,140,.2)'); warm.addColorStop(1, 'rgba(30,30,70,.18)'); g.fillStyle = warm; g.fillRect(0, 0, W, H);
-  const noise = document.createElement('canvas'); noise.width = noise.height = 256; const ng = noise.getContext('2d'), d = ng.createImageData(256, 256); for (let i = 0; i < d.data.length; i += 4) { const v = R(70, 190); d.data.set([v, v, v, 255], i); } ng.putImageData(d, 0, 0);
-  g.globalCompositeOperation = 'overlay'; g.globalAlpha = .28; g.fillStyle = g.createPattern(noise, 'repeat'); g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
-  const vg = g.createRadialGradient(W * .46, H / 2, H * .35, W * .46, H / 2, W * .66); vg.addColorStop(0, 'rgba(10,8,20,0)'); vg.addColorStop(1, 'rgba(10,8,20,.42)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
-  for (let x = G; x < W; x += G) ln(x, 0, x, H, 'rgba(10,8,4,.2)', 2); for (let y = G; y < H; y += G) ln(0, y, W, y, 'rgba(10,8,4,.2)', 2);
+  // luz de fim de tarde
+  const copy = document.createElement('canvas'); copy.width = W; copy.height = H; copy.getContext('2d').drawImage(c, 0, 0);
+  g.filter = 'saturate(.94) contrast(1.05) brightness(.98)'; g.drawImage(copy, 0, 0); g.filter = 'none';
+  g.globalCompositeOperation = 'soft-light'; const sun = g.createLinearGradient(0, 0, W, H); sun.addColorStop(0, 'rgba(255,200,110,.45)'); sun.addColorStop(.5, 'rgba(230,170,140,.12)'); sun.addColorStop(1, 'rgba(50,60,150,.6)'); g.fillStyle = sun; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'screen';
+  for (const [x, y, r] of [[YX + 60, YY + 40, 620], [3300, 850, 380], [2085, 1970, 300], [3200, 2400, 340]]) { const gl = g.createRadialGradient(x, y, 0, x, y, r); gl.addColorStop(0, 'rgba(255,160,70,.13)'); gl.addColorStop(1, 'rgba(255,150,60,0)'); g.fillStyle = gl; g.fillRect(x - r, y - r, r * 2, r * 2); }
+  for (let i = 0; i < 45; i++) { const x = R(560, 3750), y = R(300, 3100), r = R(3, 6), gl = g.createRadialGradient(x, y, 0, x, y, r * 3); gl.addColorStop(0, 'rgba(255,240,150,.7)'); gl.addColorStop(1, 'rgba(255,220,100,0)'); g.fillStyle = gl; g.fillRect(x - r * 3, y - r * 3, r * 6, r * 6); }
+  g.globalCompositeOperation = 'source-over';
+  const vg = g.createRadialGradient(W * .46, H / 2, H * .45, W * .46, H / 2, W * .66); vg.addColorStop(0, 'rgba(10,8,20,0)'); vg.addColorStop(1, 'rgba(20,10,35,.34)'); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  if (GRID) { for (let x = G; x < W; x += G) ln(x, 0, x, H, 'rgba(10,8,4,.15)', 2); for (let y = G; y < H; y += G) ln(0, y, W, y, 'rgba(10,8,4,.15)', 2); }
 }
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
-  await p.setContent('<canvas id="c"></canvas>'); await p.evaluate(`(${draw})()`);
-  const fs = require('fs');
-  for (const [f, q, w] of [['battlemap4.jpg', .86, 4480], ['previa4.jpg', .9, 1900]]) {
+  await p.setContent('<canvas id="c"></canvas>'); const fs = require('fs');
+  for (const GRID of [false, true]) {
+  await p.evaluate(`(${draw})(${GRID})`);
+  for (const [f, q, w] of [[GRID ? 'grade.jpg' : 'limpo.jpg', .86, 4480], [GRID ? 'previa_grade.jpg' : 'previa5.jpg', .9, 1900]]) {
     const u = await p.evaluate(([q, w]) => { const c = document.getElementById('c'), o = document.createElement('canvas'); o.width = w; o.height = w * c.height / c.width; o.getContext('2d').drawImage(c, 0, 0, o.width, o.height); return o.toDataURL('image/jpeg', q); }, [q, w]);
     fs.writeFileSync(__dirname + '/' + f, Buffer.from(u.split(',')[1], 'base64'));
+  }
   }
   console.log(errs); await b.close();
 })();
