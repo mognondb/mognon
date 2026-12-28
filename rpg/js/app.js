@@ -226,6 +226,10 @@
     name.onchange = () => { map.name = name.value.trim() || map.name; name.value = map.name; mapList(); persist(); };
     if (map.type === 'city') {
       box.append(el('div', { className: 'form' }, name, ...cityControls(),
+        el('button', { textContent: map.src.endsWith('30anos.jpg') ? 'Ver a ilha de hoje' : 'Ver 30 anos depois', onclick: () => {
+          map.src = map.src.endsWith('30anos.jpg') ? 'mapas/floripa-satelite.jpg' : 'mapas/floripa-30anos.jpg';
+          persist(); panel(); draw();
+        } }),
         el('button', { className: 'danger', textContent: 'Excluir mapa', onclick: deleteMap })));
       Factions.list(context);
       placeList(box);
@@ -341,6 +345,7 @@
       sat.paths.push({ id: Store.uid(), type: 'route', pts: [[802, 5991], [808, 6024], [797, 6064], [792, 6111], [788, 6151], [782, 6191], [782, 6210]] });
     }
     for (const o of sat.objects) if (o.kind === 'pin' && o.text === 'Naufragados') o.text = 'A Comuna';   // nome novo
+    if (!sat.sea) { sat.sea = true; sat.src = 'mapas/floripa-30anos.jpg'; }     // o mar subiu
     w.currentMap = w.maps.find(m => m.type === 'sat').id;
     openWorld(w);
   }
