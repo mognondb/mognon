@@ -504,8 +504,8 @@ grade.save(os.path.join(AQUI, 'comuna-battlemap-grade.jpg'), quality=87)
 nomes = grade.copy(); d = ImageDraw.Draw(nomes)
 f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 66)
 for t, x, y in (('Castelinho (ruína)',684,1100),('Casa comunal',541,992),('Praça',645,916),('Horta',394,806),('Casa velha',672,716),
-                ('Portão do morro',450,636),('Portão das canoas',222,858),('Portão da água',556,1028),('Cais',458,1150),('Praia',372,984),
-                ('Riacho (água doce)',290,630),('Vigia',316,724),('Vigia',728,690),('Lagoa da Conceição',300,1180),('Lagoinha',178,826),('Pinguela',126,940)):
+                ('Portão do morro',450,636),('Portão das canoas',290,884),('Portão da água',556,1028),('Cais',458,1150),('Praia',372,984),
+                ('Riacho (água doce)',290,630),('Vigia',316,724),('Vigia',728,690),('Lagoa da Conceição',300,1180),('Lagoinha',178,826),('Pinguela',190,980)):
     d.text(S(x, y), t, font=f, anchor='mm', fill='white', stroke_width=7, stroke_fill=(12, 12, 10))
 nomes.resize((2400, round(2400 * H / W)), Image.LANCZOS).save(os.path.join(AQUI, 'comuna-battlemap-nomes.jpg'), quality=87)
 print('pronto')
