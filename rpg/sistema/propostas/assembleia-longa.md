@@ -1,4 +1,4 @@
-# Assembleia longa (proposta guardada, ainda não está no livro)
+# Assembleia longa (primeira versão; a versão em vigor está no livro, em "A assembleia")
 
 Disputa em três rodadas: cada jogador defende a sua proposta, ataca as outras e precisa vencer a resistência da vila.
 Usa a mão de cartas de acidente: carta gasta na assembleia é descartada.
