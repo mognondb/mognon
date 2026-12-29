@@ -65,18 +65,20 @@ def pinta(mascara, rgb, alfa=1.0):
 margem = suave([[60,1075],[130,1010],[200,955],[268,934],[340,962],[412,993],[488,1036],[548,1088],[584,1140],[612,1200],[628,1262],[626,1330]])
 lago_pts = margem + [S(60, 1340)]
 muro = suave([[252,882],[272,800],[318,722],[372,682],[450,655],[540,662],[625,672],[712,702],[748,780],[736,880],[748,990],[738,1095],[690,1140],[638,1148],[616,1092],[575,1046],[510,996],[430,952],[350,920],[290,896],[252,882]], 3)
-clareira_pts = suave([[402,938],[350,912],[320,892],[336,850],[344,790],[368,735],[412,702],[456,686],[505,678],[566,680],[628,690],[684,708],[720,755],[722,820],[716,880],[728,945],[722,1010],[700,1030],[652,1018],[628,1040],[600,1064],[560,1044],[548,1002],[500,994],[452,962],[402,938]], 3)
+clareira_pts = suave([[402,938],[350,930],[300,915],[292,868],[312,830],[340,800],[344,790],[368,735],[412,702],[456,686],[505,678],[566,680],[628,690],[684,708],[720,755],[722,820],[716,880],[728,945],[722,1010],[700,1030],[652,1018],[628,1040],[600,1064],[560,1044],[548,1002],[500,994],[452,962],[402,938]], 3)
 riacho = suave([[352,520],[372,640],[340,720],[330,800],[300,860],[318,905],[292,975]])
 portoes = [S(255, 884), S(450, 655), S(582, 1052)]
 
+ruas = [suave(t, 3) for t in (
+    [[450,668],[462,725],[482,785],[500,845],[512,900],[522,930]],              # rua do morro
+    [[462,725],[530,718],[600,728],[658,762],[682,820],[678,880],[660,925]],     # rua de cima
+    [[500,845],[560,832],[615,848],[642,892],[650,930]],                        # rua do meio
+    [[500,975],[540,1005],[570,1018],[582,1052]])]                              # descida para a água
 trilhas = [suave(t, 3) for t in (
-    [[95,1008],[160,962],[214,928],[255,884],[340,895],[400,912],[465,950],[520,975]],
+    [[95,1008],[160,962],[214,928],[255,884],[292,904],[330,922],[390,934],[455,950],[505,952]],
     [[450,655],[468,600],[438,540],[455,480]],
-    [[450,655],[458,712],[440,760],[430,800],[446,872],[470,950]],
-    [[440,760],[520,742],[590,730],[660,760],[682,830],[668,885],[640,930],[600,975],[560,985],[510,975]],
-    [[446,830],[520,820],[584,866],[640,930]],
-    [[560,985],[575,1020],[582,1052]],
-    [[668,885],[702,925],[690,990]])]
+    [[505,952],[560,985],[610,978]],
+    [[668,885],[702,925],[690,990]])] + ruas
 
 # ---------- chão ----------
 base = np.clip(.5 + N600 * .25 + N240 * .25 + N90 * .15, 0, 1)[..., None]
@@ -117,11 +119,9 @@ a = ndimage.gaussian_filter(praia, 2)[..., None]
 cor = cor * (1 - a) + areia * a
 del areia
 
-# ---------- lagoinha: onde o riacho se espalha antes de chegar à lagoa ----------
-poca = suave([[146,792],[190,764],[232,782],[240,822],[220,858],[232,886],[208,906],[180,898],[152,912],[122,892],[136,858],[112,828],[146,792]], 3)
-braco = suave([[372,640],[322,662],[268,672],[236,716],[196,736],[190,772]], 3)
-canal = suave([[176,896],[190,928],[166,950],[170,975],[150,1000],[158,1030]], 3)
-lagoinha = np.maximum(entorta(poligono(poca), 22, N90), entorta(np.maximum(linha(braco, 44), linha(canal, 62)), 16, N34))
+# ---------- lagoa de dentro: o riacho se espalha antes de sair para a Conceição ----------
+poca = suave([[322,838],[352,818],[392,822],[420,840],[444,858],[432,886],[404,892],[382,912],[346,908],[318,894],[306,866],[322,838]], 3)
+lagoinha = entorta(poligono(poca), 20, N90)
 lodo = np.clip(1 - ndimage.distance_transform_edt(lagoinha < .5) / (46 + N34 * 16 + N90 * 14), 0, 1) * (lagoinha < .5) * (lago < .5)
 a = ndimage.gaussian_filter(lodo.astype(F), 3)[..., None]
 cor = cor * (1 - a) + np.array([92, 86, 56], F) * a * (1 + .1 * N12 + .08 * N4)[..., None]
@@ -205,19 +205,44 @@ def copa(cx, cy, r, rgb, z=None, miolo=7):
 
 # --- construções (antes da mata, para a mata respeitá-las) ---
 TELHA, ZINCO, PALHA, MADEIRA, FIBRO = (146, 92, 68), (150, 156, 158), (158, 138, 98), (112, 92, 72), (168, 165, 154)
-casas = [  # x, y, ângulo, comprimento, largura, material
- (470,810,-.95,180,122,PALHA),(488,774,.5,118,92,MADEIRA),(461,728,-.25,104,82,TELHA),(522,722,.12,190,132,FIBRO),(556,708,-.5,122,94,MADEIRA),
- (546,746,1.62,92,72,ZINCO),(618,766,.72,165,112,TELHA),(660,874,1.38,178,120,ZINCO),(682,902,.25,120,90,PALHA),(672,934,1.1,92,74,MADEIRA),
- (546,792,.62,148,104,FIBRO),(604,808,-.3,90,70,MADEIRA),(492,850,2.2,138,100,MADEIRA),(564,838,.35,140,100,PALHA),(510,906,-.4,108,86,ZINCO),
- (578,894,1.5,130,94,TELHA),(540,872,-.7,100,80,MADEIRA),(486,696,.15,126,92,FIBRO),(592,708,-.2,138,98,PALHA),(590,742,.6,128,94,TELHA),
- (652,724,.5,112,86,TELHA),(702,796,1.45,150,104,PALHA),(700,846,1.7,112,84,MADEIRA),(632,824,1.3,120,90,TELHA),(704,966,.9,138,98,FIBRO),
- (698,1010,-.2,104,80,ZINCO),(624,876,1.9,104,82,PALHA)]
+horta_pts = suave([[356,716],[392,700],[428,706],[446,728],[456,766],[466,800],[450,818],[412,806],[378,808],[344,802],[346,770],[350,740],[356,716]], 2)
+livres = poligono(clareira_pts) * (1 - ndimage.binary_dilation(lago > .5, iterations=40)) * (1 - poligono(horta_pts))
+for q, raio in ((S(645, 978), 320), (S(541, 952), 185), (S(685, 742), 190), (S(684, 1066), 210)):
+    livres[np.hypot(xx - q[0], yy - q[1]) < raio] = 0
+for t in ruas: livres *= 1 - linha(t, 84)
+casas, postas, caminhos_casa = [], [], []
+def tenta(x, y, ang, w, h, mat, porta):
+    r = math.hypot(w, h) * .46
+    if any(math.hypot(x - a, y - b) < r + c + 14 for a, b, c in postas): return False
+    ca, sa = math.cos(ang), math.sin(ang)
+    for du, dv in ((0, 0), (-.5, -.5), (.5, -.5), (.5, .5), (-.5, .5)):
+        i, j = int(x + du * w * ca - dv * h * sa), int(y + du * w * sa + dv * h * ca)
+        if not (0 <= i < W and 0 <= j < H) or livres[j, i] < .5: return False
+    postas.append((x, y, r)); casas.append(((x, y), ang, w, h, mat)); caminhos_casa.append([(x, y), porta]); return True
+TIPOS = [(PALHA, .3), (MADEIRA, .3), (TELHA, .2), (FIBRO, .1), (ZINCO, .1)]
+def material(): return TIPOS[int(rng.choice(len(TIPOS), p=[t[1] for t in TIPOS]))][0]
+for rua in (ruas[0], ruas[2], ruas[1], ruas[3]):
+    pts = list(passos(rua, 12))
+    for lado in (1, -1):
+        k = 3 + (lado < 0) * 6
+        while k < len(pts):
+            x, y, a = pts[k]
+            w, h = R(120, 156), R(84, 100)
+            d = h / 2 + R(48, 90)
+            if len(casas) < 30 and tenta(x - math.sin(a) * d * lado, y + math.cos(a) * d * lado, a + R(-.2, .2), w, h, material(), (x, y)):
+                k += int((w + (R(18, 36) if rng.random() < .65 else R(80, 130))) / 12)
+            else:
+                k += 3
+print('casas:', len(casas))
+
 grande = (685, 742, .5, 250, 178, ZINCO)
 praca_c = S(645, 978); comunal = S(541, 952)
 ocupado = np.zeros((H, W), F)
 
-for x, y, ang, w, h, mat in casas + [grande]:
-    px, py = S(x, y)
+for t in caminhos_casa:
+    pinta(ndimage.gaussian_filter(entorta(linha(t, 34), 9, N34), 6), (164, 138, 102), .8)
+gx_, gy_, ga_, gw_, gh_, gm_ = grande
+for (px, py), ang, w, h, mat in casas + [(S(gx_, gy_), ga_, gw_, gh_, gm_)]:
     c = carimbo(px, py, w * .95)
     s, dx, dy = c
     gasto = np.clip(1 - (np.hypot(dx, dy) + N34[s] * 26) / (w * .9), 0, 1) * .85          # terreiro pisado
@@ -270,17 +295,16 @@ for _ in range(7):
     caixa(px + R(-12, 12), py + R(-12, 12), R(0, 3), R(20, 34), 6, 8, (70, 52, 38))
 
 # ---------- horta: junto ao muro e ao riacho, canteiros desiguais ----------
-horta_pts = suave([[350,792],[366,748],[396,722],[428,718],[446,742],[438,790],[452,832],[440,868],[448,893],[416,902],[380,892],[340,884],[334,862],[350,832],[342,812],[350,792]], 2)
 m = entorta(poligono(horta_pts), 14, N34)
 pinta(ndimage.gaussian_filter(m, 4), (134, 108, 78))
 ocupado = np.maximum(ocupado, m)
 # cada canteiro é um pedaço da horta, com o seu rumo e a sua planta
 sementes = []
-for j, y in enumerate(range(730, 900, 31)):
-    for x in range(352 + (j % 2) * 18, 456, 37):
+for j, y in enumerate(range(712, 815, 30)):
+    for x in range(356 + (j % 2) * 18, 462, 36):
         q = S(x + R(-10, 10), y + R(-9, 9))
         if m[int(q[1]), int(q[0])] > .5: sementes.append(q)
-x0, y0 = (int(v) for v in S(325, 700)); x1, y1 = (int(v) for v in S(470, 915))
+x0, y0 = (int(v) for v in S(325, 682)); x1, y1 = (int(v) for v in S(482, 835))
 janela = np.s_[y0:y1, x0:x1]
 qx_ = xx[janela] + N90[janela] * 9 + N34[janela] * 4; qy_ = yy[janela] + N34[janela] * 9
 dist = np.stack([np.hypot(qx_ - a, qy_ - b) for a, b in sementes])
@@ -306,8 +330,8 @@ for i, (cx, cy) in enumerate(sementes):
 # cerca de varas, falhada, um paiol e uns pés de fruta
 for x, y, ang in passos(horta_pts, 38):
     if rng.random() < .8: caixa(x + R(-6, 6), y + R(-6, 6), ang + R(-.3, .3), R(8, 30), 7, 20, (104, 86, 62))
-caixa(*S(447, 802), 1.5, 96, 70, 36, (118, 98, 76), .1, cumeeira=20, listra=16)
-pomar = [(S(x, y), r) for x, y, r in ((352,745,44),(343,770,34),(456,856,40),(462,878,30),(358,902,36))]
+caixa(*S(344, 726), 1.2, 96, 70, 36, (118, 98, 76), .1, cumeeira=20, listra=16)
+pomar = [(S(x, y), r) for x, y, r in ((386,686,40),(414,690,32),(462,830,36),(446,912,34),(350,690,30))]
 
 # ---------- muro de troncos, portões e vigias ----------
 perto_portao = lambda x, y: any(math.hypot(x - a, y - b) < 62 for a, b in portoes)
@@ -367,13 +391,13 @@ def canoa(x, y, a, l, z):
     poe(s, m.astype(F), np.where(banco, z + 5, h), tinta)
 
 # ---------- pinguela sobre o canal e um jirau de pesca na lagoinha ----------
-pa, pb = S(143, 972), S(203, 938)
+pa, pb = S(292, 925), S(348, 916)
 pang = math.atan2(pb[1] - pa[1], pb[0] - pa[0])
 for x, y, _ in passos([pa, pb], 21):
-    caixa(x + R(-2, 2), y + R(-2, 2), pang + R(-.04, .04), 18, 72 + R(-6, 6), 30, (140, 116, 86), .13)
+    caixa(x + R(-2, 2), y + R(-2, 2), pang + R(-.04, .04), 18, 68 + R(-6, 6), 30, (140, 116, 86), .13)
 for t in range(0, 150, 22):
-    x, y = S(236, 842); caixa(x - t, y + t * .12, .1, 18, 62, 24, (136, 112, 84), .13)
-canoa(*S(166, 842), 1.0, 160, 12)
+    x, y = S(440, 866); caixa(x - t, y + t * .1, .1, 18, 62, 24, (136, 112, 84), .13)
+canoa(*S(362, 868), .5, 150, 12)
 
 # ---------- canoas ----------
 for x, y, a, l in ((236,952,-.55,190),(258,942,-.42,165),(286,952,-.3,175),(318,958,.15,150)):
@@ -381,6 +405,14 @@ for x, y, a, l in ((236,952,-.55,190),(258,942,-.42,165),(286,952,-.3,175),(318,
 for t, l, a in ((330, 120, 0), (520, -118, .12), (660, 122, -.08)):
     canoa(ix + dx_ * t - dy_ * l, iy + dy_ * t + dx_ * l, ang + a, 180, 14)
 canoa(*S(330, 1030), -.35, 170, 14)
+
+# ---------- redes secando perto da água; bancadas junto à oficina ----------
+for k in range(4):
+    x, y = S(478 + k * 17, 1000 + k * 11)
+    for l in (-44, 44): caixa(x + l * .5, y - l * .8, 0, 11, 11, 34, (96, 80, 60))
+    caixa(x, y, -1.01, 100, 22, 34, (92, 96, 88), .35, listra=9)
+for x, y, a, w, h in ((712,772,.5,110,34),(700,786,.5,90,30),(652,722,1.7,120,28),(668,706,.2,70,44)):
+    caixa(*S(x, y), a, w, h, 22, (122, 96, 68), .16, listra=14)
 
 # ---------- varais, hortas pequenas e pegadas na praia ----------
 for _ in range(1400):
@@ -448,7 +480,7 @@ for _ in range(520):
     if clareira[i, j] < .5 or dentro[i, j] < .5 or veda[i, j]: continue
     if N240[i, j] + N90[i, j] * .5 > .25: arvore(x, y, R(16, 40))
     elif rng.random() < .25: copa(x, y, R(8, 18), (88, 104, 56), miolo=3)
-arvore(*S(618, 942), 92); arvore(*S(454, 918), 66)
+arvore(*S(618, 942), 92); arvore(*S(470, 915), 60)
 # coqueiros e bananeiras
 for sx, sy, n in ((668,1108,12),(112,990,8),(214,918,2),(778,802,7),(470,918,4)):
     for _ in range(n):
@@ -503,9 +535,9 @@ grade.save(os.path.join(AQUI, 'comuna-battlemap-grade.jpg'), quality=87)
 
 nomes = grade.copy(); d = ImageDraw.Draw(nomes)
 f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 66)
-for t, x, y in (('Castelinho (ruína)',684,1100),('Casa comunal',541,992),('Praça',645,916),('Horta',394,806),('Casa velha',672,716),
-                ('Portão do morro',450,636),('Portão das canoas',290,884),('Portão da água',556,1028),('Cais',458,1150),('Praia',372,984),
-                ('Riacho (água doce)',290,630),('Vigia',316,724),('Vigia',728,690),('Lagoa da Conceição',300,1180),('Lagoinha',178,826),('Pinguela',190,980)):
+for t, x, y in (('Castelinho (ruína)',684,1100),('Casa comunal',541,992),('Oficina',690,716),('Redes',478,1048),('Praça',645,916),('Horta',402,762),
+                ('Portão do morro',450,636),('Portão das canoas',236,868),('Portão da água',556,1028),('Cais',458,1150),('Praia',372,984),
+                ('Riacho (água doce)',290,630),('Vigia',316,724),('Vigia',728,690),('Lagoa da Conceição',300,1180),('Lagoa de dentro',378,872)):
     d.text(S(x, y), t, font=f, anchor='mm', fill='white', stroke_width=7, stroke_fill=(12, 12, 10))
 nomes.resize((2400, round(2400 * H / W)), Image.LANCZOS).save(os.path.join(AQUI, 'comuna-battlemap-nomes.jpg'), quality=87)
 print('pronto')
