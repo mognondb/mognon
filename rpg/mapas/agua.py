@@ -33,6 +33,14 @@ def pintar(img, alag, agua, h, nivel=5.0, semente=7):
     ve = (.07 + .2 * raso)[..., None]
     agua_nova = agua_nova * (1 - ve) + img * ve
 
+    # o que ficou submerso aparece por baixo: ruas, telhados e divisas de terreno
+    lum = img @ np.array([.3, .59, .11], np.float32)
+    traco = np.clip(lum - ndimage.gaussian_filter(lum, 5), -22, 60)
+    claro = np.clip((lum - 62) / 80, 0, 1)                       # telhado, asfalto, areia
+    fantasma = np.array([168, 178, 160], np.float32)
+    f = (.6 * claro)[..., None]
+    agua_nova = agua_nova * (1 - f) + fantasma * f + (.8 * traco)[..., None]
+
     # margem irregular e macia, sem contorno
     a = ndimage.gaussian_filter(alag.astype(np.float32), 2.2)
     a = np.clip((a - .5 + .16 * ruido(3)) * 2.2 + .5, 0, 1)
