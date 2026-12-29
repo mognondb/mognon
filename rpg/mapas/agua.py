@@ -31,15 +31,16 @@ def pintar(img, alag, agua, h, nivel=5.0, semente=7):
     agua_nova += (ruido(22) * 3.5 + ruido(5) * 2.2 + ruido(1) * 2.0)[..., None]
     # o terreno de baixo ainda transparece no raso
     ve = (.07 + .2 * raso)[..., None]
-    agua_nova = agua_nova * (1 - ve) + img * ve
+    agua_nova = agua_nova * (1 - ve) + ndimage.gaussian_filter(img, (2.6, 2.6, 0)) * ve
 
-    # o que ficou submerso aparece por baixo: ruas, telhados e divisas de terreno
+    # o que ficou submerso aparece por baixo, turvo: só o vulto das ruas e dos telhados
     lum = img @ np.array([.3, .59, .11], np.float32)
-    traco = np.clip(lum - ndimage.gaussian_filter(lum, 5), -22, 60)
-    claro = np.clip((lum - 62) / 80, 0, 1)                       # telhado, asfalto, areia
-    fantasma = np.array([168, 178, 160], np.float32)
-    f = (.6 * claro)[..., None]
-    agua_nova = agua_nova * (1 - f) + fantasma * f + (.8 * traco)[..., None]
+    vulto = ndimage.gaussian_filter(lum, 2.6)
+    claro = np.clip((vulto - 62) / 80, 0, 1)
+    fantasma = np.array([140, 158, 142], np.float32)
+    f = (.34 * claro)[..., None]
+    agua_nova = agua_nova * (1 - f) + fantasma * f
+    agua_nova += (.22 * np.clip(vulto - ndimage.gaussian_filter(lum, 9), -20, 45))[..., None]
 
     # margem irregular e macia, sem contorno
     a = ndimage.gaussian_filter(alag.astype(np.float32), 2.2)
