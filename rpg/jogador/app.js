@@ -2,7 +2,7 @@
 const D = window.DADOS;
 const CHAVE = "oqueresta.personagem.v1";
 const VAZIO = () => ({ passo: 0, nome: "", idade: "", jogador: "", forte: "", oficio: "", esp: "", marca: "", apego: "",
-  objetivo: "", pesos: {}, peso_nota: {}, hab: "", eq: [], pessoal: "", pessoalPorque: "", mochila: [] });
+  objetivo: "", peso: "", peso_nota: {}, hab: "", eq: [], pessoal: "", pessoalPorque: "", mochila: [] });
 
 let P = VAZIO();
 try { P = Object.assign(VAZIO(), JSON.parse(localStorage.getItem(CHAVE)) || {}); } catch (e) {}
@@ -20,9 +20,14 @@ function el(tag, props = {}, ...filhos) {
 }
 const tela = document.getElementById("tela");
 const oficio = () => D.oficios.find(o => o.n === P.oficio);
-const somaPesos = () => Object.values(P.pesos).reduce((a, b) => a + b, 0);
+const pesoDe = () => D.pesos.find(p => p.n === P.peso);
 const ATR = [["Corpo", "Correr, lutar, carregar, resistir"], ["Cabeça", "Perceber, consertar, tratar, lembrar"], ["Coração", "Convencer, mentir, liderar, aguentar o horror"]];
 const todasHab = () => [...D.oficios.flatMap(o => o.hab), ...D.gerais.flatMap(g => g.hab)];
+/* personagem salvo numa versão anterior das regras: o que deixou de existir volta a ficar em branco */
+delete P.pesos;
+if (P.peso && !pesoDe()) P.peso = "";
+if (P.hab && !todasHab().some(h => h[0] === P.hab)) P.hab = "";
+if (P.esp && !(oficio() && oficio().esp.some(e => e[0] === P.esp))) P.esp = "";
 
 /* redesenha sem perder a posição da rolagem */
 function mudar(fn) { fn(); salvar(); const y = tela.scrollTop; desenhar(); tela.scrollTop = y; }
@@ -118,18 +123,17 @@ const PASSOS = [
       ideiasCom("objetivo", "objetivos", D.objetivos)] },
 
   { nome: "Peso",
-    falta: () => somaPesos() ? "" : "Escolha ao menos um Peso.",
-    tela: () => {
-      const usados = somaPesos();
-      return [
-        titulo("Peso", "O defeito que te atrapalha, e o que ele te ensinou."),
-        regra(["Ao menos um Peso. Os níveis somados vão até 3.",
-          "Cada nível tira dados na situação descrita e dá uma habilidade. Elas se acumulam.",
-          "No Medo, diga do quê. Em Má fama e Dívida, conte o que houve."]),
-        el("div", { class: "pontos" }, el("span", {}, "Pontos de Peso: " + usados + " de 3"),
-          el("span", {}, [0, 1, 2].map(i => el("i", { class: i < usados ? "on" : "" })))),
-        el("div", { class: "lista" }, D.pesos.map(cartaoPeso))];
-    } },
+    falta: () => pesoDe() ? "" : "Escolha um Peso.",
+    tela: () => [
+      titulo("Peso", "Algo sem o qual você não passa."),
+      regra(["Um Peso só. O objeto de que você precisa tem 3 usos.",
+        "No primeiro 1 da sessão, em qualquer dado seu, risque 1 uso.",
+        "Com usos, o Peso não atrapalha. Sem nenhum, ele cobra até você repor.",
+        "Para repor: fique com um achado em bom estado (ele não vira estoque) ou consiga numa troca.",
+        "Cada Peso dá uma habilidade."]),
+      el("div", { class: "lista" }, D.pesos.map(p => opcao(P.peso === p.n, () => mudar(() => { P.peso = p.n; }), p.n, p.d,
+        [el("em", {}, "Precisa de: "), p.obj], [el("em", {}, "Sem: "), p.sem], [el("em", {}, p.hab + " (1x por sessão): "), p.tx]))),
+      pesoDe() && campo("Detalhe (opcional)", P.peso, { maxlength: 100 }, false, P.peso_nota)] },
 
   { nome: "Habilidade",
     falta: () => P.hab ? "" : "Escolha uma habilidade.",
@@ -139,7 +143,7 @@ const PASSOS = [
         titulo("Habilidade", "Um truque só seu."),
         regra(["Você começa com uma, e pode chegar a quatro ao longo da campanha.",
           "“Sempre” vale o tempo todo. A outra parte se usa uma vez por sessão.",
-          "As habilidades do Peso já são suas e não contam aqui."]),
+          "A habilidade do Peso já é sua e não conta aqui."]),
         grupos.map((g, i) => el("details", { class: "grupo", open: i === 0 || g.hab.some(h => h[0] === P.hab) ? "" : false },
           el("summary", {}, g.n),
           el("div", { class: "lista" }, g.hab.map(([n, s, u]) => opcao(P.hab === n, () => mudar(() => { P.hab = n; }), n,
@@ -175,38 +179,18 @@ const PASSOS = [
     tela: telaFicha }
 ];
 
-function cartaoPeso(p) {
-  const nivel = P.pesos[p.n] || 0;
-  const outros = somaPesos() - nivel;
-  const aberto = aberta === p.n || nivel > 0;
-  return el("div", { class: "peso" + (nivel ? " sim" : "") },
-    el("button", { type: "button", "aria-expanded": String(aberto), onclick: () => mudar(() => { aberta = aberta === p.n ? "" : p.n; }) },
-      el("b", {}, p.n, el("em", {}, nivel ? "nível " + nivel : aberto ? "−" : "+")), el("span", {}, p.d)),
-    aberto && p.nv.map(([tira, hab, texto], i) => el("button", { type: "button", class: "nivel" + (i < nivel ? " on" : ""),
-      disabled: outros + i + 1 > 3 ? "" : false, "aria-pressed": String(i < nivel),
-      onclick: () => mudar(() => {
-        if (nivel === i + 1) { delete P.pesos[p.n]; aberta = p.n; } else P.pesos[p.n] = i + 1;
-      }) },
-      el("i", {}, String(i + 1)),
-      el("div", {}, el("span", { class: "tira" }, tira), el("span", {}, el("b", {}, hab + ". "), texto)))),
-    nivel > 0 && el("div", { style: "padding:0 14px 12px" }, campo("Detalhe (opcional)", p.n, { maxlength: 100 }, false, P.peso_nota)));
-}
-let aberta = "";
-
-function pesosEscolhidos() {
-  return D.pesos.filter(p => P.pesos[p.n]).map(p => ({ p, n: P.pesos[p.n], nota: (P.peso_nota[p.n] || "").trim() }));
-}
 function resumo() {
   const hab = todasHab().find(h => h[0] === P.hab);
   const eq = oficio() ? oficio().eq.filter(e => P.eq.includes(e[0])) : [];
+  const peso = pesoDe(), nota = peso ? (P.peso_nota[peso.n] || "").trim() : "";
   return [
     [1, "Atributos", ATR.map(([a]) => a + " " + (P.forte === a ? 2 : 1)).join(" · ")],
     [2, "Ofício", P.oficio + (P.esp ? " · " + P.esp : "")],
     [3, "Marca", P.marca],
     [4, "Apego", P.apego],
     [5, "Objetivo", P.objetivo],
-    [6, "Peso", pesosEscolhidos().map(({ p, n, nota }) => p.n + " " + n + (nota ? " (" + nota + ")" : "") + " — " + p.nv[n - 1][0] +
-      ". Habilidades: " + p.nv.slice(0, n).map(x => x[1]).join(", ")).join("\n")],
+    [6, "Peso", peso ? peso.n + (nota ? " (" + nota + ")" : "") + ". Precisa de " + peso.obj + " (usos: ☐ ☐ ☐). Sem: " + peso.sem +
+      ".\n" + peso.hab + " (1x por sessão): " + peso.tx : ""],
     [7, "Habilidade", hab ? hab[0] + ". Sempre: " + hab[1] + " 1x por sessão: " + hab[2] : ""],
     [8, "Equipamento", eq.map(e => e[0] + " (" + e[1] + ")").join("\n")],
     [8, "Item pessoal", P.pessoal + (P.pessoalPorque.trim() ? " — " + P.pessoalPorque : "")],
@@ -282,7 +266,7 @@ function desenhar() {
     class: i === P.passo ? "aqui" : i < P.passo ? "feito" : "", "aria-label": p.nome, disabled: liberado(i) ? false : "", onclick: () => ir(i) })));
   rodape();
 }
-function ir(i) { P.passo = i; aberta = ""; salvar(); desenhar(); tela.scrollTop = 0; }
+function ir(i) { P.passo = i; salvar(); desenhar(); tela.scrollTop = 0; }
 voltar.addEventListener("click", () => ir(P.passo - 1));
 seguir.addEventListener("click", () => { if (!PASSOS[P.passo].falta()) ir(P.passo + 1); });
 desenhar();

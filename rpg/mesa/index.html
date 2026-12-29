@@ -243,7 +243,7 @@ function montarFicha(id) {
     const frase = mortal.c.checked
       ? (v === 6 ? "6: sai inteiro." : v >= 4 ? `${v}: consegue, mas leva um ferimento leve ou perde algo importante.` : `${v}: ferimento grave.`)
       : (v === 6 ? "6: consegue." : v >= 4 ? `${v}: consegue, mas paga um preço.` : `${v}: dá errado, a situação piora.`);
-    const uns = mortal.c.checked && dados.every(d => d === 1) ? " Contra os mortos, é mordida." : "";
+    const uns = mortal.c.checked && dados.every(d => d === 1) ? " Contra os mortos, é o abraço." : "";
     mostrar(ATR[atrSel.value] + (mortal.c.checked ? " (risco mortal)" : ""), dados, v, frase + uns);
   }
   const btRolar = el("button", { type: "button", class: "primary", onclick: () => {

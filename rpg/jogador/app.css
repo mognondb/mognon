@@ -70,22 +70,6 @@ label.campo textarea{min-height:84px;resize:vertical}
 .troca button{flex:1;border:0;background:none;border-radius:9px;padding:9px 4px;font:500 15px "Oswald",Impact,sans-serif;letter-spacing:.08em;text-transform:uppercase}
 .troca button[aria-pressed="true"]{background:var(--faixa);color:var(--faixa-tx)}
 
-.pontos{position:sticky;top:-18px;z-index:2;background:var(--papel);padding:10px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
-.pontos i{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid var(--vermelho);margin-left:5px;vertical-align:middle}
-.pontos i.on{background:var(--vermelho)}
-.peso{background:var(--cartao);border:1.5px solid var(--linha);border-radius:14px;overflow:hidden}
-.peso.sim{border-color:var(--vermelho);box-shadow:inset 0 0 0 1px var(--vermelho)}
-.peso>button{display:block;width:100%;text-align:left;background:none;border:0;padding:12px 14px}
-.peso>button:not(.nivel) b{display:flex;justify-content:space-between;gap:8px;font:500 17px "Oswald",Impact,sans-serif;letter-spacing:.05em;text-transform:uppercase}
-.peso>button:not(.nivel) b em{font-style:normal;color:var(--vermelho);white-space:nowrap;font-size:14px}
-.peso>button:not(.nivel) span{display:block;font-size:15px;color:var(--suave);font-style:italic;line-height:1.35}
-.nivel{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--linha);padding:10px 14px}
-.nivel>i{font:700 22px "Oswald",sans-serif;font-style:normal;color:var(--suave);width:16px;flex:none}
-.nivel span{display:block;font-size:14.5px;line-height:1.35}
-.nivel .tira{color:var(--vermelho)}
-.nivel.on{background:var(--fundo-regra)}
-.nivel.on>i{color:var(--vermelho)}
-.nivel:disabled{opacity:.45}
 
 .contagem{font-size:15px;color:var(--suave);font-weight:400;letter-spacing:0;text-transform:none;font-family:"Source Sans 3",sans-serif}
 details.grupo{margin-top:8px}
