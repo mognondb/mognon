@@ -22,6 +22,10 @@ const tela = document.getElementById("tela");
 const oficio = () => D.oficios.find(o => o.n === P.oficio);
 const somaPesos = () => Object.values(P.pesos).reduce((a, b) => a + b, 0);
 const ATR = [["Corpo", "Correr, lutar, carregar, resistir"], ["Cabeça", "Perceber, consertar, tratar, lembrar"], ["Coração", "Convencer, mentir, liderar, aguentar o horror"]];
+const TIPOS = [
+  ["Busca", "Algo seu que você quer alcançar ou descobrir. Passos: pista, encontro e resposta.", "buscas"],
+  ["Pendência", "Algo que ficou para trás e cobra. Passos: pista, encontro e resposta.", "pendencias"],
+  ["Causa", "Uma mudança na comuna que hoje não passaria. Junte Prova, Apoio e Jeito, e leve à assembleia.", "causas"]];
 const todasHab = () => [...D.oficios.flatMap(o => o.hab), ...D.gerais.flatMap(g => g.hab)];
 
 /* redesenha sem perder a posição da rolagem */
@@ -103,16 +107,16 @@ const PASSOS = [
   { nome: "Objetivo",
     falta: () => P.objetivo.trim() ? "" : "Escreva ou escolha um objetivo.",
     tela: () => [
-      titulo("Objetivo", "Um motivo só seu para sair do muro."),
-      regra(["Avança em três passos: pista, encontro e resposta. Cada passo vale 1 de Vivência.",
+      titulo("Objetivo", "O que você quer e ainda não tem."),
+      regra(["Escolha um. Avança em três passos, e cada um vale 1 de Vivência.",
         "O Narrador diz em segredo onde está o próximo passo. Só avança se a expedição for até lá.",
         "Prazo de três marcas: cada expedição para outro lugar risca uma. Na terceira, o passo se perde.",
         "Seu objetivo atrapalha o de outro jogador. Dispute a assembleia."]),
-      el("div", { class: "troca" }, ["Busca", "Pendência"].map(t => el("button", { type: "button", "aria-pressed": String(P.tipoObj === t),
+      el("div", { class: "troca" }, TIPOS.map(([t]) => el("button", { type: "button", "aria-pressed": String(P.tipoObj === t),
         onclick: () => mudar(() => { if (P.tipoObj !== t) { P.tipoObj = t; P.objetivo = ""; } }) }, t))),
-      el("p", { class: "sub" }, P.tipoObj === "Busca" ? "Busca: descobrir algo que você não sabe." : "Pendência: resolver algo que ficou para trás."),
+      el("p", { class: "sub" }, TIPOS.find(t => t[0] === P.tipoObj)[1]),
       campo("Seu objetivo", "objetivo", { maxlength: 140 }, true),
-      el("h2", {}, "Ou toque numa ideia"), ideias("objetivo", P.tipoObj === "Busca" ? D.buscas : D.pendencias)] },
+      el("h2", {}, "Ou toque numa ideia"), ideias("objetivo", D[TIPOS.find(t => t[0] === P.tipoObj)[2]])] },
 
   { nome: "Peso",
     falta: () => somaPesos() ? "" : "Escolha ao menos um Peso.",
