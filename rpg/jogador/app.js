@@ -109,11 +109,11 @@ const PASSOS = [
   { nome: "Objetivo",
     falta: () => P.objetivo.trim() ? "" : "Escreva ou escolha um objetivo.",
     tela: () => [
-      titulo("Objetivo", "O que você quer e ainda não pode."),
-      regra(["Três passos, cada um vale 1 de Vivência: Pista (descobrir como), Conquista (conseguir o que falta) e Desfecho (resolver na vila).",
-        "Se muda uma regra ou costume da comuna, o Desfecho é votado na assembleia.",
-        "Prazo de três marcas: cada expedição para longe do seu passo risca uma.",
-        "Seu objetivo atrapalha o de outro jogador. Dispute a assembleia."]),
+      titulo("Objetivo", "Algo seu, concreto e difícil de conseguir."),
+      regra(["Pode ser achar quem sumiu, levantar uma obra, acertar uma conta. Pede várias expedições.",
+        "Não tem passos marcados: o caminho é construído nas mesas.",
+        "Em cada assembleia o Narrador diz em segredo onde há algo sobre o seu objetivo. Dispute o destino.",
+        "Quando ele anda de verdade, você marca 1 de Vivência."]),
       campo("Seu objetivo", "objetivo", { maxlength: 140, placeholder: "Escreva ou toque numa ideia" }, true),
       ideiasCom("objetivo", "objetivos", D.objetivos)] },
 
@@ -237,7 +237,7 @@ function telaFicha() {
 
   return [
     titulo(faltam.length ? "Quase lá" : "Ficha pronta", faltam.length ? "Toque no que falta para completar." : "Envie ao mestre. Toque num bloco para mudar."),
-    regra(["Vivência: +1 por voltar vivo, +1 por fazer diferença. Com 3, ganha habilidade nova.",
+    regra(["Vivência: +1 por voltar vivo, +1 por fazer diferença, +1 se o objetivo andou. Com 3, habilidade nova.",
       "Ferimento leve: −1 quando atrapalha. O segundo vira grave. O segundo grave mata.",
       "Antes de rolar, diga o que quer e como. Risco mortal é avisado antes."]),
     el("div", { class: "ficha" },
