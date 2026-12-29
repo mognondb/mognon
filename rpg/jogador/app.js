@@ -2,7 +2,7 @@
 const D = window.DADOS;
 const CHAVE = "oqueresta.personagem.v1";
 const VAZIO = () => ({ passo: 0, nome: "", idade: "", jogador: "", forte: "", oficio: "", esp: "", marca: "", apego: "",
-  tipoObj: "Busca", objetivo: "", pesos: {}, peso_nota: {}, hab: "", eq: [], pessoal: "", pessoalPorque: "", soltos: ["", "", ""] });
+  objetivo: "", pesos: {}, peso_nota: {}, hab: "", eq: [], pessoal: "", pessoalPorque: "", soltos: ["", "", ""] });
 
 let P = VAZIO();
 try { P = Object.assign(VAZIO(), JSON.parse(localStorage.getItem(CHAVE)) || {}); } catch (e) {}
@@ -22,10 +22,6 @@ const tela = document.getElementById("tela");
 const oficio = () => D.oficios.find(o => o.n === P.oficio);
 const somaPesos = () => Object.values(P.pesos).reduce((a, b) => a + b, 0);
 const ATR = [["Corpo", "Correr, lutar, carregar, resistir"], ["Cabeça", "Perceber, consertar, tratar, lembrar"], ["Coração", "Convencer, mentir, liderar, aguentar o horror"]];
-const TIPOS = [
-  ["Busca", "Algo seu que você quer alcançar ou descobrir. Passos: pista, encontro e resposta.", "buscas"],
-  ["Pendência", "Algo que ficou para trás e cobra. Passos: pista, encontro e resposta.", "pendencias"],
-  ["Causa", "Uma mudança na comuna que hoje não passaria. Junte Prova, Apoio e Jeito, e leve à assembleia.", "causas"]];
 const todasHab = () => [...D.oficios.flatMap(o => o.hab), ...D.gerais.flatMap(g => g.hab)];
 
 /* redesenha sem perder a posição da rolagem */
@@ -45,6 +41,12 @@ const opcao = (sel, acao, nome, ...linhas) => el("button", { type: "button", cla
 function ideias(chave, lista) {
   return el("div", { class: "chips" }, lista.map(t => el("button", { type: "button", "aria-pressed": String(P[chave] === t),
     onclick: () => mudar(() => { P[chave] = t; }) }, t)));
+}
+/* ideias do ofício escolhido primeiro, depois as de qualquer um */
+function ideiasCom(chave, propria, gerais) {
+  const o = oficio();
+  return [o && [el("h2", {}, "Ideias de " + o.n), ideias(chave, o[propria])],
+    el("h2", {}, "Ideias gerais"), ideias(chave, gerais)];
 }
 
 const PASSOS = [
@@ -93,7 +95,7 @@ const PASSOS = [
       regra(["Quando a Marca ajuda na ação, você ganha +1 dado (no lugar do ofício, não somam).",
         "Pergunte-se: o que você aprendeu do jeito difícil?"]),
       campo("Sua Marca", "marca", { maxlength: 120, placeholder: "Escreva com suas palavras" }, true),
-      el("h2", {}, "Ou toque numa ideia"), ideias("marca", D.marcas)] },
+      ideiasCom("marca", "marcas", D.marcas)] },
 
   { nome: "Apego",
     falta: () => P.apego.trim() ? "" : "Escreva ou escolha um Apego.",
@@ -107,16 +109,13 @@ const PASSOS = [
   { nome: "Objetivo",
     falta: () => P.objetivo.trim() ? "" : "Escreva ou escolha um objetivo.",
     tela: () => [
-      titulo("Objetivo", "O que você quer e ainda não tem."),
-      regra(["Escolha um. Avança em três passos, e cada um vale 1 de Vivência.",
-        "O Narrador diz em segredo onde está o próximo passo. Só avança se a expedição for até lá.",
-        "Prazo de três marcas: cada expedição para outro lugar risca uma. Na terceira, o passo se perde.",
+      titulo("Objetivo", "O que você quer e ainda não pode."),
+      regra(["Três passos, cada um vale 1 de Vivência: Pista (descobrir como), Conquista (conseguir o que falta) e Desfecho (resolver na vila).",
+        "Se muda uma regra ou costume da comuna, o Desfecho é votado na assembleia.",
+        "Prazo de três marcas: cada expedição para longe do seu passo risca uma.",
         "Seu objetivo atrapalha o de outro jogador. Dispute a assembleia."]),
-      el("div", { class: "troca" }, TIPOS.map(([t]) => el("button", { type: "button", "aria-pressed": String(P.tipoObj === t),
-        onclick: () => mudar(() => { if (P.tipoObj !== t) { P.tipoObj = t; P.objetivo = ""; } }) }, t))),
-      el("p", { class: "sub" }, TIPOS.find(t => t[0] === P.tipoObj)[1]),
-      campo("Seu objetivo", "objetivo", { maxlength: 140 }, true),
-      el("h2", {}, "Ou toque numa ideia"), ideias("objetivo", D[TIPOS.find(t => t[0] === P.tipoObj)[2]])] },
+      campo("Seu objetivo", "objetivo", { maxlength: 140, placeholder: "Escreva ou toque numa ideia" }, true),
+      ideiasCom("objetivo", "objetivos", D.objetivos)] },
 
   { nome: "Peso",
     falta: () => somaPesos() ? "" : "Escolha ao menos um Peso.",
@@ -199,7 +198,7 @@ function resumo() {
     [2, "Ofício", P.oficio + (P.esp ? " · " + P.esp : "")],
     [3, "Marca", P.marca],
     [4, "Apego", P.apego],
-    [5, P.tipoObj, P.objetivo],
+    [5, "Objetivo", P.objetivo],
     [6, "Peso", pesosEscolhidos().map(({ p, n, nota }) => p.n + " " + n + (nota ? " (" + nota + ")" : "") + " — " + p.nv[n - 1][0] +
       ". Habilidades: " + p.nv.slice(0, n).map(x => x[1]).join(", ")).join("\n")],
     [7, "Habilidade", hab ? hab[0] + ". Sempre: " + hab[1] + " 1x por sessão: " + hab[2] : ""],
