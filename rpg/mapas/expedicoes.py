@@ -122,8 +122,8 @@ for i, (nome, lat, lon, per, ach, risco) in enumerate(P, 1):
     q = px(lat, lon)
     assert 30 < q[0] < SZ - 30 and 30 < q[1] < SZ - 30, nome
     dist = math.hypot((lat - LAT) * 111.0, (lon - LON) * 111.32 * math.cos(math.radians(LAT)))
-    d.ellipse((q[0] - 30, q[1] - 30, q[0] + 30, q[1] + 30), fill=COR[per], outline='white', width=5)
-    d.text(q, str(i), font=fonte(30), fill='white', anchor='mm')
+    d.ellipse((q[0] - 40, q[1] - 40, q[0] + 40, q[1] + 40), fill=COR[per], outline='white', width=6)
+    d.text(q, str(i), font=fonte(40), fill='white', anchor='mm')
     lista.append((i, nome, dist, per, ach, risco, q))
 d.ellipse((o[0] - 24, o[1] - 24, o[0] + 24, o[1] + 24), fill=(20, 20, 20), outline='white', width=8)
 t((o[0], o[1] + 56), 'A COMUNA', 48)
@@ -152,3 +152,20 @@ doc = (f'<!doctype html><meta charset="utf-8"><style>{css}</style>'
        + pagina('ilha', base, 'ONDE BUSCAR · A ILHA', lista[:-NC])
        + pagina('cont', base.crop((0, 0, int(SZ * 0.665), SZ)), 'ONDE BUSCAR · O CONTINENTE', lista[-NC:]))
 open(os.path.join(TMP, 'mapa.html'), 'w').write(doc)
+
+# versão A4 para impressora comum: página 1 só o mapa, depois a legenda
+a4 = '''@page{size:A4;margin:8mm} body{margin:0;color:#222;font-family:'DejaVu Serif',serif}
+.m{break-after:page;text-align:center} .m img{width:194mm;height:194mm} .m h1{margin:6mm 0 4mm} .m p{font-size:10pt}
+h1{font-size:15pt;margin:0 0 2mm} h2{font-size:11.5pt;margin:2mm 0 1mm;column-span:all} .l{columns:2;column-gap:5mm}
+.i{break-inside:avoid;display:flex;gap:2mm;border-top:1px solid #aaa;padding:.45mm 0}
+.n{width:5.6mm;height:5.6mm;border-radius:50%;color:#fff;font-size:7.5pt;text-align:center;line-height:5.6mm;flex:none}
+.p1{background:#4a8c42}.p2{background:#d6921e}.p3{background:#b0281e} *{-webkit-print-color-adjust:exact}
+h3{margin:0;font-size:8.6pt} h3 span{font-weight:400;color:#666;font-size:7.4pt} p{margin:0;font-size:7.4pt;line-height:1.2} .r{color:#7c2a1c}
+.d{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 3px 0 8px} .c{font-size:6.4pt;color:#666;margin-top:2mm}'''
+chave = '<i class="d p1"></i>arriscado<i class="d p2"></i>perigoso<i class="d p3"></i>quase ninguém volta'
+credito = '<p class="c">Trinta anos depois, mar 5 m acima (azul-claro: alagado). Imagem: Sentinel-2 cloudless by EOX (CC BY 4.0), dados Copernicus modificados; relevo: Terrain Tiles (AWS).</p>'
+doc4 = (f'<!doctype html><meta charset="utf-8"><style>{a4}</style>'
+        f'<div class="m"><h1>ONDE BUSCAR</h1><img src="data:image/jpeg;base64,{b64(base)}"><p>{chave}</p>{credito}</div>'
+        f'<h1>ONDE BUSCAR · LEGENDA</h1><p>O que se ouve falar de cada lugar. Nada é garantido. {chave}</p>'
+        f'<div class="l"><h2>A ilha</h2>{itens(lista[:-NC])}<h2>O continente</h2>{itens(lista[-NC:])}</div>')
+open(os.path.join(TMP, 'a4.html'), 'w').write(doc4)
