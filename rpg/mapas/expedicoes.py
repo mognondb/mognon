@@ -1,4 +1,4 @@
-"""Mapa de expedições: 50 x 50 km em volta da Comuna, com pontos de recurso e perigo.
+"""Mapa de expedições: ilha inteira (68 x 68 km), distâncias a partir da Comuna, com pontos de recurso e perigo.
 Uso: python3 -I expedicoes.py <pasta de trabalho>. Imagem: Sentinel-2 cloudless (EOX, CC BY 4.0); relevo: Terrain Tiles (AWS)."""
 import io, math, sys, os, glob, base64, html, urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -8,9 +8,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 TMP = sys.argv[1]
 AQUI = os.path.dirname(os.path.abspath(__file__))
-LAT, LON, LADO = -27.518, -48.442, 50.0          # Comuna, lado em km
-dlat = LADO / 2 / 111.0; dlon = LADO / 2 / (111.32 * math.cos(math.radians(LAT)))
-W, E, N, S = LON - dlon, LON + dlon, LAT + dlat, LAT - dlat
+LAT, LON = -27.518, -48.442                      # Comuna
+CLAT, CLON, LADO = -27.573, -48.675, 68.0        # centro do mapa e lado em km
+dlat = LADO / 2 / 111.0; dlon = LADO / 2 / (111.32 * math.cos(math.radians(CLAT)))
+W, E, N, S = CLON - dlon, CLON + dlon, CLAT + dlat, CLAT - dlat
 
 def xy(lon, lat, z):
     n = 2 ** z; r = math.radians(lat)
@@ -75,7 +76,35 @@ P = [
  ('Forte de Anhatomirim', -27.428, -48.566, 1, 'abrigo de pedra, armas antigas, lanternas', 'só de barco; não se sabe quem está lá'),
  ('Aeroporto', -27.668, -48.545, 3, 'lanternas, cordas, combustível, rádio comunicador', 'campo aberto; horda espalhada'),
  ('Rio Tavares e Campeche', -27.662, -48.487, 2, 'hortas abandonadas, mudas, placas solares', 'longe de casa; duas noites fora'),
+ ('Lagoa do Peri', -27.728, -48.522, 2, 'água doce, peixe, madeira grande, ervas', 'mata fechada; tomados imóveis entre as árvores'),
+ ('Ribeirão da Ilha', -27.715, -48.562, 2, 'ostras, barcos, cal, ferramentas antigas', 'uma comunidade que não recebe ninguém'),
+ ('Armação', -27.750, -48.506, 2, 'barcos grandes, óleo, redes, cabos', 'ressaca destruiu o caminho; só pela praia'),
+ ('Pântano do Sul', -27.781, -48.509, 2, 'peixe seco, anzóis, motores de barco', 'três dias de ida; ninguém sabe quem ficou'),
+ ('Naufragados e o farol', -27.833, -48.566, 3, 'lentes, lanterna do farol, armas do fortim', 'trilha longa sem abrigo; o farol ainda acende'),
+ ('Palhoça (continente)', -27.645, -48.668, 3, 'fazendas, máquinas, combustível, gado', 'travessia longa; bandos organizados'),
+ ('Antônio Carlos (continente)', -27.517, -48.768, 2, 'sítios, sementes, tratores, animais de criação', 'famílias entrincheiradas que atiram primeiro'),
+ ('São Pedro de Alcântara', -27.567, -48.806, 3, 'o presídio: armas, uniformes, grades, gerador', 'quem estava preso nunca saiu, ou saiu'),
+ ('Santo Amaro da Imperatriz', -27.688, -48.780, 2, 'águas termais, ervas, madeira, hotéis', 'vales fechados; a Mata é mais velha ali'),
+ ('Posto da BR-101', -27.415, -48.652, 2, 'caminhões parados com carga, pneus, diesel velho', 'quem passa pela estrada é visto de longe'),
+ ('Sorocaba de Dentro', -27.428, -48.752, 1, 'engenho de farinha, mandioca, cana, mel', 'sitiantes que só trocam, nunca dão'),
+ ('Major Gercino', -27.420, -48.948, 2, 'milho, gado solto, sementes antigas', 'quatro dias de caminhada; serra com neblina'),
+ ('Pedreira de Biguaçu', -27.522, -48.700, 2, 'pedra, explosivo velho, ferro, correntes', 'explosivo instável; galerias onde algo dorme'),
+ ('Hospital Regional', -27.586, -48.628, 3, 'antibiótico, sutura, instrumentos, talas', 'quem morreu ali na queda ainda está lá'),
+ ('Galpões da BR-101', -27.625, -48.646, 3, 'sal, roupas, ferramentas, potes, pilhas', 'um bando cobra pedágio em gente'),
+ ('Pedra Branca', -27.633, -48.692, 2, 'laboratórios, painéis, bombas de água, livros', 'vidro quebrado, escuro, ninhos'),
+ ('Angelina e o santuário', -27.570, -48.990, 2, 'moinho, remédios das freiras, velas, hortas', 'dizem que há fiéis que alimentam os tomados'),
+ ('Águas Mornas', -27.697, -48.824, 1, 'nascentes, hortas, galinhas, chá', 'longe; a volta é morro acima'),
+ ('Enseada de Brito', -27.737, -48.632, 1, 'canoas, engenhos, vila antiga de pedra', 'gente que vigia o mar e não avisa'),
+ ('Serra do Tabuleiro', -27.782, -48.735, 3, 'caça grande, madeira de lei, ervas raras', 'a Mata fechada; os colossos'),
+ ('Pinheira', -27.848, -48.610, 2, 'barcos, redes, casas de veraneio', 'isolada pela água; ninguém voltou para contar'),
 ]
+CONT = {'Estreito (continente)', 'Ceasa de São José', 'Biguaçu', 'Governador Celso Ramos', 'Palhoça (continente)',
+        'Antônio Carlos (continente)', 'São Pedro de Alcântara', 'Santo Amaro da Imperatriz', 'Posto da BR-101',
+        'Sorocaba de Dentro', 'Major Gercino', 'Pedreira de Biguaçu', 'Hospital Regional', 'Galpões da BR-101',
+        'Pedra Branca', 'Angelina e o santuário', 'Águas Mornas', 'Enseada de Brito', 'Serra do Tabuleiro', 'Pinheira'}
+assert CONT <= {p[0] for p in P}
+NC = len(CONT)
+P = sorted(P, key=lambda p: p[0] in CONT)          # ilha primeiro, continente depois
 COR = {1: (74, 140, 66), 2: (214, 146, 30), 3: (176, 40, 30)}
 def fonte(n, b=True):
     nome = 'DejaVuSerif-Bold.ttf' if b else 'DejaVuSerif.ttf'
@@ -83,36 +112,43 @@ def fonte(n, b=True):
 d = ImageDraw.Draw(base, 'RGBA')
 def t(p, s, n, fill='white'): d.text(p, s, font=fonte(n), fill=fill, anchor='mm', stroke_width=5, stroke_fill=(18, 14, 8))
 o = px(LAT, LON); kmpx = SZ / LADO
-for km in (5, 10, 20):
+for km in (5, 10, 20, 30):
     r = km * kmpx
-    for g in range(0, 360, 2 if km == 20 else 4):
-        d.arc((o[0] - r, o[1] - r, o[0] + r, o[1] + r), g, g + (1.1 if km == 20 else 2), fill=(255, 240, 200, 170), width=4)
-    t((o[0], o[1] - r), f'{km} km', 34, (255, 240, 200))
+    for g in range(0, 360, 2 if km >= 20 else 4):
+        d.arc((o[0] - r, o[1] - r, o[0] + r, o[1] + r), g, g + (1.1 if km >= 20 else 2), fill=(255, 240, 200, 170), width=4)
+    t((o[0] - r * 0.64, o[1] - r * 0.77), f'{km} km', 30, (255, 240, 200))
 lista = []
 for i, (nome, lat, lon, per, ach, risco) in enumerate(P, 1):
     q = px(lat, lon)
     assert 30 < q[0] < SZ - 30 and 30 < q[1] < SZ - 30, nome
     dist = math.hypot((lat - LAT) * 111.0, (lon - LON) * 111.32 * math.cos(math.radians(LAT)))
-    d.ellipse((q[0] - 34, q[1] - 34, q[0] + 34, q[1] + 34), fill=COR[per], outline='white', width=6)
-    d.text(q, str(i), font=fonte(34), fill='white', anchor='mm')
+    d.ellipse((q[0] - 30, q[1] - 30, q[0] + 30, q[1] + 30), fill=COR[per], outline='white', width=5)
+    d.text(q, str(i), font=fonte(30), fill='white', anchor='mm')
     lista.append((i, nome, dist, per, ach, risco, q))
 d.ellipse((o[0] - 24, o[1] - 24, o[0] + 24, o[1] + 24), fill=(20, 20, 20), outline='white', width=8)
 t((o[0], o[1] + 56), 'A COMUNA', 48)
 y = SZ - 90; d.line((80, y, 80 + 5 * kmpx, y), fill='white', width=12); t((80 + 2.5 * kmpx, y - 44), '5 km', 40)
 base.save(os.path.join(AQUI, 'expedicoes-mapa.jpg'), quality=85)
 
-# folha A3: mapa à esquerda, legenda à direita
-buf = io.BytesIO(); base.save(buf, 'JPEG', quality=86); b64 = base64.b64encode(buf.getvalue()).decode()
-itens = ''.join(f'<div class="i"><b class="n p{per}">{i}</b><div><h3>{html.escape(nome)} <span>{dist:.0f} km</span></h3><p><em>Talvez haja:</em> {html.escape(ach)}</p><p class="r"><em>Perigo:</em> {html.escape(risco)}</p></div></div>'
-                for i, nome, dist, per, ach, risco, q in lista)
-doc = f'''<!doctype html><meta charset="utf-8"><style>
-@page{{size:420mm 297mm;margin:0}} body{{margin:0;width:420mm;height:297mm;display:flex;background:#efe8d8;color:#26221b;font-family:'DejaVu Serif',serif}}
-img{{width:283mm;height:283mm;margin:7mm}} aside{{flex:1;margin:7mm 6mm 0 0}}
-h1{{font-size:17pt;margin:0 0 1mm;letter-spacing:.5pt}} .leg{{font-size:7.4pt;margin:0 0 2mm}} .leg i{{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 3px 0 6px}}
-.i{{display:flex;gap:2mm;border-top:1px solid #b9ae98;padding:.9mm 0}} .n{{width:5.6mm;height:5.6mm;border-radius:50%;color:#fff;font-size:7.5pt;text-align:center;line-height:5.6mm;flex:none}}
-.p1{{background:#4a8c42}}.p2{{background:#d6921e}}.p3{{background:#b0281e}}
-h3{{margin:0;font-size:8.4pt}} h3 span{{font-weight:400;color:#7a705e;font-size:7pt}} p{{margin:0;font-size:6.9pt;line-height:1.22}} .r{{color:#7c2a1c}} .c{{font-size:5.8pt;color:#7a705e;margin-top:1.5mm}}
-</style><img src="data:image/jpeg;base64,{b64}"><aside><h1>ONDE BUSCAR</h1>
-<p class="leg">O que se ouve falar de cada lugar. Nada é garantido.<br><i class="p1"></i>arriscado<i class="p2"></i>perigoso<i class="p3"></i>quase ninguém volta</p>{itens}
-<p class="c">Trinta anos depois, mar 5 m acima (azul-claro: alagado). Imagem: Sentinel-2 cloudless by EOX (CC BY 4.0), dados Copernicus modificados; relevo: Terrain Tiles (AWS).</p></aside>'''
+# folha A3 em duas páginas: ilha (mapa inteiro) e continente (mapa ampliado)
+def b64(im):
+    buf = io.BytesIO(); im.save(buf, 'JPEG', quality=86); return base64.b64encode(buf.getvalue()).decode()
+def itens(l):
+    return ''.join(f'<div class="i"><b class="n p{per}">{i}</b><div><h3>{html.escape(nome.replace(" (continente)", ""))} <span>{dist:.0f} km</span></h3><p><em>Talvez haja:</em> {html.escape(ach)}</p><p class="r"><em>Perigo:</em> {html.escape(risco)}</p></div></div>'
+                   for i, nome, dist, per, ach, risco, q in l)
+def pagina(cls, im, titulo, l):
+    return (f'<section class="{cls}"><img src="data:image/jpeg;base64,{b64(im)}"><aside><h1>{titulo}</h1>'
+            '<p class="leg">O que se ouve falar de cada lugar. Nada é garantido.<br><i class="p1"></i>arriscado<i class="p2"></i>perigoso<i class="p3"></i>quase ninguém volta</p>'
+            f'<div class="l">{itens(l)}</div><p class="c">Trinta anos depois, mar 5 m acima (azul-claro: alagado). Imagem: Sentinel-2 cloudless by EOX (CC BY 4.0), dados Copernicus modificados; relevo: Terrain Tiles (AWS).</p></aside></section>')
+css = '''@page{size:420mm 297mm;margin:0} body{margin:0;background:#efe8d8;color:#26221b;font-family:'DejaVu Serif',serif}
+section{width:420mm;height:297mm;display:flex;break-after:page;overflow:hidden} section:last-child{break-after:auto}
+img{height:275mm;margin:11mm 6mm 11mm 7mm;flex:none} .ilha img{width:275mm} .cont img{width:183mm}
+aside{flex:1;margin:7mm 6mm 0 0} .l{columns:2;column-gap:4mm} .cont .l{columns:3} .i{break-inside:avoid;display:flex;gap:2mm;border-top:1px solid #b9ae98;padding:.9mm 0}
+h1{font-size:17pt;margin:0 0 1mm;letter-spacing:.5pt} .leg{font-size:7.8pt;margin:0 0 2mm} .leg i{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 3px 0 6px}
+.n{width:5.6mm;height:5.6mm;border-radius:50%;color:#fff;font-size:7.5pt;text-align:center;line-height:5.6mm;flex:none}
+.p1{background:#4a8c42}.p2{background:#d6921e}.p3{background:#b0281e}
+h3{margin:0;font-size:8.6pt} h3 span{font-weight:400;color:#7a705e;font-size:7pt} p{margin:0;font-size:7.2pt;line-height:1.25} .r{color:#7c2a1c} .c{font-size:6.4pt;color:#7a705e;margin-top:1.5mm}'''
+doc = (f'<!doctype html><meta charset="utf-8"><style>{css}</style>'
+       + pagina('ilha', base, 'ONDE BUSCAR · A ILHA', lista[:-NC])
+       + pagina('cont', base.crop((0, 0, int(SZ * 0.665), SZ)), 'ONDE BUSCAR · O CONTINENTE', lista[-NC:]))
 open(os.path.join(TMP, 'mapa.html'), 'w').write(doc)
