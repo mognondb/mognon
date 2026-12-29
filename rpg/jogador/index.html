@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>O Que Resta — Meu personagem</title>
+<meta name="claude:search" content="Criador de personagem do RPG O Que Resta, pensado para o celular. O jogador preenche a ficha passo a passo, lê um resumo da regra em cada tela e no fim copia a ficha para enviar ao mestre.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#27231d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Source+Sans+3:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<div id="app">
+  <header id="topo">
+    <div class="marca"><span>O Que Resta</span><span id="contador"></span></div>
+    <div id="progresso"></div>
+  </header>
+  <main id="tela"></main>
+  <footer id="base">
+    <p id="falta"></p>
+    <div class="botoes">
+      <button type="button" id="voltar">Voltar</button>
+      <button type="button" id="seguir" class="forte">Continuar</button>
+    </div>
+  </footer>
+</div>
+<script src="dados.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

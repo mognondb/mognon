@@ -1,0 +1,108 @@
+:root{--papel:#f4efe3;--cartao:#fffdf7;--tinta:#27231d;--suave:#746a58;--linha:#d8cdb4;--vermelho:#8a3319;--fundo-regra:#f0e3d2;--faixa:#27231d;--faixa-tx:#fbf8f0;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--papel:#161410;--cartao:#211e18;--tinta:#ece6d8;--suave:#a89d86;--linha:#3d372c;--vermelho:#e08a5f;--fundo-regra:#2d241c;--faixa:#0f0d0a;--faixa-tx:#ece6d8;color-scheme:dark}}
+:root[data-theme="dark"]{--papel:#161410;--cartao:#211e18;--tinta:#ece6d8;--suave:#a89d86;--linha:#3d372c;--vermelho:#e08a5f;--fundo-regra:#2d241c;--faixa:#0f0d0a;--faixa-tx:#ece6d8;color-scheme:dark}
+
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html,body{width:100%;height:100%;overflow:hidden;background:var(--papel);color:var(--tinta)}
+body{font:17px/1.45 "Source Sans 3",system-ui,sans-serif;-webkit-text-size-adjust:100%;overflow-wrap:break-word;-webkit-tap-highlight-color:transparent}
+button,input,textarea{font:inherit;color:inherit;max-width:100%}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:2px solid var(--vermelho);outline-offset:2px}
+
+#app{display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:560px;margin:0 auto}
+#topo{flex:none;background:var(--faixa);color:var(--faixa-tx);padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
+.marca{display:flex;justify-content:space-between;gap:8px;font:500 14px "Oswald",Impact,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.marca span:last-child{opacity:.7;letter-spacing:.06em}
+#progresso{display:flex;gap:4px;margin-top:8px}
+#progresso button{flex:1;height:14px;background:none;border:0;padding:5px 0}
+#progresso button::after{content:"";display:block;height:4px;border-radius:2px;background:rgba(255,255,255,.2)}
+#progresso button.feito::after{background:#b9745a}
+#progresso button.aqui::after{background:#fbf8f0}
+
+#tela{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:18px 16px 28px}
+#base{flex:none;border-top:1px solid var(--linha);background:var(--cartao);padding:8px 16px calc(10px + env(safe-area-inset-bottom))}
+#falta{font-size:14px;color:var(--suave);text-align:center;min-height:20px;margin-bottom:4px}
+.botoes{display:flex;gap:10px}
+.botoes button{flex:1;min-height:50px;border-radius:12px;border:1.5px solid var(--linha);background:none;font:500 16px "Oswald",Impact,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.botoes .forte{flex:2}
+.forte{background:var(--vermelho)!important;border-color:var(--vermelho)!important;color:#fff!important}
+button:disabled{opacity:.38;cursor:default}
+
+h1{font:700 30px/1.1 "Oswald",Impact,sans-serif;text-transform:uppercase;letter-spacing:.02em}
+.sub{color:var(--suave);margin-top:4px}
+h2{font:500 16px "Oswald",Impact,sans-serif;text-transform:uppercase;letter-spacing:.14em;color:var(--vermelho);margin:22px 0 8px}
+
+.regra{margin-top:14px;background:var(--fundo-regra);border-left:4px solid var(--vermelho);border-radius:0 12px 12px 0}
+.regra summary{list-style:none;cursor:pointer;padding:10px 14px;font:500 14px "Oswald",Impact,sans-serif;letter-spacing:.14em;text-transform:uppercase;display:flex;justify-content:space-between}
+.regra summary::-webkit-details-marker{display:none}
+.regra summary::after{content:"+"}
+.regra[open] summary::after{content:"−"}
+.regra ul{padding:0 14px 12px 30px;font-size:16px}
+.regra li{margin-top:4px}
+
+label.campo{display:block;margin-top:14px;font-weight:700;font-size:15px}
+label.campo input,label.campo textarea{display:block;width:100%;margin-top:5px;background:var(--cartao);border:1.5px solid var(--linha);border-radius:12px;padding:12px;font-size:17px;font-weight:400}
+label.campo textarea{min-height:84px;resize:vertical}
+
+.lista{display:flex;flex-direction:column;gap:8px}
+.op{display:block;width:100%;text-align:left;background:var(--cartao);border:1.5px solid var(--linha);border-radius:14px;padding:12px 14px}
+.op b{display:block;font:500 17px "Oswald",Impact,sans-serif;letter-spacing:.05em;text-transform:uppercase}
+.op span{display:block;font-size:15px;color:var(--suave);line-height:1.35}
+.op span em{font-style:normal;font-weight:700;color:var(--tinta)}
+.op[aria-pressed="true"]{border-color:var(--vermelho);box-shadow:inset 0 0 0 2px var(--vermelho)}
+.op[aria-pressed="true"] b{color:var(--vermelho)}
+.grade{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.grade .op b{font-size:15px}
+.grade .op span{font-size:13px}
+
+.atributos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+.atributos .op{text-align:center;padding:14px 4px}
+.atributos .num{font:700 44px/1 "Oswald",Impact,sans-serif;color:var(--tinta);display:block;margin:6px 0}
+.atributos .op[aria-pressed="true"] .num{color:var(--vermelho)}
+.atributos b{font-size:15px}
+.atributos small{display:block;font-size:12.5px;color:var(--suave);line-height:1.3}
+
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{background:var(--cartao);border:1.5px solid var(--linha);border-radius:99px;padding:7px 12px;font-size:14.5px;text-align:left}
+.chips button[aria-pressed="true"]{border-color:var(--vermelho);color:var(--vermelho);font-weight:700}
+
+.troca{display:flex;background:var(--cartao);border:1.5px solid var(--linha);border-radius:12px;padding:3px;gap:3px;margin-top:16px}
+.troca button{flex:1;border:0;background:none;border-radius:9px;padding:9px 4px;font:500 15px "Oswald",Impact,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.troca button[aria-pressed="true"]{background:var(--faixa);color:var(--faixa-tx)}
+
+.pontos{position:sticky;top:-18px;z-index:2;background:var(--papel);padding:10px 0;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700}
+.pontos i{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid var(--vermelho);margin-left:5px;vertical-align:middle}
+.pontos i.on{background:var(--vermelho)}
+.peso{background:var(--cartao);border:1.5px solid var(--linha);border-radius:14px;overflow:hidden}
+.peso.sim{border-color:var(--vermelho);box-shadow:inset 0 0 0 1px var(--vermelho)}
+.peso>button{display:block;width:100%;text-align:left;background:none;border:0;padding:12px 14px}
+.peso>button:not(.nivel) b{display:flex;justify-content:space-between;gap:8px;font:500 17px "Oswald",Impact,sans-serif;letter-spacing:.05em;text-transform:uppercase}
+.peso>button:not(.nivel) b em{font-style:normal;color:var(--vermelho);white-space:nowrap;font-size:14px}
+.peso>button:not(.nivel) span{display:block;font-size:15px;color:var(--suave);font-style:italic;line-height:1.35}
+.nivel{display:flex;gap:10px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--linha);padding:10px 14px}
+.nivel>i{font:700 22px "Oswald",sans-serif;font-style:normal;color:var(--suave);width:16px;flex:none}
+.nivel span{display:block;font-size:14.5px;line-height:1.35}
+.nivel .tira{color:var(--vermelho)}
+.nivel.on{background:var(--fundo-regra)}
+.nivel.on>i{color:var(--vermelho)}
+.nivel:disabled{opacity:.45}
+
+.contagem{font-size:15px;color:var(--suave);font-weight:400;letter-spacing:0;text-transform:none;font-family:"Source Sans 3",sans-serif}
+details.grupo{margin-top:8px}
+details.grupo>summary{list-style:none;cursor:pointer;background:var(--cartao);border:1.5px solid var(--linha);border-radius:12px;padding:12px 14px;font:500 15px "Oswald",Impact,sans-serif;letter-spacing:.1em;text-transform:uppercase;display:flex;justify-content:space-between}
+details.grupo>summary::after{content:"+"}
+details.grupo[open]>summary::after{content:"−"}
+details.grupo>summary::-webkit-details-marker{display:none}
+details.grupo>.lista{margin-top:8px}
+
+.ficha{background:var(--cartao);border:1.5px solid var(--tinta);border-radius:14px;overflow:hidden;margin-top:14px}
+.ficha .nome{background:var(--faixa);color:var(--faixa-tx);padding:14px}
+.ficha .nome b{display:block;font:700 24px "Oswald",Impact,sans-serif;text-transform:uppercase;letter-spacing:.04em}
+.bloco{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--linha);padding:11px 14px}
+.bloco h3{font:500 13px "Oswald",Impact,sans-serif;text-transform:uppercase;letter-spacing:.14em;color:var(--vermelho);display:flex;justify-content:space-between}
+.bloco h3 small{color:var(--suave);letter-spacing:0;text-transform:none;font:400 13px "Source Sans 3",sans-serif}
+.bloco p{margin-top:2px;font-size:16px}
+.acoes{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.acoes button{min-height:50px;border-radius:12px;border:1.5px solid var(--linha);background:var(--cartao);font:500 16px "Oswald",Impact,sans-serif;letter-spacing:.1em;text-transform:uppercase}
+#texto{width:100%;min-height:160px;margin-top:8px;font-size:16px;padding:10px;border-radius:12px;border:1.5px solid var(--linha);background:var(--cartao)}
+.aviso{margin-top:8px;font-weight:700;text-align:center}
