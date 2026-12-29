@@ -23,7 +23,7 @@ function draw(MODE) {
   const oldShore = smooth(Sa([[60, 1075], [130, 1008], [200, 952], [262, 932], [340, 962], [428, 984], [505, 1025], [572, 1074], [596, 1112], [620, 1170], [632, 1240], [630, 1320]]), 4);
   const shore = smooth(Sa([[60, 1052], [130, 984], [200, 927], [268, 904], [340, 932], [412, 962], [492, 1003], [562, 1056], [600, 1108], [634, 1170], [650, 1240], [648, 1320]]), 4);
   const lake = [...shore, S(60, 1340)];
-  const clearing = smooth(Sa([[402, 938], [368, 918], [374, 872], [420, 858], [396, 820], [388, 778], [430, 770], [452, 726], [494, 738], [508, 700], [566, 704], [578, 742], [622, 732], [640, 776], [600, 806], [622, 838], [684, 850], [702, 896], [668, 912], [690, 950], [648, 970], [626, 946], [608, 978], [622, 1026], [590, 1062], [556, 1040], [548, 1002], [500, 994], [452, 962], [402, 938]]), 3);
+  const clearing = smooth(Sa([[402, 938], [350, 912], [320, 892], [336, 850], [344, 790], [368, 735], [412, 702], [456, 686], [505, 678], [566, 680], [628, 690], [684, 708], [720, 755], [722, 820], [716, 880], [728, 945], [722, 1010], [700, 1030], [652, 1018], [628, 1040], [600, 1064], [560, 1044], [548, 1002], [500, 994], [452, 962], [402, 938]]), 3);
   const creek = smooth(Sa([[352, 520], [372, 640], [340, 720], [330, 800], [300, 860], [318, 905], [305, 940]]), 4);
   const wall = smooth(Sa([[252, 882], [272, 800], [318, 722], [372, 682], [450, 655], [540, 662], [625, 672], [712, 702], [748, 780], [736, 880], [748, 990], [738, 1095], [690, 1140], [638, 1148], [616, 1092], [575, 1046], [510, 996], [430, 952], [350, 920], [290, 896], [252, 882]]), 3);
   const trails = [
@@ -37,7 +37,10 @@ function draw(MODE) {
     smooth(Sa([[606, 930], [612, 882], [590, 842], [606, 800], [618, 752]]), 3),
     smooth(Sa([[628, 925], [668, 975], [680, 1030]]), 3),
     smooth(Sa([[590, 975], [588, 1020], [582, 1052]]), 3),
-    smooth(Sa([[612, 790], [645, 755], [672, 748]]), 3)];
+    smooth(Sa([[612, 790], [645, 755], [672, 748]]), 3),
+    smooth(Sa([[432, 796], [400, 808], [378, 832], [380, 872], [412, 902]]), 3),
+    smooth(Sa([[454, 738], [470, 712], [530, 702], [585, 724], [618, 752], [672, 768], [682, 820], [668, 882]]), 3),
+    smooth(Sa([[650, 918], [682, 958], [672, 984], [640, 980], [590, 975]]), 3)];
   const T = trails.map(dense), C = dense(creek), Sh = dense(shore), Wl = dense(wall), Cl = dense(clearing);
 
   // ---------- chão da mata ----------
@@ -48,6 +51,15 @@ function draw(MODE) {
   g.save(); poly(clearing); g.clip();
   for (let i = 0; i < 2600; i++) ell(R(1200, 3700), R(700, 3100), R(12, 55), R(8, 36), hsl(R(66, 100), R(18, 28), R(32, 49), .3), R(0, 3));
   for (let i = 0; i < 26000; i++) { const x = R(1200, 3700), y = R(700, 3100); ell(x, y, R(1.5, 4), R(1.5, 4), hsl(R(60, 105), R(18, 34), R(24, 58), .5)); }
+  g.restore();
+  // ---------- faixa limpa por fora do muro (uns 5 m): ninguém chega sem ser visto ----------
+  const FAIXA = 270, fora = (x, y) => !inPoly(x, y, wall);
+  g.save(); g.beginPath(); g.rect(0, 0, W, H); wall.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.closePath(); g.clip('evenodd');
+  soft(() => { path(wall); stroke('#55563a', FAIXA * 2); }, 14);
+  soft(() => { path(wall); stroke('#6b6144', FAIXA * .9); }, 40);
+  along(wall, 9, (x, y) => { for (let k = 0; k < 3; k++) { const t = R(0, TAU), d = Math.sqrt(rnd()) * FAIXA; ell(x + Math.cos(t) * d, y + Math.sin(t) * d, R(3, 12), R(2, 8), hsl(R(34, 80), R(16, 30), R(27, 48), .55), R(0, 3)); } });
+  along(wall, 62, (x, y) => { const t = R(0, TAU), d = R(60, FAIXA - 30), px = x + Math.cos(t) * d, py = y + Math.sin(t) * d, r = R(9, 17); if (near(Wl, px, py, 45) || !fora(px, py)) return;
+    ell(px + 5, py + 7, r, r, 'rgba(8,8,2,.45)'); ell(px, py, r, r, '#4a3622'); ell(px, py, r * .68, r * .68, '#9a7a52'); ell(px, py, r * .25, r * .25, '#6d5236'); });
   g.restore();
   // ---------- trilhas de terra batida ----------
   const earth = (x, y, r, a = .5) => { for (let i = 0; i < r * r / 70; i++) { const t = R(0, TAU), d = Math.sqrt(rnd()) * r; ell(x + Math.cos(t) * d, y + Math.sin(t) * d, R(4, 14), R(3, 10), hsl(R(30, 40), R(20, 30), R(38, 54), R(.12, .45) * a * 2), R(0, 3)); } };
@@ -90,6 +102,29 @@ function draw(MODE) {
   g.restore();
   path(shore); g.setLineDash([18, 16, 6, 24]); stroke('rgba(200,210,195,.4)', 4); g.setLineDash([]);
 
+  // casas novas, para 50 adultos e 10 crianças
+  const NOVAS = [[370, 786, .35, 140, 100, 'palha'], [396, 838, -.4, 105, 84, 'madeira'], [356, 858, 1.5, 130, 96, 'barro'], [424, 716, -.7, 100, 80, 'madeira'],
+    [486, 696, .15, 125, 92, 'madeira'], [592, 708, -.2, 140, 100, 'palha'], [652, 724, .5, 110, 86, 'barro'], [702, 796, 1.45, 150, 105, 'palha'],
+    [700, 846, 1.7, 110, 84, 'madeira'], [632, 824, 1.3, 120, 90, 'barro'], [704, 966, .9, 140, 100, 'palha'], [698, 1010, -.2, 105, 82, 'zinco'],
+    [590, 742, .6, 130, 96, 'madeira'], [624, 876, 1.9, 100, 80, 'palha']];
+  // ---------- a praça: festas e assembleias ----------
+  { const [x, y] = S(645, 978), r = 265;
+    along(dense(Sa([[568, 962], [603, 972]])), 14, (u, v) => earth(u, v, 34, .6));
+    soft(() => ell(x, y, r + 18, r + 18, '#7d6a48'), 14); ell(x, y, r, r, '#93805a');
+    for (let i = 0; i < 2600; i++) { const t = R(0, TAU), d = Math.sqrt(rnd()) * r; ell(x + Math.cos(t) * d, y + Math.sin(t) * d, R(2, 9), R(2, 7), hsl(R(30, 46), R(18, 30), R(36, 62), .55), R(0, 3)); }
+    for (let k = 0; k < 64; k++) { const a = k / 64 * TAU; ell(x + Math.cos(a) * r + 5, y + Math.sin(a) * r + 6, 13, 11, 'rgba(8,8,2,.4)'); ell(x + Math.cos(a) * r, y + Math.sin(a) * r, R(11, 15), R(9, 13), hsl(38, 8, R(48, 64)), a); }
+    // bancos em roda, com passagem
+    for (const [raio, n] of [[118, 9], [180, 13]]) for (let k = 0; k < n; k++) { const a = .55 + k / n * TAU * .82; g.save(); g.translate(x + Math.cos(a) * raio, y + Math.sin(a) * raio); g.rotate(a + Math.PI / 2); g.fillStyle = 'rgba(5,5,0,.4)'; g.fillRect(-26, -4, 62, 22); g.fillStyle = hsl(28, 30, R(32, 42)); g.fillRect(-32, -11, 62, 21); g.restore(); }
+    // fogueira no centro
+    for (let k = 0; k < 12; k++) ell(x + Math.cos(k / 12 * TAU) * 40, y + Math.sin(k / 12 * TAU) * 40, 14, 12, hsl(35, 8, R(44, 60))); ell(x, y, 34, 34, '#231c17'); ell(x, y, 16, 14, '#c4611f'); ell(x - 3, y - 3, 7, 6, '#f0a53a');
+    // tablado de quem fala
+    g.save(); g.translate(x + 196, y - 8); g.fillStyle = 'rgba(5,5,0,.45)'; g.fillRect(-28, -62, 74, 150); for (let v = -75; v < 75; v += 19) { g.fillStyle = hsl(30, 28, R(36, 50)); g.fillRect(-36, v, 70, 17); } g.strokeStyle = '#2c1e10'; g.lineWidth = 5; g.strokeRect(-36, -75, 70, 150); g.restore();
+    // varais de bandeirolas das festas
+    const postes = [-2.45, -1.15, .15, 1.45, 2.75].map(a => [x + Math.cos(a) * (r - 6), y + Math.sin(a) * (r - 6)]);
+    postes.forEach((q, i) => { const n = postes[(i + 1) % postes.length], mx = (q[0] + n[0]) / 2 + (x - (q[0] + n[0]) / 2) * .22, my = (q[1] + n[1]) / 2 + (y - (q[1] + n[1]) / 2) * .22;
+      g.beginPath(); g.moveTo(...q); g.quadraticCurveTo(mx, my, ...n); stroke('rgba(40,28,14,.7)', 3);
+      for (let t = .08; t < .95; t += .085) { const u = 1 - t, bx = u * u * q[0] + 2 * u * t * mx + t * t * n[0], by = u * u * q[1] + 2 * u * t * my + t * t * n[1]; poly([[bx - 10, by], [bx + 10, by], [bx, by + 22]]); fill(['#b9532c', '#d9b25a', '#5f7f8c', '#e6ddc4'][Math.floor(rnd() * 4)]); } });
+    for (const [u, v] of postes) { ell(u + 8, v + 10, 16, 16, 'rgba(5,5,0,.45)'); ell(u, v, 15, 15, '#3b2b1a'); ell(u - 2, v - 2, 8, 8, '#a38258'); } }
   // ---------- telhados vistos de cima ----------
   const roof = (x, y, a, w, h, kind) => {
     soft(() => { g.translate(x + 30, y + 36); g.rotate(a); g.fillStyle = 'rgba(5,8,4,.6)'; g.fillRect(-w / 2, -h / 2, w, h); }, 8);
@@ -105,8 +140,9 @@ function draw(MODE) {
   [[436, 752, -.95, 190, 128, 'palha'], [414, 778, .5, 118, 92, 'madeira'], [461, 728, -.25, 100, 82, 'barro'],
    [522, 722, .12, 200, 138, 'palha'], [556, 708, -.5, 122, 96, 'madeira'], [546, 746, 1.62, 88, 70, 'zinco'],
    [618, 766, .72, 165, 118, 'barro'],
-   [660, 874, 1.38, 180, 125, 'zinco'], [682, 902, .25, 120, 92, 'palha'], [648, 946, 2.2, 150, 108, 'madeira'], [672, 934, 1.1, 80, 68, 'madeira'],
-   [398, 890, .62, 150, 108, 'palha'], [392, 915, -.3, 82, 66, 'madeira']].forEach(([x, y, ...a]) => { earth(...S(x, y), 120, .4); roof(...S(x, y), ...a); });
+   [660, 874, 1.38, 180, 125, 'zinco'], [682, 902, .25, 120, 92, 'palha'], [388, 748, 2.2, 140, 100, 'madeira'], [672, 934, 1.1, 80, 68, 'madeira'],
+   [398, 890, .62, 150, 108, 'palha'], [392, 915, -.3, 82, 66, 'madeira'],
+   ...NOVAS].forEach(([x, y, ...a]) => { earth(...S(x, y), 120, .4); roof(...S(x, y), ...a); });
   roof(...S(685, 742), .5, 255, 185, 'zinco');
   // a casa comunal redonda
   { const [x, y] = S(541, 960), r = 150; soft(() => ell(x + 34, y + 40, r, r, 'rgba(5,8,4,.6)'), 10);
@@ -143,10 +179,10 @@ function draw(MODE) {
   tower(...S(728, 728), .5); tower(...S(300, 748), -.75); tower(...S(628, 1122), .9, 58);
 
   // ---------- mata ----------
-  const houses = [[436, 752, 110], [414, 778, 75], [461, 728, 65], [522, 722, 120], [556, 708, 75], [546, 746, 55], [618, 766, 100], [660, 874, 105], [682, 902, 75], [648, 946, 90], [672, 934, 55], [398, 890, 90], [392, 915, 55], [685, 742, 150], [541, 960, 170], [684, 1064, 210]].map(([x, y, r]) => [...S(x, y), r]);
+  const houses = [[436, 752, 110], [414, 778, 75], [461, 728, 65], [522, 722, 120], [556, 708, 75], [546, 746, 55], [618, 766, 100], [660, 874, 105], [682, 902, 75], [388, 748, 90], [672, 934, 55], [398, 890, 90], [392, 915, 55], [685, 742, 150], [541, 960, 170], [684, 1064, 210], ...NOVAS.map(([x, y, , w]) => [x, y, w * .62]), [645, 978, 265]].map(([x, y, r]) => [...S(x, y), r]);
   //, 838, 100], [392, 778, 110], [443, 726, 100], [472, 716, 60], [528, 718, 120], [603, 744, 100], [652, 822, 110], [668, 900, 95], [660, 930, 60], [404, 892, 80], [685, 742, 150], [541, 960, 170], [684, 1064, 210]].map(([x, y, r]) => [...S(x, y), r]);
   const boats = [S(212, 945), S(240, 945)], towers = [S(728, 728), S(300, 748)];
-  const blocked = (x, y, r) => inPoly(x, y, lake) || near(Sh, x, y, r * .7) || inPoly(x, y, clearing) || near(Cl, x, y, r * .6) || T.some(p => near(p, x, y, r * .5 + 14)) || near(C, x, y, r * .6 + 12) || near(Wl, x, y, r * .75 + 24) || houses.some(h => Math.hypot(x - h[0], y - h[1]) < h[2] + r * .55) || boats.some(q => Math.hypot(x - q[0], y - q[1]) < 90 + r * .7) || towers.some(q => Math.hypot(x - q[0], y - q[1]) < 90 + r * .6);
+  const blocked = (x, y, r) => (fora(x, y) && near(Wl, x, y, FAIXA + r * .7)) || inPoly(x, y, lake) || near(Sh, x, y, r * .7) || inPoly(x, y, clearing) || near(Cl, x, y, r * .6) || T.some(p => near(p, x, y, r * .5 + 14)) || near(C, x, y, r * .6 + 12) || near(Wl, x, y, r * .75 + 24) || houses.some(h => Math.hypot(x - h[0], y - h[1]) < h[2] + r * .55) || boats.some(q => Math.hypot(x - q[0], y - q[1]) < 90 + r * .7) || towers.some(q => Math.hypot(x - q[0], y - q[1]) < 90 + r * .6);
   const crown = (x, y, r, hue, li) => {
     ell(x + r * .5, y + r * .62, r, r * .9, 'rgba(3,8,4,.55)');
     ell(x, y, r * .86, r * .8, hsl(hue, 20, li - 7), R(0, 3));
@@ -157,9 +193,9 @@ function draw(MODE) {
   trees.sort((a, b) => a[1] - b[1]).forEach(([x, y, r]) => { const t = tone(x, y); crown(x, y, r, 108 - t * 9 + R(-8, 8), 22 + t * 3 + R(-3, 4) + (rnd() < .05 ? 7 : 0)); });
   // bambus e bananeiras, mais claros, como na imagem
   const palm = (x, y, r) => { ell(x + r * .5, y + r * .6, r * .8, r * .6, 'rgba(3,8,4,.45)'); for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + R(-.3, .3); g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * r * .6, y + Math.sin(a) * r * .6 - 10, x + Math.cos(a) * r, y + Math.sin(a) * r); stroke(hsl(R(78, 98), R(22, 32), R(30, 45)), R(8, 14)); } };
-  for (const [sx, sy, n] of [[668, 1108, 16], [150, 978, 10], [778, 802, 9], [210, 700, 7]]) for (let i = 0; i < n; i++) { const [x, y] = S(sx + R(-32, 32), sy + R(-24, 24)); if (!near(Wl, x, y, 70)) palm(x, y, R(44, 74)); }
+  for (const [sx, sy, n] of [[668, 1108, 16], [150, 978, 10], [778, 802, 9], [210, 700, 7]]) for (let i = 0; i < n; i++) { const [x, y] = S(sx + R(-32, 32), sy + R(-24, 24)); if (!near(Wl, x, y, fora(x, y) ? FAIXA + 60 : 70)) palm(x, y, R(44, 74)); }
   // moitas e poucas árvores dentro do muro
-  for (const [x, y, r] of [[418, 868, 46], [408, 848, 34], [486, 708, 44], [596, 728, 50], [630, 812, 56], [646, 826, 38], [694, 862, 40], [634, 995, 52], [604, 1005, 34], [384, 800, 42], [446, 910, 30]]) { crown(...S(x, y), r, R(95, 112), 24); crown(S(x, y)[0] + R(-50, 50), S(x, y)[1] + R(-40, 40), r * .7, R(95, 112), 26); }
+  for (const [x, y, r] of [[418, 868, 46], [408, 848, 34], [486, 708, 44], [596, 728, 50], [630, 812, 56], [646, 826, 38], [694, 862, 40], [634, 995, 52], [604, 1005, 34], [384, 800, 42], [446, 910, 30]].filter(([x, y]) => !houses.some(h => Math.hypot(S(x, y)[0] - h[0], S(x, y)[1] - h[1]) < h[2] + 70))) { crown(...S(x, y), r, R(95, 112), 24); crown(S(x, y)[0] + R(-50, 50), S(x, y)[1] + R(-40, 40), r * .7, R(95, 112), 26); }
   for (let i = 0, n = 0; i < 2000 && n < 90; i++) { const x = R(1300, 3600), y = R(800, 3000); if (!inPoly(x, y, clearing) || inPoly(x, y, plot) || inPoly(x, y, lake) || near(Wl, x, y, 50) || T.some(p => near(p, x, y, 45)) || houses.some(h => Math.hypot(x - h[0], y - h[1]) < h[2] + 20)) continue; n++; crown(x, y, R(10, 22), R(85, 110), 29); }
 
   // ---------- cor de foto aérea ----------
@@ -167,7 +203,7 @@ function draw(MODE) {
   g.filter = 'saturate(.9) contrast(1.04) brightness(1.08)'; g.drawImage(copy, 0, 0); g.filter = 'none';
   g.fillStyle = 'rgba(120,140,165,.07)'; g.fillRect(0, 0, W, H);
   if (MODE) { for (let x = G; x < W; x += G) ln(x, 0, x, H, 'rgba(235,240,230,.13)', 2); for (let y = G; y < H; y += G) ln(0, y, W, y, 'rgba(235,240,230,.13)', 2); }
-  if (MODE === 2) { [['Castelinho (ruína)', 668, 1025], ['Casa comunal', 541, 996], ['Fogo', 462, 948], ['Horta', 512, 862], ['Casa velha', 672, 716], ['Portão do morro', 450, 636], ['Portão das canoas', 222, 864], ['Portão da água', 530, 1086], ['Canoas', 232, 982], ['Riacho (água doce)', 290, 630], ['Vigia', 318, 724], ['Vigia', 726, 690], ['Lagoa salgada', 340, 1150]].forEach(([t, x, y]) => { g.font = 'bold 64px DejaVu Sans, sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 13; g.strokeStyle = 'rgba(10,10,8,.85)'; g.strokeText(t, ...S(x, y)); g.fillStyle = '#fff'; g.fillText(t, ...S(x, y)); }); }
+  if (MODE === 2) { [['Castelinho (ruína)', 684, 1100], ['Casa comunal', 541, 996], ['Praça', 645, 940], ['Fogo', 462, 948], ['Horta', 512, 862], ['Casa velha', 672, 716], ['Portão do morro', 450, 636], ['Portão das canoas', 222, 864], ['Portão da água', 530, 1086], ['Canoas', 232, 982], ['Riacho (água doce)', 290, 630], ['Vigia', 318, 724], ['Vigia', 726, 690], ['Lagoa salgada', 340, 1150]].forEach(([t, x, y]) => { g.font = 'bold 64px DejaVu Sans, sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 13; g.strokeStyle = 'rgba(10,10,8,.85)'; g.strokeText(t, ...S(x, y)); g.fillStyle = '#fff'; g.fillText(t, ...S(x, y)); }); }
 }
 (async () => {
   const b = await chromium.launch(); const p = await b.newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
