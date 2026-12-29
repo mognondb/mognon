@@ -1,4 +1,4 @@
-# Assembleia longa (primeira versão; a versão em vigor está no livro, em "A assembleia")
+# Assembleia longa (base da versão do livro, em "A assembleia", que soma vantagens, desvantagens e alas)
 
 Disputa em três rodadas: cada jogador defende a sua proposta, ataca as outras e precisa vencer a resistência da vila.
 Usa a mão de cartas de acidente: carta gasta na assembleia é descartada.
