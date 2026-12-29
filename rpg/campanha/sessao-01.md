@@ -56,3 +56,9 @@ Outras áreas receberam: sementes e mangueira (roça), sabão (cozinha), remédi
 - Foi permitido voltar a um momento para explorar mais um galpão.
 - O livro não diz **quando** se declara a carta de +1 dado. Sugestão: sempre antes de rolar.
 - Três ferimentos leves acumulados não têm regra clara.
+
+## Entre as sessões (abertura da sessão 2)
+- Dez dias. Iara tratou o braço (ferimento grave: braço e canela somados); com uma semana em segurança, sarou.
+- Restam 4 dias do prazo da bomba. Cigarros: 6.
+- Assembleia sem consenso: Muro e Roça empatados em 3, sorteio deu Muro. A comunidade perde 1 de Laços.
+- Acidentes: J♣, Q♦, K♣ (linha à escolha, -3), 7♥ (breu, 5 → 3), 5♥ (linha e agulhas, 5 → 3).
