@@ -15,7 +15,8 @@
 
 ## Chimas, ao fim
 - Um ferimento leve (costela), 2 de Cansaço, 4 cigarros, sem cartas.
-- Vivência: 7 (inclui 2 que ficaram sem marcar na sessão 1). **Duas habilidades novas a escolher**, sobra 1.
+- Vivência: 7 (inclui 2 que ficaram sem marcar na sessão 1). Sobra 1 marca.
+- **Habilidades:** Mão de gambiarra, Coisa velha, Porta dos fundos (mais Roda de fumo, do Peso).
 - Objetivo: **Tonho encontrado**.
 
 ## Vila
