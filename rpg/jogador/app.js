@@ -2,7 +2,7 @@
 const D = window.DADOS;
 const CHAVE = "oqueresta.personagem.v1";
 const VAZIO = () => ({ passo: 0, nome: "", idade: "", jogador: "", forte: "", oficio: "", esp: "", marca: "", apego: "",
-  objetivo: "", pesos: {}, peso_nota: {}, hab: "", eq: [], pessoal: "", pessoalPorque: "", soltos: ["", "", ""] });
+  objetivo: "", pesos: {}, peso_nota: {}, hab: "", eq: [], pessoal: "", pessoalPorque: "", mochila: [] });
 
 let P = VAZIO();
 try { P = Object.assign(VAZIO(), JSON.parse(localStorage.getItem(CHAVE)) || {}); } catch (e) {}
@@ -152,6 +152,7 @@ const PASSOS = [
       titulo("Equipamento", "O que vai com você para fora do muro."),
       regra(["Todo equipamento dá +1 dado quando é o certo para a ação.",
         "Num 4-5 ou numa falha, você pode quebrá-lo ou largá-lo no lugar do preço.",
+        "A mochila leva até 3 coisas, cada uma com sua vantagem. O que se gasta se repõe na vila.",
         "Item pessoal: 1x por sessão, conte algo sobre ele e apague 1 de Abalo, ou ganhe +1 dado num teste de nervo. Perdê-lo marca 1 de Abalo."]),
       el("h2", {}, (P.oficio === "Defesa" ? "Duas armas " : "Dois do seu ofício "), el("span", { class: "contagem" }, P.eq.length + " de 2")),
       el("div", { class: "lista" }, (oficio() ? oficio().eq : []).map(([n, v]) => opcao(P.eq.includes(n), () => mudar(() => {
@@ -161,8 +162,13 @@ const PASSOS = [
       el("h2", {}, "Item pessoal"),
       campo("O que é", "pessoal", { maxlength: 60, placeholder: "Uma foto, um anel, uma lata" }),
       campo("Por que você guarda (opcional)", "pessoalPorque", { maxlength: 140 }, true),
-      el("h2", {}, "Itens avulsos (até 3)"),
-      [0, 1, 2].map(i => campo("Item " + (i + 1), i, { maxlength: 60 }, false, P.soltos))] },
+      el("h2", {}, "Na mochila ", el("span", { class: "contagem" }, P.mochila.length + " de 3")),
+      el("div", { class: "lista" }, D.mochila.map(([n, v]) => {
+        const sel = P.mochila.includes(n);
+        const b = opcao(sel, () => mudar(() => { P.mochila = sel ? P.mochila.filter(x => x !== n) : [...P.mochila, n]; }), n, v);
+        b.disabled = !sel && P.mochila.length >= 3;
+        return b;
+      }))] },
 
   { nome: "Ficha",
     falta: () => "",
@@ -204,7 +210,7 @@ function resumo() {
     [7, "Habilidade", hab ? hab[0] + ". Sempre: " + hab[1] + " 1x por sessão: " + hab[2] : ""],
     [8, "Equipamento", eq.map(e => e[0] + " (" + e[1] + ")").join("\n")],
     [8, "Item pessoal", P.pessoal + (P.pessoalPorque.trim() ? " — " + P.pessoalPorque : "")],
-    [8, "Na mochila", P.soltos.filter(s => (s || "").trim()).join(", ") || "Nada ainda"]
+    [8, "Na mochila", D.mochila.filter(m => P.mochila.includes(m[0])).map(m => m[0] + " (" + m[1].replace(/\.$/, "") + ")").join("\n") || "Nada ainda"]
   ];
 }
 function textoFicha() {
