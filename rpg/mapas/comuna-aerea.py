@@ -207,11 +207,11 @@ def copa(cx, cy, r, rgb, z=None, miolo=7):
 TELHA, ZINCO, PALHA, MADEIRA, FIBRO = (146, 92, 68), (150, 156, 158), (158, 138, 98), (112, 92, 72), (168, 165, 154)
 horta_pts = suave([[356,716],[392,700],[428,706],[446,728],[456,766],[466,800],[450,818],[412,806],[378,808],[344,802],[346,770],[350,740],[356,716]], 2)
 livres = poligono(clareira_pts) * (1 - ndimage.binary_dilation(lago > .5, iterations=40)) * (1 - poligono(horta_pts))
-for q, raio in ((S(645, 978), 320), (S(541, 952), 185), (S(685, 742), 190), (S(684, 1066), 210)):
+for q, raio in ((S(662, 972), 385), (S(541, 952), 185), (S(685, 742), 190), (S(684, 1066), 210)):
     livres[np.hypot(xx - q[0], yy - q[1]) < raio] = 0
 for t in ruas: livres *= 1 - linha(t, 84)
 SEDES = {'paiol': (494,742), 'cozinha': (592,922), 'cura': (470,874), 'carpintaria': (686,818),
-         'guarda': (500,696), 'biblioteca': (698,898), 'entreposto': (612,1016), 'oficina': (685,742)}
+         'guarda': (500,696), 'biblioteca': (698,898), 'entreposto': (596,1026), 'oficina': (685,742)}
 for q in SEDES.values():
     qx0, qy0 = S(*q); livres[np.hypot(xx - qx0, yy - qy0) < 205] = 0
 casas, postas, caminhos_casa = [], [], []
@@ -240,7 +240,7 @@ for rua in (ruas[0], ruas[2], ruas[1], ruas[3]):
 print('casas:', len(casas))
 
 grande = (685, 742, .5, 250, 178, ZINCO)
-praca_c = S(645, 978); comunal = S(541, 952)
+praca_c = S(662, 972); comunal = S(541, 952)
 ocupado = np.zeros((H, W), F)
 
 for t in caminhos_casa:
@@ -404,26 +404,72 @@ poe(s, m, h, tinta * (1 - mofo) + np.array([92, 88, 66], F) * mofo)
 caixa(px, py, .4, 30, 30, 145, (86, 70, 54))
 ocupado[s] = np.maximum(ocupado[s], (d < 1.1).astype(F))
 
-# praça: terra batida irregular, bancos, fogo e tablado
-px, py = praca_c
-s, dx, dy = carimbo(px, py, 380)
-d = np.hypot(dx, dy) + N90[s] * 34 + N34[s] * 16 + N12[s] * 6
-a = np.clip((300 - d) / 70, 0, 1)[..., None]
-chao = mistura([(150, 128, 96), (174, 152, 116), (190, 170, 134)], np.clip(.5 + N90[s] * .22 + N34[s] * .18 + N4[s] * .1, 0, 1))
-cor[s] = cor[s] * (1 - a) + chao * a
-ocupado[s] = np.maximum(ocupado[s], (np.hypot(dx, dy) < 290).astype(F))
-for raio, n in ((112, 7), (176, 11)):
-    for k in range(n):
-        t = .75 + k / n * 6.28 * .78 + R(-.05, .05)
-        caixa(px + math.cos(t) * raio, py + math.sin(t) * raio, t + 1.5708 + R(-.08, .08), R(52, 66), 15, 9, (110, 86, 62), .14)
-caixa(px + 215, py - 14, .06, 74, 150, 18, (128, 106, 80), .1, listra=19, borda=4)
-for k in range(11):
-    t = k / 11 * 6.28; caixa(px + math.cos(t) * 34, py + math.sin(t) * 34, t, R(14, 20), R(12, 16), 10, (138, 134, 124), .12)
-s, dx, dy = carimbo(px, py, 60); d = np.hypot(dx, dy)
-a = np.clip((30 - d + N12[s] * 5) / 10, 0, 1)[..., None]
-cor[s] = cor[s] * (1 - a) + np.array([44, 36, 30], F) * a
-for _ in range(7):
-    caixa(px + R(-12, 12), py + R(-12, 12), R(0, 3), R(20, 34), 6, 8, (70, 52, 38))
+# praça da assembleia: largo calçado, palco discreto num canto, bancos voltados para ele
+px, py = praca_c; PA = -.13; HW, HH = 300, 255
+def P(u, v): return (px + u * math.cos(PA) - v * math.sin(PA), py + u * math.sin(PA) + v * math.cos(PA))
+s, dx, dy = carimbo(px, py, 440)
+u_ = dx * math.cos(PA) + dy * math.sin(PA); v_ = -dx * math.sin(PA) + dy * math.cos(PA)
+d = (np.abs(u_ / HW) ** 5 + np.abs(v_ / HH) ** 5) ** .2 + N34[s] * .018 + N12[s] * .012       # quadrado de cantos gastos
+a = np.clip((1.03 - d) / .05, 0, 1)[..., None]
+cor[s] = cor[s] * (1 - a) + np.array([150, 128, 96], F) * a * (1 + .08 * N4[s] + .08 * N12[s])[..., None]
+ocupado[s] = np.maximum(ocupado[s], (d < 1.08).astype(F))
+for lin, v in enumerate(range(-HH + 14, HH - 8, 25)):                                           # calçamento de pedras
+    for u in range(-HW + 14 + (lin % 2) * 15, HW - 8, 30):
+        uu, vv = u + R(-4, 4), v + R(-3, 3)
+        if (abs(uu / HW) ** 5 + abs(vv / HH) ** 5) ** .2 > .95 or rng.random() < .07: continue
+        x, y = P(uu, vv); g = R(-14, 16)
+        caixa(x, y, PA + R(-.25, .25), R(21, 27), R(17, 22), 1, (172 + g, 158 + g, 132 + g), .07, borda=3)
+# meio-fio de pedra, aberto nas entradas
+for k in range(220):
+    t = k / 220 * 6.283; c_, s_ = math.cos(t), math.sin(t)
+    r = (abs(c_) ** 5 + abs(s_) ** 5) ** -.2
+    u, v = c_ * r * (HW + 6), s_ * r * (HH + 6)
+    if abs(u + 40) < 52 and v < 0 or abs(v - 20) < 52 and u < 0: continue                       # entradas
+    x, y = P(u, v); caixa(x + R(-2, 2), y + R(-2, 2), R(0, 3), R(12, 17), R(10, 14), R(8, 13), (148, 142, 128), .12)
+
+# palco: canto sudeste, um degrau, assoalho, encosto de tábuas e um púlpito
+su, sv = 190, 152
+face = math.atan2(-sv, -su)                                      # de onde fala para a plateia
+def E(f, l): return P(su + f * math.cos(face) - l * math.sin(face), sv + f * math.sin(face) + l * math.cos(face))
+ang = face + PA
+caixa(*E(48, 0), ang, 26, 104, 9, (128, 104, 76), .1, borda=3)                                  # degrau
+caixa(*E(-4, 0), ang, 84, 168, 17, (112, 88, 62), .08, borda=5)
+for l in range(-72, 73, 18): caixa(*E(-4, l), ang, 74, 16, 19, (162, 134, 98), .11, borda=2)
+caixa(*E(-46, 0), ang, 13, 180, 52, (104, 80, 56), .1, listra=17)                               # encosto
+caixa(*E(22, 0), ang, 17, 30, 36, (86, 64, 44), .06, borda=3)                                   # púlpito
+caixa(*E(23, 0), ang, 9, 17, 38, (208, 198, 170), .04)
+for l in (-98, 98):                                                                             # lampiões
+    x, y = E(-34, l); caixa(x, y, ang, 10, 10, 62, (60, 50, 40)); caixa(x, y, ang, 17, 17, 70, (232, 184, 90), .04, borda=3)
+
+# bancos em meia-lua voltados para o palco, com um corredor no meio
+for raio in (128, 196, 264, 332):
+    larg = 56
+    passo_a = (larg + 16) / raio
+    for lado in (-1, 1):
+        for k in range(8):
+            t = 20 / raio + passo_a * (k + .5)
+            if t > .78: break
+            a_ = face + lado * t
+            u, v = su + math.cos(a_) * raio, sv + math.sin(a_) * raio
+            if abs(u) > HW - 34 or abs(v) > HH - 30: continue
+            x, y = P(u, v)
+            caixa(x, y, a_ + PA + 1.5708 + R(-.035, .035), larg, 17, 11, (116, 88, 60), .13, borda=2)
+            caixa(x, y, a_ + PA + 1.5708, larg - 8, 6, 12, (146, 114, 80), .1)
+
+# fogueira das festas num canto e canteiros de flor junto ao meio-fio
+x, y = P(-222, 172)
+for k in range(10):
+    t = k / 10 * 6.28; caixa(x + math.cos(t) * 30, y + math.sin(t) * 30, t, R(13, 18), R(11, 15), 10, (130, 126, 116), .12)
+s, dx, dy = carimbo(x, y, 40); a = np.clip((24 - np.hypot(dx, dy) + N12[s] * 4) / 8, 0, 1)[..., None]
+cor[s] = cor[s] * (1 - a) + np.array([42, 34, 28], F) * a
+for _ in range(6): caixa(x + R(-9, 9), y + R(-9, 9), R(0, 3), R(18, 28), 6, 8, (72, 52, 38))
+for u, v, comp in ((150, -232, 120), (274, -70, 110), (-20, 236, 130)):
+    x, y = P(u, v); vert = abs(u) > 250
+    caixa(x, y, PA + (1.5708 if vert else 0), comp, 26, 6, (92, 70, 52), .1, borda=4)
+    for _ in range(16):
+        q = R(-comp / 2 + 8, comp / 2 - 8); qx, qy = P(u + (R(-6, 6) if vert else q), v + (q if vert else R(-6, 6)))
+        copa(qx, qy, R(6, 10), ((92, 122, 56), (186, 96, 86), (204, 176, 84), (150, 118, 160))[int(rng.integers(4))], z=13, miolo=0)
+praca_arvores = [(P(-262, -214), 68), (P(262, -224), 56), (P(-290, -40), 40), (P(292, -6), 36)]
 
 # ---------- horta: junto ao muro e ao riacho, canteiros desiguais ----------
 m = entorta(poligono(horta_pts), 14, N34)
@@ -608,7 +654,8 @@ for _ in range(520):
     if clareira[i, j] < .5 or dentro[i, j] < .5 or veda[i, j]: continue
     if N240[i, j] + N90[i, j] * .5 > .25: arvore(x, y, R(16, 40))
     elif rng.random() < .25: copa(x, y, R(8, 18), (88, 104, 56), miolo=3)
-arvore(*S(618, 942), 92); arvore(*S(470, 915), 60)
+for q, r in praca_arvores: arvore(*q, r)
+arvore(*S(470, 915), 60)
 # coqueiros e bananeiras
 for sx, sy, n in ((668,1108,12),(112,990,8),(214,918,2),(778,802,7),(470,918,4)):
     for _ in range(n):
@@ -663,7 +710,7 @@ grade.save(os.path.join(AQUI, 'comuna-battlemap-grade.jpg'), quality=87)
 
 nomes = grade.copy(); d = ImageDraw.Draw(nomes)
 f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 66)
-for t, x, y in (('Castelinho (ruína)',684,1100),('Casa comunal',541,992),('Oficina e forja',690,716),('Paiol e criação',494,770),('Cozinha',592,894),('Casa de cura',470,906),('Carpintaria',682,846),('Casa da guarda',512,672),('Biblioteca',690,930),('Entreposto',612,1052),('Redes',478,1048),('Praça',645,916),('Horta',402,762),
+for t, x, y in (('Castelinho (ruína)',684,1100),('Casa comunal',541,992),('Oficina e forja',690,716),('Paiol e criação',494,770),('Cozinha',592,894),('Casa de cura',470,906),('Carpintaria',682,846),('Casa da guarda',512,672),('Biblioteca',690,930),('Entreposto',596,1060),('Redes',478,1048),('Praça da assembleia',655,956),('Palco',702,1022),('Horta',402,762),
                 ('Portão do morro',450,636),('Portão das canoas',236,868),('Portão da água',556,1028),('Cais',458,1150),('Praia',372,984),
                 ('Riacho (água doce)',290,630),('Vigia',316,724),('Vigia',728,690),('Lagoa da Conceição',300,1180),('Lagoa de dentro',378,872)):
     d.text(S(x, y), t, font=f, anchor='mm', fill='white', stroke_width=7, stroke_fill=(12, 12, 10))
