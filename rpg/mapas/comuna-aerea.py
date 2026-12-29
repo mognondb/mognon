@@ -210,6 +210,10 @@ livres = poligono(clareira_pts) * (1 - ndimage.binary_dilation(lago > .5, iterat
 for q, raio in ((S(645, 978), 320), (S(541, 952), 185), (S(685, 742), 190), (S(684, 1066), 210)):
     livres[np.hypot(xx - q[0], yy - q[1]) < raio] = 0
 for t in ruas: livres *= 1 - linha(t, 84)
+SEDES = {'paiol': (494,742), 'cozinha': (592,922), 'cura': (470,874), 'carpintaria': (686,818),
+         'guarda': (500,696), 'escola': (698,898), 'entreposto': (612,1016), 'oficina': (685,742)}
+for q in SEDES.values():
+    qx0, qy0 = S(*q); livres[np.hypot(xx - qx0, yy - qy0) < 205] = 0
 casas, postas, caminhos_casa = [], [], []
 def tenta(x, y, ang, w, h, mat, porta):
     r = math.hypot(w, h) * .46
@@ -229,7 +233,7 @@ for rua in (ruas[0], ruas[2], ruas[1], ruas[3]):
             x, y, a = pts[k]
             w, h = R(120, 156), R(84, 100)
             d = h / 2 + R(48, 90)
-            if len(casas) < 30 and tenta(x - math.sin(a) * d * lado, y + math.cos(a) * d * lado, a + R(-.2, .2), w, h, material(), (x, y)):
+            if len(casas) < 28 and tenta(x - math.sin(a) * d * lado, y + math.cos(a) * d * lado, a + R(-.2, .2), w, h, material(), (x, y)):
                 k += int((w + (R(18, 36) if rng.random() < .65 else R(80, 130))) / 12)
             else:
                 k += 3
@@ -259,6 +263,130 @@ for (px, py), ang, w, h, mat in casas + [(S(gx_, gy_), ga_, gw_, gh_, gm_)]:
     for _ in range(int(R(0, 4))):                                                          # barris, lenha, caixotes
         t = R(0, 6.28); bx, by = px + math.cos(t) * w * .72, py + math.sin(t) * w * .72
         caixa(bx, by, R(0, 3), R(14, 34), R(12, 20), R(10, 18), (104, 84, 62) if rng.random() < .7 else (78, 100, 108), .14)
+
+# ---------- uma sede para cada ofício ----------
+def terreiro(cx, cy, r, tom=(160, 134, 100)):
+    c = carimbo(cx, cy, r * 1.3); sl, dx, dy = c
+    d = np.hypot(dx, dy) + N34[sl] * 24 + N90[sl] * 20
+    a = np.clip((r - d) / 45, 0, 1)[..., None]
+    cor[sl] = cor[sl] * (1 - a) + np.array(tom, F) * a * (1 + .09 * N4[sl] + .08 * N12[sl])[..., None]
+    ocupado[sl] = np.maximum(ocupado[sl], (np.hypot(dx, dy) < r).astype(F))
+
+def telhado(cx, cy, a, w, h, mat, z=58, listra=0, ferr=0.0):
+    caixa(cx, cy, a, w, h, z, mat, .07, cumeeira=h * .3, listra=listra, ferrugem=ferr, borda=6)
+    caixa(cx, cy, a, w - 10, 8, z + h * .3 + 2, tuple(c * 1.14 for c in mat), .05)
+
+def em(cx, cy, a, u, v): return (cx + u * math.cos(a) - v * math.sin(a), cy + u * math.sin(a) + v * math.cos(a))
+
+def redondo(cx, cy, r, z, rgb, cupula=0.0):
+    c = carimbo(cx, cy, r + 2)
+    if c is None: return
+    sl, dx, dy = c; d = np.hypot(dx, dy) / r
+    poe(sl, (d < 1).astype(F), z + cupula * np.sqrt(np.clip(1 - d * d, 0, 1)), np.array(rgb, F) * (1 + .1 * N4[sl] + .08 * N12[sl])[..., None])
+
+def cerca(pts):
+    for x, y, a in passos(pts, 26):
+        caixa(x, y, a, 9, 9, 24, (104, 84, 60))
+        caixa(x + 13 * math.cos(a), y + 13 * math.sin(a), a, 26, 4, 20, (128, 104, 76))
+
+sedes = {k: S(*v) for k, v in SEDES.items()}
+ESCALA, centro = 1.34, [0.0, 0.0]
+caixa_1, redondo_1, terreiro_1 = caixa, redondo, terreiro
+def amplia(x, y): return centro[0] + (x - centro[0]) * ESCALA, centro[1] + (y - centro[1]) * ESCALA
+def caixa(x, y, a, w, h, z, rgb, textura=.05, **kw):
+    if kw.get('cumeeira'): kw['cumeeira'] *= ESCALA
+    caixa_1(*amplia(x, y), a, w * ESCALA, h * ESCALA, z * 1.12, rgb, textura, **kw)
+def redondo(x, y, r, z, rgb, cupula=0.0): redondo_1(*amplia(x, y), r * ESCALA, z * 1.12, rgb, cupula)
+def terreiro(x, y, r, tom=(160, 134, 100)): terreiro_1(*amplia(x, y), r * ESCALA, tom)
+for k, (cx, cy) in sedes.items():
+    centro[:] = [cx, cy]
+    terreiro(cx, cy, 165 if k != 'oficina' else 190)
+    perto = min((q for t in ruas + trilhas for q in t), key=lambda q: math.hypot(q[0] - cx, q[1] - cy))
+    pinta(ndimage.gaussian_filter(entorta(linha([(cx, cy), perto], 50), 10, N34), 6), (164, 138, 102), .85)
+
+# Suprimentos: paiol sobre pilares, curral com cabras, galinheiro e colmeias
+cx, cy = centro[:] = sedes['paiol']; a = .12
+telhado(cx - 40, cy - 40, a, 150, 108, PALHA, 66)
+curral = [em(cx, cy, a, u, v) for u, v in ((50, -96), (158, -84), (160, 70), (46, 82), (50, -96))]
+terreiro(*em(cx, cy, a, 104, -5), 78, (128, 104, 74)); cerca(curral)
+for _ in range(6):
+    q = em(cx, cy, a, R(68, 140), R(-60, 55)); g = R(0, 3)
+    redondo(*q, 12, 12, (196, 188, 170) if rng.random() < .5 else (96, 72, 52), 8); redondo(q[0] + 13 * math.cos(g), q[1] + 13 * math.sin(g), 6, 16, (112, 90, 70))
+telhado(*em(cx, cy, a, -70, 74), a + 1.57, 66, 52, MADEIRA, 30)
+for _ in range(14): redondo(*em(cx, cy, a, R(-72, 30), R(68, 112)), 4, 6, (226, 220, 202), 4)
+for i in range(5): caixa(*em(cx, cy, a, -138, -70 + i * 34), a, 22, 22, 24, (188, 160, 92), .1, borda=4)
+
+# Alimentação: cozinha com chaminés, fornos de barro, defumador e varais de peixe
+cx, cy = centro[:] = sedes['cozinha']; a = -.3
+telhado(cx - 20, cy - 24, a, 196, 110, TELHA, 62)
+for u in (-55, 40):
+    q = em(cx, cy, a, u - 20, -40); caixa(*q, a, 24, 24, 128, (110, 96, 86), .1); redondo(*q, 7, 132, (34, 28, 24))
+for u in (-80, -36): redondo(*em(cx, cy, a, u, 74), 20, 16, (176, 128, 92), 20); redondo(*em(cx, cy, a, u, 90), 7, 22, (40, 30, 24))
+for i in range(3):
+    caixa(*em(cx, cy, a, 36 + i * 34, 72), a + 1.57, 76, 6, 34, (120, 98, 72))
+    for t in range(-30, 31, 15): caixa(*em(cx, cy, a, 36 + i * 34, 72 + t), a, 18, 7, 35, (170, 164, 148), .15)
+
+# Saúde: casa de cura, lençóis brancos no varal e canteiros de erva
+cx, cy = centro[:] = sedes['cura']; a = .2
+telhado(cx, cy - 42, a, 178, 100, FIBRO, 58, listra=16, ferr=.15)
+caixa(*em(cx, cy, a, 0, -42), a, 46, 14, 92, (158, 52, 42), .04); caixa(*em(cx, cy, a, 0, -42), a, 14, 46, 92, (158, 52, 42), .04)
+for i in range(4):
+    for j in range(2):
+        q = em(cx, cy, a, -66 + i * 44, 48 + j * 38); caixa(*q, a, 36, 28, 3, (96, 74, 54), .12)
+        for _ in range(9): redondo(q[0] + R(-13, 13), q[1] + R(-9, 9), R(5, 8), 9, ((96, 134, 76), (128, 148, 100), (112, 104, 140))[(i + j) % 3], 5)
+for t in range(-44, 45, 30): caixa(*em(cx, cy, a, 118, t), a + 1.57, 25, 12, 32, (224, 222, 212), .05)
+
+# Construção: galpão aberto da carpintaria, pilhas de tábua, toras e serragem
+cx, cy = centro[:] = sedes['carpintaria']; a = 1.35
+terreiro(cx + 20, cy + 40, 90, (192, 166, 122))
+telhado(*em(cx, cy, a, -40, -34), a, 132, 92, MADEIRA, 56, listra=22)
+for i in range(3):
+    for k in range(5): caixa(*em(cx, cy, a, 34 + i * 4, -58 + i * 36 + k * 6.5), a, 96, 5, 14 + k % 2 * 3, (198, 164, 112), .1)
+for k in range(5): caixa(*em(cx, cy, a, -30, 46 + k * 17), a, 150 - k * 8, 15, 18 + k, (130, 100, 70), .14)
+for u in (50, 92):
+    caixa(*em(cx, cy, a, u, 62), a + .2, 7, 54, 22, (112, 88, 62))
+
+# Manufatura: forja com chaminé grossa, bigorna, carvão e monte de sucata
+cx, cy = centro[:] = sedes['oficina']; a = .5
+caixa(*em(cx, cy, a, -64, -34), a, 38, 38, 160, (116, 82, 66), .12); redondo(*em(cx, cy, a, -64, -34), 11, 164, (30, 24, 22))
+redondo(*em(cx, cy, a, -20, 128), 40, 14, (42, 40, 40), 14)
+caixa(*em(cx, cy, a, 46, 118), a, 42, 17, 24, (70, 74, 80), .1)
+for _ in range(46):
+    caixa(*em(cx, cy, a, R(-150, -80), R(64, 136)), R(0, 3), R(10, 38), R(6, 16), R(6, 22), ((150, 156, 158), (128, 78, 52), (84, 92, 98), (96, 112, 116))[int(rng.integers(4))], .18)
+
+# Defesa: casa da guarda, pátio de treino com alvos e bonecos, armeiro
+cx, cy = centro[:] = sedes['guarda']; a = .05
+telhado(cx - 52, cy - 8, a + 1.57, 164, 96, ZINCO, 64, listra=15, ferr=.55)
+caixa(*em(cx, cy, a, -52, -66), a, 58, 58, 136, (108, 90, 68), .1, listra=19, borda=7)
+terreiro(cx + 84, cy + 10, 90, (176, 148, 108))
+for i in range(3):
+    q = em(cx, cy, a, 130, -48 + i * 48)
+    redondo(*q, 19, 26, (222, 210, 182)); redondo(*q, 12, 27, (160, 60, 46)); redondo(*q, 5, 28, (222, 210, 182))
+for v in (-20, 34):
+    q = em(cx, cy, a, 58, v); caixa(*q, a, 40, 8, 34, (110, 84, 58)); redondo(*q, 10, 46, (170, 142, 96), 8)
+for k in range(6): caixa(*em(cx, cy, a, 40 + k * 14, 70), a + 1.57, 46, 5, 30, (92, 70, 50))
+
+# Saber: escola em L com placas solares, bancos ao ar livre e quadro
+cx, cy = centro[:] = sedes['escola']; a = -.12
+telhado(cx - 22, cy - 42, a, 172, 88, TELHA, 60)
+telhado(*em(cx, cy, a, -70, 36), a + 1.57, 88, 76, TELHA, 56)
+for u in (-52, -4, 44): caixa(*em(cx, cy, a, u, -58), a, 42, 30, 92, (52, 66, 92), .04, listra=10, borda=4)
+for i in range(3):
+    for j in range(3): caixa(*em(cx, cy, a, -10 + i * 34, 30 + j * 28), a, 24, 9, 8, (118, 94, 66), .1)
+caixa(*em(cx, cy, a, 100, 58), a + 1.57, 70, 9, 40, (48, 54, 50), .05)
+
+# Trocas e caminhos: entreposto com lona, caixotes, barris e uma carroça
+cx, cy = centro[:] = sedes['entreposto']; a = .55
+telhado(*em(cx, cy, a, -34, -26), a, 150, 96, MADEIRA, 56, listra=24)
+caixa(*em(cx, cy, a, 68, -26), a, 66, 104, 44, (74, 104, 122), .1, listra=26)
+for _ in range(16): caixa(*em(cx, cy, a, R(-100, 30), R(42, 82)), a + R(-.3, .3), R(16, 28), R(16, 26), R(12, 26), (146, 112, 74), .12, borda=4)
+for k in range(5): redondo(*em(cx, cy, a, -120, -48 + k * 24), 11, 22, (112, 78, 52))
+q = em(cx, cy, a, 82, 62); caixa(*q, a, 70, 40, 24, (126, 96, 64), .14, borda=5)
+for u in (-22, 22):
+    for v in (-24, 24): caixa(*em(q[0], q[1], a, u, v), a, 22, 8, 26, (52, 40, 30))
+caixa(*em(q[0], q[1], a, 58, 0), a, 52, 6, 20, (110, 84, 58))
+
+caixa, redondo, terreiro = caixa_1, redondo_1, terreiro_1
 
 # casa comunal, redonda
 px, py = comunal
@@ -330,7 +458,7 @@ for i, (cx, cy) in enumerate(sementes):
 # cerca de varas, falhada, um paiol e uns pés de fruta
 for x, y, ang in passos(horta_pts, 38):
     if rng.random() < .8: caixa(x + R(-6, 6), y + R(-6, 6), ang + R(-.3, .3), R(8, 30), 7, 20, (104, 86, 62))
-caixa(*S(344, 726), 1.2, 96, 70, 36, (118, 98, 76), .1, cumeeira=20, listra=16)
+(lambda *a, **k: None)( 96, 70, 36, (118, 98, 76), .1, cumeeira=20, listra=16)
 pomar = [(S(x, y), r) for x, y, r in ((386,686,40),(414,690,32),(462,830,36),(446,912,34),(350,690,30))]
 
 # ---------- muro de troncos, portões e vigias ----------
@@ -411,9 +539,6 @@ for k in range(4):
     x, y = S(478 + k * 17, 1000 + k * 11)
     for l in (-44, 44): caixa(x + l * .5, y - l * .8, 0, 11, 11, 34, (96, 80, 60))
     caixa(x, y, -1.01, 100, 22, 34, (92, 96, 88), .35, listra=9)
-for x, y, a, w, h in ((712,772,.5,110,34),(700,786,.5,90,30),(652,722,1.7,120,28),(668,706,.2,70,44)):
-    caixa(*S(x, y), a, w, h, 22, (122, 96, 68), .16, listra=14)
-
 # ---------- varais, hortas pequenas e pegadas na praia ----------
 for _ in range(1400):
     x, y = R(0, W), R(0, H)
@@ -535,7 +660,7 @@ grade.save(os.path.join(AQUI, 'comuna-battlemap-grade.jpg'), quality=87)
 
 nomes = grade.copy(); d = ImageDraw.Draw(nomes)
 f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 66)
-for t, x, y in (('Castelinho (ruína)',684,1100),('Casa comunal',541,992),('Oficina',690,716),('Redes',478,1048),('Praça',645,916),('Horta',402,762),
+for t, x, y in (('Castelinho (ruína)',684,1100),('Casa comunal',541,992),('Oficina e forja',690,716),('Paiol e criação',494,770),('Cozinha',592,894),('Casa de cura',470,906),('Carpintaria',682,846),('Casa da guarda',512,672),('Escola',698,930),('Entreposto',612,1052),('Redes',478,1048),('Praça',645,916),('Horta',402,762),
                 ('Portão do morro',450,636),('Portão das canoas',236,868),('Portão da água',556,1028),('Cais',458,1150),('Praia',372,984),
                 ('Riacho (água doce)',290,630),('Vigia',316,724),('Vigia',728,690),('Lagoa da Conceição',300,1180),('Lagoa de dentro',378,872)):
     d.text(S(x, y), t, font=f, anchor='mm', fill='white', stroke_width=7, stroke_fill=(12, 12, 10))
