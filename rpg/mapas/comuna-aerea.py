@@ -211,7 +211,7 @@ for q, raio in ((S(645, 978), 320), (S(541, 952), 185), (S(685, 742), 190), (S(6
     livres[np.hypot(xx - q[0], yy - q[1]) < raio] = 0
 for t in ruas: livres *= 1 - linha(t, 84)
 SEDES = {'paiol': (494,742), 'cozinha': (592,922), 'cura': (470,874), 'carpintaria': (686,818),
-         'guarda': (500,696), 'escola': (698,898), 'entreposto': (612,1016), 'oficina': (685,742)}
+         'guarda': (500,696), 'biblioteca': (698,898), 'entreposto': (612,1016), 'oficina': (685,742)}
 for q in SEDES.values():
     qx0, qy0 = S(*q); livres[np.hypot(xx - qx0, yy - qy0) < 205] = 0
 casas, postas, caminhos_casa = [], [], []
@@ -366,14 +366,17 @@ for v in (-20, 34):
     q = em(cx, cy, a, 58, v); caixa(*q, a, 40, 8, 34, (110, 84, 58)); redondo(*q, 10, 46, (170, 142, 96), 8)
 for k in range(6): caixa(*em(cx, cy, a, 40 + k * 14, 70), a + 1.57, 46, 5, 30, (92, 70, 50))
 
-# Saber: escola em L com placas solares, bancos ao ar livre e quadro
-cx, cy = centro[:] = sedes['escola']; a = -.12
-telhado(cx - 22, cy - 42, a, 172, 88, TELHA, 60)
-telhado(*em(cx, cy, a, -70, 36), a + 1.57, 88, 76, TELHA, 56)
-for u in (-52, -4, 44): caixa(*em(cx, cy, a, u, -58), a, 42, 30, 92, (52, 66, 92), .04, listra=10, borda=4)
-for i in range(3):
-    for j in range(3): caixa(*em(cx, cy, a, -10 + i * 34, 30 + j * 28), a, 24, 9, 8, (118, 94, 66), .1)
-caixa(*em(cx, cy, a, 100, 58), a + 1.57, 70, 9, 40, (48, 54, 50), .05)
+# Saber: biblioteca de telhado alto e claraboias, placas solares, cisterna e mesa de leitura
+cx, cy = centro[:] = sedes['biblioteca']; a = -.12
+telhado(cx - 10, cy - 30, a, 196, 108, TELHA, 70)
+for u in (-62, 0, 62): caixa(*em(cx, cy, a, u - 10, -8), a, 30, 22, 98, (150, 182, 190), .03, borda=4)     # claraboias
+for u in (-48, 2): caixa(*em(cx, cy, a, u - 6, -56), a, 40, 28, 100, (52, 66, 92), .04, listra=10, borda=4)
+redondo(*em(cx, cy, a, 110, -30), 27, 44, (96, 104, 108))                                              # água da chuva
+redondo(*em(cx, cy, a, 110, -30), 20, 46, (60, 82, 90))
+caixa(*em(cx, cy, a, -30, 62), a, 92, 30, 20, (132, 104, 72), .1, borda=3)
+for v in (38, 86): caixa(*em(cx, cy, a, -30, v), a, 92, 11, 11, (108, 84, 60), .12)
+for u in (-58, -38, -8, 4): caixa(*em(cx, cy, a, u, 62 + R(-6, 6)), a + R(-.5, .5), 13, 10, 24, (206, 196, 170), .08, borda=2)
+copa(*amplia(*em(cx, cy, a, 66, 70)), 46 * ESCALA, (74, 102, 48))
 
 # Trocas e caminhos: entreposto com lona, caixotes, barris e uma carroça
 cx, cy = centro[:] = sedes['entreposto']; a = .55
@@ -660,7 +663,7 @@ grade.save(os.path.join(AQUI, 'comuna-battlemap-grade.jpg'), quality=87)
 
 nomes = grade.copy(); d = ImageDraw.Draw(nomes)
 f = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 66)
-for t, x, y in (('Castelinho (ruína)',684,1100),('Casa comunal',541,992),('Oficina e forja',690,716),('Paiol e criação',494,770),('Cozinha',592,894),('Casa de cura',470,906),('Carpintaria',682,846),('Casa da guarda',512,672),('Escola',698,930),('Entreposto',612,1052),('Redes',478,1048),('Praça',645,916),('Horta',402,762),
+for t, x, y in (('Castelinho (ruína)',684,1100),('Casa comunal',541,992),('Oficina e forja',690,716),('Paiol e criação',494,770),('Cozinha',592,894),('Casa de cura',470,906),('Carpintaria',682,846),('Casa da guarda',512,672),('Biblioteca',690,930),('Entreposto',612,1052),('Redes',478,1048),('Praça',645,916),('Horta',402,762),
                 ('Portão do morro',450,636),('Portão das canoas',236,868),('Portão da água',556,1028),('Cais',458,1150),('Praia',372,984),
                 ('Riacho (água doce)',290,630),('Vigia',316,724),('Vigia',728,690),('Lagoa da Conceição',300,1180),('Lagoa de dentro',378,872)):
     d.text(S(x, y), t, font=f, anchor='mm', fill='white', stroke_width=7, stroke_fill=(12, 12, 10))
