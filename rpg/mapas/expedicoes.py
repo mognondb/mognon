@@ -43,9 +43,11 @@ mar = lab == np.bincount(lab[h <= -3]).argmax()
 img = np.asarray(sat, dtype=np.float32)
 azul = (img[..., 2] > img[..., 0] * 1.12) & (img.sum(-1) < 330)
 alag = ndimage.binary_opening(mar & (h > 0.5) & ~ndimage.binary_dilation(azul, iterations=3), iterations=2)
-out = img.copy()
-out[alag] = img[alag] * 0.3 + np.array([72, 128, 150]) * 0.7
-out[ndimage.binary_dilation(alag, iterations=2) & ~mar] = (200, 230, 235)
+sys.path.append(AQUI)
+from agua import pintar
+velha = azul | (mar & (h <= 0.5))
+alag = mar & (h > 0.5) & ~ndimage.binary_dilation(velha, iterations=2)
+out = pintar(img, alag, velha, h)
 out = np.clip(out * 1.08 + 6, 0, 255)
 SZ = 3000
 base = Image.fromarray(out.astype(np.uint8)).resize((SZ, SZ), Image.LANCZOS)
@@ -139,7 +141,7 @@ def itens(l):
 def pagina(cls, im, titulo, l):
     return (f'<section class="{cls}"><img src="data:image/jpeg;base64,{b64(im)}"><aside><h1>{titulo}</h1>'
             '<p class="leg">O que se ouve falar de cada lugar. Nada é garantido.<br><i class="p1"></i>arriscado<i class="p2"></i>perigoso<i class="p3"></i>quase ninguém volta</p>'
-            f'<div class="l">{itens(l)}</div><p class="c">Trinta anos depois, mar 5 m acima (azul-claro: alagado). Imagem: Sentinel-2 cloudless by EOX (CC BY 4.0), dados Copernicus modificados; relevo: Terrain Tiles (AWS).</p></aside></section>')
+            f'<div class="l">{itens(l)}</div><p class="c">Trinta anos depois, mar 5 m acima. Imagem: Sentinel-2 cloudless by EOX (CC BY 4.0), dados Copernicus modificados; relevo: Terrain Tiles (AWS).</p></aside></section>')
 css = '''@page{size:420mm 297mm;margin:0} body{margin:0;background:#efe8d8;color:#26221b;font-family:'DejaVu Serif',serif}
 section{width:420mm;height:297mm;display:flex;break-after:page;overflow:hidden} section:last-child{break-after:auto}
 img{height:275mm;margin:11mm 6mm 11mm 7mm;flex:none} .ilha img{width:275mm} .cont img{width:183mm}
@@ -163,7 +165,7 @@ h1{font-size:15pt;margin:0 0 2mm} h2{font-size:11.5pt;margin:2mm 0 1mm;column-sp
 h3{margin:0;font-size:8.6pt} h3 span{font-weight:400;color:#666;font-size:7.4pt} p{margin:0;font-size:7.4pt;line-height:1.2} .r{color:#7c2a1c}
 .d{display:inline-block;width:8px;height:8px;border-radius:50%;margin:0 3px 0 8px} .c{font-size:6.4pt;color:#666;margin-top:2mm}'''
 chave = '<i class="d p1"></i>arriscado<i class="d p2"></i>perigoso<i class="d p3"></i>quase ninguém volta'
-credito = '<p class="c">Trinta anos depois, mar 5 m acima (azul-claro: alagado). Imagem: Sentinel-2 cloudless by EOX (CC BY 4.0), dados Copernicus modificados; relevo: Terrain Tiles (AWS).</p>'
+credito = '<p class="c">Trinta anos depois, mar 5 m acima. Imagem: Sentinel-2 cloudless by EOX (CC BY 4.0), dados Copernicus modificados; relevo: Terrain Tiles (AWS).</p>'
 doc4 = (f'<!doctype html><meta charset="utf-8"><style>{a4}</style>'
         f'<div class="m"><h1>ONDE BUSCAR</h1><img src="data:image/jpeg;base64,{b64(base)}"><p>{chave}</p>{credito}</div>'
         f'<h1>ONDE BUSCAR · LEGENDA</h1><p>O que se ouve falar de cada lugar. Nada é garantido. {chave}</p>'
