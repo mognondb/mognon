@@ -30,6 +30,14 @@ for _ in range(300):                                # afasta só os círculos qu
             falta = 2 * R + 8 - dist
             if falta > 0:
                 q[0] += dx / dist * falta / 2; q[1] += dy / dist * falta / 2; b[0] -= dx / dist * falta / 2; b[1] -= dy / dist * falta / 2
+kmpx = H / g['LADO']                                # anéis: noites de viagem, em linhas gerais
+ang = math.radians(66)
+def em(km): return (com[0] + km * kmpx * math.cos(ang), com[1] + km * kmpx * math.sin(ang))
+for km in (10, 14, 20):
+    r = km * kmpx
+    for k in range(0, 360, 2): d.arc((com[0] - r, com[1] - r, com[0] + r, com[1] + r), k, k + 1.15, fill=(255, 244, 214, 190), width=5)
+    texto(em(km), {10: '1 noite', 14: '2 a 3 noites', 20: '4 noites'}[km], 44)
+texto((com[0] + 23 * kmpx * .24, com[1] + 23 * kmpx * .97), '5 ou mais', 44)
 for i, nome, per, cartas, q in pts:
     d.ellipse((q[0] - R, q[1] - R, q[0] + R, q[1] + R), fill=COR[per], outline='white', width=4)
     d.text(q, str(i), font=F(26), fill='white', anchor='mm')
