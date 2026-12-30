@@ -25,6 +25,7 @@ const ATR = [["Corpo", "Correr, lutar, carregar, resistir"], ["Cabeça", "Perceb
 const todasHab = () => [...D.oficios.flatMap(o => o.hab), ...D.gerais.flatMap(g => g.hab)];
 /* personagem salvo numa versão anterior das regras: o que deixou de existir volta a ficar em branco */
 delete P.pesos;
+if (P.oficio && !oficio()) { P.oficio = ""; P.esp = ""; P.eq = []; }
 if (P.peso && !pesoDe()) P.peso = "";
 if (P.hab && !todasHab().some(h => h[0] === P.hab)) P.hab = "";
 if (P.esp && !(oficio() && oficio().esp.some(e => e[0] === P.esp))) P.esp = "";
