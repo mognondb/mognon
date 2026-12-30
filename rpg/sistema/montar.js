@@ -13,6 +13,7 @@ const HTML = path.join(__dirname, 'sistema.html'), PDF = path.join(__dirname, 'A
   const faltam = await p.evaluate(o => [...document.querySelectorAll('[data-p]')].filter(e => { e.textContent = o[e.dataset.p] || ''; return !o[e.dataset.p]; }).map(e => e.dataset.p), onde);
   await pdf(); pg = paginas();
   fs.writeFileSync(HTML, fs.readFileSync(HTML, 'utf8').replace(/<i data-p="(c\d+)">[^<]*<\/i>/g, (_, id) => `<i data-p="${id}">${onde[id] || ''}</i>`));
-  console.log('páginas', pg.length, '| sumário sem página:', faltam.join(' ') || 'nenhum');
+  execFileSync('python3', ['-I', path.join(__dirname, 'anexar.py')]);
+  console.log('páginas', paginas().length, '| sumário sem página:', faltam.join(' ') || 'nenhum');
   await b.close();
 })();
