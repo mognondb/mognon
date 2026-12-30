@@ -69,7 +69,7 @@ cx, cy = com
 petalas = ''.join(f'<ellipse cx="{cx:.1f}" cy="{cy - 23:.1f}" rx="13" ry="22" transform="rotate({k * 72} {cx:.1f} {cy:.1f})"/>' for k in range(5))
 svg.append(f'<circle cx="{cx:.1f}" cy="{cy + 7:.1f}" r="62" fill="#000" opacity=".5" filter="url(#s)"/><circle cx="{cx:.1f}" cy="{cy:.1f}" r="58" fill="{CREME}"/>'
            f'<g fill="{COR[3]}">{petalas}</g><circle cx="{cx:.1f}" cy="{cy:.1f}" r="10" fill="{CREME}"/>'
-           f'<text x="{cx:.0f}" y="{cy - 120:.0f}" class="comuna">A COMUNA</text>')
+           f'<text x="{cx:.0f}" y="{cy + 103:.0f}" class="comuna">A COMUNA</text>')
 svg.append('<text x="170" y="300" class="titulo">ONDE BUSCAR</text>'
            f'<path d="M176 432h640" stroke="{CREME}" stroke-width="4"/>'
            '<text x="176" y="520" class="sub">os anéis contam as noites de viagem, só de ida</text>')
@@ -92,7 +92,7 @@ css = fontes + f'''@page{{size:297mm 420mm;margin:0}} body{{margin:0}} svg{{disp
 *{{-webkit-print-color-adjust:exact}} text{{dominant-baseline:central;paint-order:stroke;stroke-linejoin:round}}
 .n{{font-family:'Osw';fill:{CREME};text-anchor:middle}}
 .anel{{font:italic 56px 'Serif';fill:{CREME};stroke:#14110b;stroke-width:9px;text-anchor:middle}}
-.comuna{{font:62px 'Osw';letter-spacing:12px;fill:{CREME};stroke:#14110b;stroke-width:12px;text-anchor:middle}}
+.comuna{{font:54px 'Osw';letter-spacing:8px;fill:{CREME};stroke:#14110b;stroke-width:12px;text-anchor:middle}}
 .titulo{{font:190px 'Osw';letter-spacing:18px;fill:{CREME};stroke:#14110b;stroke-width:10px}}
 .sub{{font:italic 76px 'Serif';fill:{CREME};stroke:#14110b;stroke-width:9px}}
 .cred{{font:30px 'Serif';fill:{CREME};stroke:#14110b;stroke-width:5px;text-anchor:end}}
