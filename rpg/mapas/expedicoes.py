@@ -59,7 +59,7 @@ def px(lat, lon):
 # nome, lat, lon, perigo 1-3, o que pode haver, perigos
 P = [
  ('Roças da Costa', -27.549, -48.441, 1, 'comida, sementes', 'barranco e trilha molhada'),
- ('Presídio velho', -27.558, -48.532, 3, 'armas, trancas', 'gente presa lá dentro'),
+ ('Presídio velho', -27.576, -48.527, 3, 'armas, trancas', 'gente presa lá dentro'),
  ('Ponte velha', -27.594, -48.567, 2, 'ferro, cabos, gente', 'vão aberto sobre a água'),
  ('Base Aérea', -27.694, -48.566, 3, 'armas, rádios, ferramentas', 'cercas caídas; bandos'),
  ('Barra da Lagoa', -27.574, -48.424, 1, 'corda náutica, lona, breu, anzóis, redes', 'pescadores armados; passagem só com a maré'),
