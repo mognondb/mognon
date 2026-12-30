@@ -218,7 +218,7 @@ const estrada = () => [
   el("h2", {}, "Na estrada"),
   provisao("Comida", "comida", 10, 0, "porções"),
   provisao("Água", "agua", 9, 3, "3 = 1 cantil"),
-  el("p", { class: "sub" }, "A cada Fogueira, risque 1 de cada. Sem, marque 1 de Fome ou de Sede. Com 3 de Sede não se segue adiante.")];
+  el("p", { class: "sub" }, "Uma Fogueira por trecho: risque 1 de cada. Sem, marque 1 de Fome ou de Sede. Com 3 de Sede não se segue adiante.")];
 
 function telaFicha() {
   const faltam = incompletos();
