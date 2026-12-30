@@ -21,7 +21,7 @@ for i, (nome, lat, lon, per, ach, risco) in enumerate(g['P'], 1):
     dist = math.hypot((lat - g['LAT']) * 111.0, (lon - g['LON']) * 111.32 * math.cos(math.radians(g['LAT'])))
     per, _, _, _, cartas = g['conta'](nome, dist, per)
     pts.append([i, nome.replace(' (continente)', ''), per, cartas, list(P(lat, lon))])
-R = 40
+R = 28
 com = P(g['LAT'], g['LON'])
 for _ in range(300):                                # afasta só os círculos que se cobrem
     for i, a in enumerate(pts):
@@ -31,8 +31,8 @@ for _ in range(300):                                # afasta só os círculos qu
             if falta > 0:
                 q[0] += dx / dist * falta / 2; q[1] += dy / dist * falta / 2; b[0] -= dx / dist * falta / 2; b[1] -= dy / dist * falta / 2
 for i, nome, per, cartas, q in pts:
-    d.ellipse((q[0] - R, q[1] - R, q[0] + R, q[1] + R), fill=COR[per], outline='white', width=6)
-    d.text(q, str(i), font=F(38), fill='white', anchor='mm')
+    d.ellipse((q[0] - R, q[1] - R, q[0] + R, q[1] + R), fill=COR[per], outline='white', width=4)
+    d.text(q, str(i), font=F(26), fill='white', anchor='mm')
 d.ellipse((com[0] - 26, com[1] - 26, com[0] + 26, com[1] + 26), fill=(20, 16, 10), outline='white', width=9)
 texto((com[0], com[1] + 78), 'A COMUNA', 58)
 texto((150, 270), 'ONDE BUSCAR', 150, 'ls')
