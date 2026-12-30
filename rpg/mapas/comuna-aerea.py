@@ -378,7 +378,7 @@ for v in (38, 86): caixa(*em(cx, cy, a, -30, v), a, 92, 11, 11, (108, 84, 60), .
 for u in (-58, -38, -8, 4): caixa(*em(cx, cy, a, u, 62 + R(-6, 6)), a + R(-.5, .5), 13, 10, 24, (206, 196, 170), .08, borda=2)
 copa(*amplia(*em(cx, cy, a, 66, 70)), 46 * ESCALA, (74, 102, 48))
 
-# Trocas e caminhos: entreposto com lona, caixotes, barris e uma carroça
+# Patrulha: entreposto com lona, caixotes, barris e uma carroça
 cx, cy = centro[:] = sedes['entreposto']; a = .55
 telhado(*em(cx, cy, a, -34, -26), a, 150, 96, MADEIRA, 56, listra=24)
 caixa(*em(cx, cy, a, 68, -26), a, 66, 104, 44, (74, 104, 122), .1, listra=26)
