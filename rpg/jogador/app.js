@@ -199,7 +199,7 @@ function resumo() {
   ];
 }
 function textoFicha() {
-  const topo = "O QUE RESTA — " + P.nome.toUpperCase() + (P.idade ? ", " + P.idade + " anos" : "") + (P.jogador ? "\nJogador: " + P.jogador : "");
+  const topo = "A PRIMAVERA — " + P.nome.toUpperCase() + (P.idade ? ", " + P.idade + " anos" : "") + (P.jogador ? "\nJogador: " + P.jogador : "");
   return topo + "\n\n" + resumo().map(([, r, v]) => r.toUpperCase() + "\n" + (v || "—")).join("\n\n");
 }
 const incompletos = () => PASSOS.slice(0, -1).map((p, i) => p.falta() ? i : -1).filter(i => i >= 0);
