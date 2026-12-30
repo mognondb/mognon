@@ -118,7 +118,7 @@ def conta(nome, dist, per):
     per, desg = LIVRO.get(nome, (per, 1 if dist <= 10 else 0))
     noites = max(1, math.ceil(dist / 2.5))           # cada anel de 5 km são duas noites, só de ida
     d = 1 if noites <= 2 else 2 if noites <= 4 else 3
-    return per, noites, d, desg, max(0, d + per - 1 - desg)
+    return per, noites, d, desg, max(1, d + per - 1 - desg)
 COR = {1: (74, 140, 66), 2: (214, 146, 30), 3: (176, 40, 30)}
 def fonte(n, b=True):
     nome = 'DejaVuSerif-Bold.ttf' if b else 'DejaVuSerif.ttf'
@@ -156,7 +156,7 @@ def itens(l):
                    for i, nome, dist, per, ach, risco, q, noites, pd, desg, cartas in l)
 def pagina(cls, im, titulo, l):
     return (f'<section class="{cls}"><img src="data:image/jpeg;base64,{b64(im)}"><aside><h1>{titulo}</h1>'
-            '<p class="leg"><b>Cartas = distância + perigo − desgaste.</b> Noites só de ida. Perto, até 2: 1. Longe, 3 ou 4: 2. Muito longe, 5 ou mais: 3. Calmo 0, arriscado 1, mortal 2. Cada visita soma 1 de desgaste. Tragédia: destino de 4 ou 5. Anel dourado: os destinos do livro.<br><i class="p1"></i>calmo<i class="p2"></i>arriscado<i class="p3"></i>mortal</p>'
+            '<p class="leg"><b>Cartas = distância + perigo − desgaste.</b> Noites só de ida. Perto, até 2: 1. Longe, 3 ou 4: 2. Muito longe, 5 ou mais: 3. Calmo 0, arriscado 1, mortal 2. Cada visita soma 1 de desgaste; o mínimo é 1 carta. Tragédia: destino de 4 ou 5. Anel dourado: os destinos do livro.<br><i class="p1"></i>calmo<i class="p2"></i>arriscado<i class="p3"></i>mortal</p>'
             f'<div class="l">{itens(l)}</div><p class="c">Trinta anos depois, mar 5 m acima. Imagem: Sentinel-2 cloudless by EOX (CC BY 4.0), dados Copernicus modificados; relevo: Terrain Tiles (AWS).</p></aside></section>')
 css = '''@page{size:420mm 297mm;margin:0} body{margin:0;background:#efe8d8;color:#26221b;font-family:'DejaVu Serif',serif}
 section{width:420mm;height:297mm;display:flex;break-after:page;overflow:hidden} section:last-child{break-after:auto}
@@ -183,7 +183,7 @@ h3{margin:0;font-size:8.6pt} h3 span{font-weight:400;color:#666;font-size:7.4pt}
 chave = '<i class="d p1"></i>calmo<i class="d p2"></i>arriscado<i class="d p3"></i>mortal · o quadrado claro diz quantas cartas'
 credito = '<p class="c">Trinta anos depois, mar 5 m acima. Imagem: Sentinel-2 cloudless by EOX (CC BY 4.0), dados Copernicus modificados; relevo: Terrain Tiles (AWS).</p>'
 doc4 = (f'<!doctype html><meta charset="utf-8"><style>{a4}</style>'
-        f'<div class="m"><h1>ONDE BUSCAR</h1><img src="data:image/jpeg;base64,{b64(base)}"><p>{chave}</p><p><b>Cartas = distância + perigo − desgaste.</b> Noites só de ida. Perto, até 2: 1. Longe, 3 ou 4: 2. Muito longe, 5 ou mais: 3. Calmo 0, arriscado 1, mortal 2. Cada visita soma 1 de desgaste. Tragédia: destino de 4 ou 5. Anel dourado: os destinos do livro.</p>{credito}</div>'
+        f'<div class="m"><h1>ONDE BUSCAR</h1><img src="data:image/jpeg;base64,{b64(base)}"><p>{chave}</p><p><b>Cartas = distância + perigo − desgaste.</b> Noites só de ida. Perto, até 2: 1. Longe, 3 ou 4: 2. Muito longe, 5 ou mais: 3. Calmo 0, arriscado 1, mortal 2. Cada visita soma 1 de desgaste; o mínimo é 1 carta. Tragédia: destino de 4 ou 5. Anel dourado: os destinos do livro.</p>{credito}</div>'
         f'<h1>ONDE BUSCAR · LEGENDA</h1><p>Desgaste no começo da campanha. {chave}</p>'
         f'<div class="l"><h2>A ilha</h2>{itens(lista[:-NC])}<h2>O continente</h2>{itens(lista[-NC:])}</div>')
 open(os.path.join(TMP, 'a4.html'), 'w').write(doc4)
