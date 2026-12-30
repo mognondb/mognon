@@ -366,11 +366,10 @@ for v in (-20, 34):
     q = em(cx, cy, a, 58, v); caixa(*q, a, 40, 8, 34, (110, 84, 58)); redondo(*q, 10, 46, (170, 142, 96), 8)
 for k in range(6): caixa(*em(cx, cy, a, 40 + k * 14, 70), a + 1.57, 46, 5, 30, (92, 70, 50))
 
-# Saber: biblioteca de telhado alto e claraboias, placas solares, cisterna e mesa de leitura
+# Saber: biblioteca de telhado alto e claraboias, cisterna e mesa de leitura
 cx, cy = centro[:] = sedes['biblioteca']; a = -.12
 telhado(cx - 10, cy - 30, a, 196, 108, TELHA, 70)
 for u in (-62, 0, 62): caixa(*em(cx, cy, a, u - 10, -8), a, 30, 22, 98, (150, 182, 190), .03, borda=4)     # claraboias
-for u in (-48, 2): caixa(*em(cx, cy, a, u - 6, -56), a, 40, 28, 100, (52, 66, 92), .04, listra=10, borda=4)
 redondo(*em(cx, cy, a, 110, -30), 27, 44, (96, 104, 108))                                              # água da chuva
 redondo(*em(cx, cy, a, 110, -30), 20, 46, (60, 82, 90))
 caixa(*em(cx, cy, a, -30, 62), a, 92, 30, 20, (132, 104, 72), .1, borda=3)
