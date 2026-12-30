@@ -59,8 +59,8 @@ const PASSOS = [
   { nome: "Começo",
     falta: () => P.nome.trim() ? "" : "Dê um nome ao personagem.",
     tela: () => [
-      titulo("Quem é você?", "Um morador da Comuna, trinta anos depois do colapso."),
-      regra(["O mundo acabou há trinta anos. A vila sobrevive na ilha, atrás de um muro.",
+      titulo("Quem é você?", "Um morador da Comuna, 38 anos depois do colapso."),
+      regra(["O mundo acabou há 38 anos. A vila sobrevive na ilha, atrás de um muro.",
         "Vocês saem em expedições atrás do que falta. É perigoso, e morrer é fácil.",
         "Criar o personagem leva uns cinco minutos. Tudo fica salvo neste aparelho."]),
       campo("Nome do personagem", "nome", { maxlength: 40 }),
