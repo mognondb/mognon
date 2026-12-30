@@ -568,7 +568,7 @@ def canoa(x, y, a, l, z):
     poe(s, m.astype(F), np.where(banco, z + 5, h), tinta)
 
 # ---------- pinguela sobre o canal e um jirau de pesca na lagoinha ----------
-pa, pb = S(292, 925), S(348, 916)
+pa, pb = S(292, 941), S(348, 932)              # na praia, afastada do muro
 pang = math.atan2(pb[1] - pa[1], pb[0] - pa[0])
 for x, y, _ in passos([pa, pb], 21):
     caixa(x + R(-2, 2), y + R(-2, 2), pang + R(-.04, .04), 18, 68 + R(-6, 6), 30, (140, 116, 86), .13)
@@ -577,7 +577,7 @@ for t in range(0, 150, 22):
 canoa(*S(362, 868), .5, 150, 12)
 
 # ---------- canoas ----------
-for x, y, a, l in ((236,952,-.55,190),(258,942,-.42,165),(286,952,-.3,175),(318,958,.15,150)):
+for x, y, a, l in ((236,952,-.55,190),(258,942,-.42,165),(286,968,-.3,175),(318,976,.15,150)):
     canoa(*S(x, y), a + 1.25, l, 16)
 for t, l, a in ((330, 120, 0), (520, -118, .12), (660, 122, -.08)):
     canoa(ix + dx_ * t - dy_ * l, iy + dy_ * t + dx_ * l, ang + a, 180, 14)
