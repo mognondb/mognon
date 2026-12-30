@@ -30,20 +30,19 @@ for _ in range(300):                                # afasta só os círculos qu
             falta = 2 * R + 8 - dist
             if falta > 0:
                 q[0] += dx / dist * falta / 2; q[1] += dy / dist * falta / 2; b[0] -= dx / dist * falta / 2; b[1] -= dy / dist * falta / 2
-kmpx = H / g['LADO']                                # anéis: noites de viagem, em linhas gerais
-ang = math.radians(66)
-def em(km): return (com[0] + km * kmpx * math.cos(ang), com[1] + km * kmpx * math.sin(ang))
-for km in (10, 14, 20):
-    r = km * kmpx
-    for k in range(0, 360, 2): d.arc((com[0] - r, com[1] - r, com[0] + r, com[1] + r), k, k + 1.15, fill=(255, 244, 214, 190), width=5)
-    texto(em(km), {10: '1 noite', 14: '2 a 3 noites', 20: '4 noites'}[km], 44)
-texto((com[0] + 23 * kmpx * .24, com[1] + 23 * kmpx * .97), '5 ou mais', 44)
+kmpx = H / g['LADO']                                # anéis: até 2, 4, 6... noites, só de ida, a cada 5 km
+ang = math.radians(75)
+for n in range(1, 7):
+    r = 5 * n * kmpx
+    for k in range(0, 360, 2): d.arc((com[0] - r, com[1] - r, com[0] + r, com[1] + r), k, k + 1.15, fill=(255, 244, 214, 165), width=4)
+    texto((com[0] + r * math.cos(ang), com[1] + r * math.sin(ang)), f'até {2 * n} noites', 40)
 for i, nome, per, cartas, q in pts:
     d.ellipse((q[0] - R, q[1] - R, q[0] + R, q[1] + R), fill=COR[per], outline='white', width=4)
     d.text(q, str(i), font=F(26), fill='white', anchor='mm')
 d.ellipse((com[0] - 26, com[1] - 26, com[0] + 26, com[1] + 26), fill=(20, 16, 10), outline='white', width=9)
 texto((com[0], com[1] + 78), 'A COMUNA', 58)
 texto((150, 270), 'ONDE BUSCAR', 150, 'ls')
+texto((156, 350), 'os anéis marcam as noites de viagem, só de ida', 52, 'ls', False)
 texto((W - 40, H - 40), 'Sentinel-2 cloudless by EOX (CC BY 4.0), dados Copernicus modificados · Terrain Tiles (AWS)', 28, 'rs', False)
 
 lista = Image.new('RGB', (W, H), 'white'); d = ImageDraw.Draw(lista); tinta = (38, 34, 27)
