@@ -90,3 +90,10 @@ details.grupo>.lista{margin-top:8px}
 .acoes button{min-height:50px;border-radius:12px;border:1.5px solid var(--linha);background:var(--cartao);font:500 16px "Oswald",Impact,sans-serif;letter-spacing:.1em;text-transform:uppercase}
 #texto{width:100%;min-height:160px;margin-top:8px;font-size:16px;padding:10px;border-radius:12px;border:1.5px solid var(--linha);background:var(--cartao)}
 .aviso{margin-top:8px;font-weight:700;text-align:center}
+
+.provisao h3{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:10px 0 6px;font:500 14px "Oswald",Impact,sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.provisao h3 small{font:400 14px "Source Sans 3",system-ui,sans-serif;letter-spacing:0;text-transform:none;color:var(--suave)}
+.quadros{display:flex;gap:4px}
+.quadros button{flex:1;max-width:44px;height:40px;background:var(--cartao);border:1.5px solid var(--linha);border-radius:8px}
+.quadros button.fim{margin-right:10px}
+.quadros button[aria-pressed="true"]{background:var(--vermelho);border-color:var(--vermelho)}

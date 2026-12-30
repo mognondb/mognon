@@ -2,7 +2,7 @@
 const D = window.DADOS;
 const CHAVE = "oqueresta.personagem.v1";
 const VAZIO = () => ({ passo: 0, nome: "", idade: "", jogador: "", forte: "", oficio: "", esp: "", marca: "", apego: "",
-  objetivo: "", peso: "", peso_nota: {}, hab: "", eq: [], pessoal: "", pessoalPorque: "", mochila: [] });
+  objetivo: "", peso: "", peso_nota: {}, hab: "", eq: [], pessoal: "", pessoalPorque: "", mochila: [], comida: 0, agua: 0 });
 
 let P = VAZIO();
 try { P = Object.assign(VAZIO(), JSON.parse(localStorage.getItem(CHAVE)) || {}); } catch (e) {}
@@ -204,6 +204,22 @@ function textoFicha() {
 }
 const incompletos = () => PASSOS.slice(0, -1).map((p, i) => p.falta() ? i : -1).filter(i => i >= 0);
 
+/* comida e água da viagem: tocar no quadrinho marca até ali; tocar no último marcado risca */
+function provisao(nome, chave, total, grupo, nota) {
+  const ha = Math.max(0, Math.min(total, P[chave] | 0));
+  return el("div", { class: "provisao" },
+    el("h3", {}, nome, el("small", {}, ha + " · " + nota)),
+    el("div", { class: "quadros" }, Array.from({ length: total }, (_, k) => el("button", { type: "button",
+      class: grupo && k % grupo === grupo - 1 && k < total - 1 ? "fim" : "", "aria-pressed": String(k < ha),
+      "aria-label": nome + " " + (k + 1) + " de " + total,
+      onclick: () => mudar(() => { P[chave] = ha === k + 1 ? k : k + 1; }) }))));
+}
+const estrada = () => [
+  el("h2", {}, "Na estrada"),
+  provisao("Comida", "comida", 10, 0, "porções"),
+  provisao("Água", "agua", 9, 3, "3 = 1 cantil"),
+  el("p", { class: "sub" }, "A cada Fogueira, risque 1 de cada. Sem, marque 1 de Fome ou de Sede. Com 3 de Sede não se segue adiante.")];
+
 function telaFicha() {
   const faltam = incompletos();
   const aviso = el("p", { class: "aviso", role: "status" });
@@ -236,6 +252,7 @@ function telaFicha() {
       resumo().map(([i, r, v]) => el("button", { type: "button", class: "bloco", onclick: () => ir(i) },
         el("h3", {}, r, el("small", {}, faltam.includes(i) ? "falta preencher" : "mudar")),
         el("p", { style: "white-space:pre-line" }, v || "—")))),
+    estrada(),
     el("div", { class: "acoes" },
       el("button", { type: "button", class: "forte", disabled: faltam.length ? "" : false, onclick: enviar }, "Enviar ao mestre"),
       el("button", { type: "button", disabled: faltam.length ? "" : false, onclick: copiar }, "Copiar ficha"),
