@@ -157,7 +157,7 @@ const PASSOS = [
       titulo("Equipamento", "O que vai com você para fora do muro."),
       regra(["Todo equipamento dá +1 dado quando é o certo para a ação.",
         "Num 4-5 ou numa falha, você pode quebrá-lo ou largá-lo no lugar do preço.",
-        "A bolsa da expedição leva até 3 coisas, cada uma com sua vantagem. A bolsa de achados sai vazia, com 4 espaços. O que se gasta se repõe na vila.",
+        "A bolsa da expedição leva até 3 coisas, cada uma com sua vantagem. A mesma bolsa tem mais 4 espaços livres para os achados. O que se gasta se repõe na vila.",
         "Item pessoal: 1x por sessão, conte algo sobre ele e apague 1 de Abalo, ou ganhe +1 dado num teste de nervo. Perdê-lo marca 1 de Abalo."]),
       el("h2", {}, (P.oficio === "Defesa" ? "Duas armas " : "Dois do seu ofício "), el("span", { class: "contagem" }, P.eq.length + " de 2")),
       el("div", { class: "lista" }, (oficio() ? oficio().eq : []).map(([n, v]) => opcao(P.eq.includes(n), () => mudar(() => {
@@ -215,7 +215,7 @@ function provisao(nome, chave, total, grupo, nota) {
       onclick: () => mudar(() => { P[chave] = ha === k + 1 ? k : k + 1; }) }))));
 }
 const achados = () => [
-  el("h2", {}, "Bolsa de achados"),
+  el("h2", {}, "Na bolsa: achados"),
   [0, 1, 2, 3].map(i => campo("Achado " + (i + 1), i, { maxlength: 60 }, false, P.achados))];
 const estrada = () => [
   el("h2", {}, "Na estrada"),
