@@ -2,7 +2,7 @@
 const D = window.DADOS;
 const CHAVE = "oqueresta.personagem.v1";
 const VAZIO = () => ({ passo: 0, nome: "", idade: "", jogador: "", forte: "", oficio: "", esp: "", marca: "", apego: "",
-  objetivo: "", peso: "", peso_nota: {}, hab: "", eq: [], pessoal: "", pessoalPorque: "", mochila: [], comida: 0, agua: 0 });
+  objetivo: "", peso: "", peso_nota: {}, hab: "", eq: [], pessoal: "", pessoalPorque: "", mochila: [], achados: ["", "", "", ""], comida: 0, agua: 0 });
 
 let P = VAZIO();
 try { P = Object.assign(VAZIO(), JSON.parse(localStorage.getItem(CHAVE)) || {}); } catch (e) {}
@@ -157,7 +157,7 @@ const PASSOS = [
       titulo("Equipamento", "O que vai com você para fora do muro."),
       regra(["Todo equipamento dá +1 dado quando é o certo para a ação.",
         "Num 4-5 ou numa falha, você pode quebrá-lo ou largá-lo no lugar do preço.",
-        "A mochila leva até 3 coisas, cada uma com sua vantagem. O que se gasta se repõe na vila.",
+        "A bolsa da expedição leva até 3 coisas, cada uma com sua vantagem. A bolsa de achados sai vazia, com 4 espaços. O que se gasta se repõe na vila.",
         "Item pessoal: 1x por sessão, conte algo sobre ele e apague 1 de Abalo, ou ganhe +1 dado num teste de nervo. Perdê-lo marca 1 de Abalo."]),
       el("h2", {}, (P.oficio === "Defesa" ? "Duas armas " : "Dois do seu ofício "), el("span", { class: "contagem" }, P.eq.length + " de 2")),
       el("div", { class: "lista" }, (oficio() ? oficio().eq : []).map(([n, v]) => opcao(P.eq.includes(n), () => mudar(() => {
@@ -167,7 +167,7 @@ const PASSOS = [
       el("h2", {}, "Item pessoal"),
       campo("O que é", "pessoal", { maxlength: 60, placeholder: "Uma foto, um anel, uma lata" }),
       campo("Por que você guarda (opcional)", "pessoalPorque", { maxlength: 140 }, true),
-      el("h2", {}, "Na mochila ", el("span", { class: "contagem" }, P.mochila.length + " de 3")),
+      el("h2", {}, "Bolsa da expedição ", el("span", { class: "contagem" }, P.mochila.length + " de 3")),
       el("div", { class: "lista" }, D.mochila.map(([n, v]) => {
         const sel = P.mochila.includes(n);
         const b = opcao(sel, () => mudar(() => { P.mochila = sel ? P.mochila.filter(x => x !== n) : [...P.mochila, n]; }), n, v);
@@ -195,7 +195,7 @@ function resumo() {
     [7, "Habilidade", hab ? hab[0] + ". Sempre: " + hab[1] + " 1x por sessão: " + hab[2] : ""],
     [8, "Equipamento", eq.map(e => e[0] + " (" + e[1] + ")").join("\n")],
     [8, "Item pessoal", P.pessoal + (P.pessoalPorque.trim() ? " — " + P.pessoalPorque : "")],
-    [8, "Na mochila", D.mochila.filter(m => P.mochila.includes(m[0])).map(m => m[0] + " (" + m[1].replace(/\.$/, "") + ")").join("\n") || "Nada ainda"]
+    [8, "Bolsa da expedição", D.mochila.filter(m => P.mochila.includes(m[0])).map(m => m[0] + " (" + m[1].replace(/\.$/, "") + ")").join("\n") || "Nada ainda"]
   ];
 }
 function textoFicha() {
@@ -214,6 +214,9 @@ function provisao(nome, chave, total, grupo, nota) {
       "aria-label": nome + " " + (k + 1) + " de " + total,
       onclick: () => mudar(() => { P[chave] = ha === k + 1 ? k : k + 1; }) }))));
 }
+const achados = () => [
+  el("h2", {}, "Bolsa de achados"),
+  [0, 1, 2, 3].map(i => campo("Achado " + (i + 1), i, { maxlength: 60 }, false, P.achados))];
 const estrada = () => [
   el("h2", {}, "Na estrada"),
   provisao("Comida", "comida", 10, 0, "porções"),
@@ -253,6 +256,7 @@ function telaFicha() {
         el("h3", {}, r, el("small", {}, faltam.includes(i) ? "falta preencher" : "mudar")),
         el("p", { style: "white-space:pre-line" }, v || "—")))),
     estrada(),
+    achados(),
     el("div", { class: "acoes" },
       el("button", { type: "button", class: "forte", disabled: faltam.length ? "" : false, onclick: enviar }, "Enviar ao mestre"),
       el("button", { type: "button", disabled: faltam.length ? "" : false, onclick: copiar }, "Copiar ficha"),
